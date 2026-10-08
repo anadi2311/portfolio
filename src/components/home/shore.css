@@ -1,0 +1,190 @@
+.shore {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #12181c;
+}
+
+.shore-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(80rem 32rem at 78% 62%, rgb(242 196 107 / 0.16), transparent 58%),
+    linear-gradient(180deg, #141c22 0%, #24323a 46%, #4a4036 72%, #2a3338 100%);
+}
+
+.shore-cloud {
+  position: absolute;
+  height: 18vh;
+  border-radius: 999px;
+  background: rgb(232 228 220 / 0.14);
+  filter: blur(18px);
+}
+
+.shore-cloud-a {
+  top: 12%;
+  left: -8%;
+  width: 36vw;
+  animation: shore-cloud 48s linear infinite;
+}
+
+.shore-cloud-b {
+  top: 22%;
+  left: 28%;
+  width: 28vw;
+  opacity: 0.7;
+  animation: shore-cloud 64s linear infinite reverse;
+}
+
+.shore-sea {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 46%;
+}
+
+.shore-wave {
+  transform-box: fill-box;
+  animation: shore-drift 22s linear infinite;
+}
+
+.shore-wave-b {
+  animation-duration: 31s;
+  animation-direction: reverse;
+}
+
+.shore-wave-c {
+  animation-duration: 17s;
+}
+
+.shore-land {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(46vw, 34rem);
+  height: 58%;
+}
+
+.shore-station {
+  position: absolute;
+  right: 11%;
+  bottom: 18%;
+  width: min(16vw, 9.5rem);
+  z-index: 2;
+}
+
+.shore-tower {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 18px 18px rgb(8 10 12 / 0.35));
+}
+
+.shore-lamp {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 0;
+  height: 0;
+}
+
+.shore-beam {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 78vw;
+  height: 26vh;
+  transform-origin: right center;
+  background: linear-gradient(
+    270deg,
+    rgb(242 196 107 / 0.72) 0%,
+    rgb(242 196 107 / 0.22) 28%,
+    rgb(242 196 107 / 0.05) 52%,
+    transparent 74%
+  );
+  filter: blur(10px);
+  mix-blend-mode: screen;
+  animation: shore-sweep 18s linear infinite;
+}
+
+.shore-beam-back {
+  animation-delay: -9s;
+  opacity: 0.45;
+  height: 16vh;
+}
+
+.shore-glow {
+  position: absolute;
+  right: -1.1rem;
+  top: -1.1rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, #ffe7a8 0%, rgb(242 196 107 / 0.35) 42%, transparent 70%);
+  animation: shore-glow 3.2s ease-in-out infinite;
+}
+
+@keyframes shore-sweep {
+  from {
+    transform: rotate(8deg);
+  }
+  to {
+    transform: rotate(368deg);
+  }
+}
+
+@keyframes shore-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-12%);
+  }
+}
+
+@keyframes shore-cloud {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(18vw);
+  }
+}
+
+@keyframes shore-glow {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  .shore-station {
+    right: 6%;
+    bottom: 16%;
+    width: 7.5rem;
+  }
+  .shore-land {
+    width: 70vw;
+    height: 42%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shore-cloud,
+  .shore-wave,
+  .shore-beam,
+  .shore-glow {
+    animation: none;
+  }
+  .shore-beam {
+    transform: rotate(-18deg);
+  }
+  .shore-beam-back {
+    opacity: 0;
+  }
+}

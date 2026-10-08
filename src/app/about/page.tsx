@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { PageIntro } from "@/components/PageIntro";
 import {
   aboutIntro,
   aboutLinks,
@@ -14,25 +17,86 @@ export const metadata: Metadata = {
     "Work experience, education, and writing from Anadi Pandharkar — product leader teaching PM and tech on a live product.",
 };
 
+function Ledger({
+  id,
+  title,
+  children,
+}: {
+  id: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className="grid gap-8 border-b border-rule py-14 last:border-b-0 sm:py-20 lg:grid-cols-12 lg:gap-14"
+    >
+      <h2
+        id={id}
+        className="font-display text-[clamp(1.9rem,3vw,2.5rem)] font-normal leading-none text-ink lg:col-span-3"
+      >
+        {title}
+      </h2>
+      <div className="lg:col-span-9">{children}</div>
+    </section>
+  );
+}
+
+function Bullets({ items }: { items: string[] }) {
+  return (
+    <ul className="mt-4 flex flex-col gap-2.5 text-[0.9375rem] leading-7 text-ink-2">
+      {items.map((bullet) => (
+        <li key={bullet.slice(0, 48)} className="flex gap-3">
+          <span aria-hidden className="mt-[0.85rem] h-px w-3 shrink-0 bg-ink-3" />
+          <span>{bullet}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Entry({
+  when,
+  where,
+  children,
+}: {
+  when: string;
+  where?: string;
+  children: ReactNode;
+}) {
+  return (
+    <li className="grid gap-2 sm:grid-cols-[11rem_1fr] sm:gap-8">
+      <div className="font-mono text-xs leading-6 text-ink-3 sm:pt-1">
+        <p>{when}</p>
+        {where ? <p>{where}</p> : null}
+      </div>
+      <div>{children}</div>
+    </li>
+  );
+}
+
 export default function AboutPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-14 px-6 py-16">
-      <header className="flex flex-col gap-4">
-        <p className="text-sm text-zinc-500">
-          <Link href="/" className="hover:text-black">
-            Home
-          </Link>
-          <span className="mx-2 text-zinc-300">/</span>
-          About
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Anadi Pandharkar
-        </h1>
-        <p className="max-w-xl text-lg leading-8 text-zinc-600">{aboutIntro}</p>
-        <div className="flex flex-wrap gap-4 text-sm">
+    <main className="flex flex-1 flex-col pb-24 sm:pb-32">
+      <PageIntro
+        kicker="Who built this"
+        title="Anadi Pandharkar"
+        aside={
+          <Image
+            src="/about/author.png"
+            alt="Portrait of Anadi Pandharkar"
+            width={400}
+            height={400}
+            priority
+            className="size-28 rounded-full object-cover ring-1 ring-rule sm:size-36"
+          />
+        }
+      >
+        <p>{aboutIntro}</p>
+        <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           <a
             href={aboutLinks.linkedin}
-            className="text-zinc-600 underline decoration-zinc-300 underline-offset-4 hover:text-black"
+            className="text-link text-ink"
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -40,139 +104,96 @@ export default function AboutPage() {
           </a>
           <a
             href={aboutLinks.github}
-            className="text-zinc-600 underline decoration-zinc-300 underline-offset-4 hover:text-black"
+            className="text-link text-ink"
             rel="noopener noreferrer"
             target="_blank"
           >
             GitHub
           </a>
-          <a
-            href={aboutLinks.email}
-            className="text-zinc-600 underline decoration-zinc-300 underline-offset-4 hover:text-black"
-          >
+          <a href={aboutLinks.email} className="text-link text-ink">
             Email
           </a>
         </div>
-      </header>
+      </PageIntro>
 
-      <section className="flex flex-col gap-8" aria-labelledby="experience">
-        <h2
-          id="experience"
-          className="text-sm font-medium uppercase tracking-wide text-zinc-500"
-        >
-          Work experience
-        </h2>
-        <ol className="flex flex-col gap-10">
-          {roles.map((role) => (
-            <li key={`${role.org}-${role.title}-${role.start}`}>
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <h3 className="text-lg font-medium tracking-tight text-zinc-900">
+      <div className="room">
+        <Ledger id="experience" title="Work experience">
+          <ol className="flex flex-col gap-12">
+            {roles.map((role) => (
+              <Entry
+                key={`${role.org}-${role.title}-${role.start}`}
+                when={`${role.start} – ${role.end}`}
+                where={role.location}
+              >
+                <h3 className="text-lg font-medium leading-7 tracking-[-0.01em] text-ink">
                   {role.title}
-                  <span className="font-normal text-zinc-500"> · </span>
+                  <span className="font-normal text-ink-3"> · </span>
                   {role.orgHref ? (
                     <a
                       href={role.orgHref}
-                      className="font-normal text-zinc-700 underline decoration-zinc-300 underline-offset-4 hover:text-black"
+                      className="text-link font-normal text-ink-2"
                       rel="noopener noreferrer"
                       target="_blank"
                     >
                       {role.org}
                     </a>
                   ) : (
-                    <span className="font-normal text-zinc-700">{role.org}</span>
+                    <span className="font-normal text-ink-2">{role.org}</span>
                   )}
                 </h3>
-                <p className="shrink-0 text-sm text-zinc-500">
-                  {role.start} – {role.end}
-                </p>
-              </div>
-              {role.location ? (
-                <p className="mt-1 text-sm text-zinc-500">{role.location}</p>
-              ) : null}
-              <ul className="mt-3 flex flex-col gap-2 text-sm leading-6 text-zinc-600">
-                {role.bullets.map((bullet) => (
-                  <li key={bullet.slice(0, 48)} className="flex gap-2">
-                    <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-zinc-400" />
-                    <span>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      </section>
+                <Bullets items={role.bullets} />
+              </Entry>
+            ))}
+          </ol>
+        </Ledger>
 
-      <section className="flex flex-col gap-8" aria-labelledby="education">
-        <h2
-          id="education"
-          className="text-sm font-medium uppercase tracking-wide text-zinc-500"
-        >
-          Education
-        </h2>
-        <ol className="flex flex-col gap-8">
-          {education.map((school) => (
-            <li key={school.degree}>
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <h3 className="text-lg font-medium tracking-tight text-zinc-900">
+        <Ledger id="education" title="Education">
+          <ol className="flex flex-col gap-12">
+            {education.map((school) => (
+              <Entry key={school.degree} when={`${school.start} – ${school.end}`}>
+                <h3 className="text-lg font-medium leading-7 tracking-[-0.01em] text-ink">
                   {school.degree}
                 </h3>
-                <p className="shrink-0 text-sm text-zinc-500">
-                  {school.start} – {school.end}
-                </p>
-              </div>
-              <p className="mt-1 text-sm text-zinc-600">{school.school}</p>
-              <ul className="mt-3 flex flex-col gap-2 text-sm leading-6 text-zinc-600">
-                {school.bullets.map((bullet) => (
-                  <li key={bullet.slice(0, 48)} className="flex gap-2">
-                    <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-zinc-400" />
-                    <span>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      </section>
+                <p className="text-[0.9375rem] text-ink-2">{school.school}</p>
+                <Bullets items={school.bullets} />
+              </Entry>
+            ))}
+          </ol>
+        </Ledger>
 
-      <section className="flex flex-col gap-6" aria-labelledby="misc">
-        <h2
-          id="misc"
-          className="text-sm font-medium uppercase tracking-wide text-zinc-500"
-        >
-          Misc
-        </h2>
-        <p className="text-sm leading-6 text-zinc-600">
-          Music, blog posts, and articles live here as they ship.
+        <Ledger id="misc" title="Misc">
+          <p className="text-[0.9375rem] leading-7 text-ink-2">
+            Music, blog posts, and articles live here as they ship.
+          </p>
+          <ul className="mt-5 border-t border-rule">
+            {misc.map((item) => (
+              <li key={item.href} className="border-b border-rule">
+                <a
+                  href={item.href}
+                  className="group flex items-baseline justify-between gap-6 py-4"
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  <span className="text-ink transition-colors group-hover:text-lamp-ink">
+                    {item.label}
+                  </span>
+                  {item.note ? (
+                    <span className="text-right text-sm text-ink-3">{item.note}</span>
+                  ) : null}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Ledger>
+
+        <p className="pt-4 text-[0.9375rem] text-ink-2">
+          Prefer lessons?{" "}
+          <Link href="/learn/product/how-pm-begins" className="text-link text-ink">
+            Start with how PM begins
+          </Link>
+          .
         </p>
-        <ul className="flex flex-col gap-4">
-          {misc.map((item) => (
-            <li key={item.href}>
-              <a
-                href={item.href}
-                className="font-medium text-zinc-900 underline decoration-zinc-300 underline-offset-4 hover:text-black"
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                {item.label}
-              </a>
-              {item.note ? (
-                <p className="mt-1 text-sm text-zinc-500">{item.note}</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <p className="border-t border-zinc-200 pt-8 text-sm text-zinc-500">
-        Prefer lessons?{" "}
-        <Link
-          href="/learn/product/how-pm-begins"
-          className="text-zinc-700 underline decoration-zinc-300 underline-offset-4 hover:text-black"
-        >
-          Start with how PM begins
-        </Link>
-        .
-      </p>
+      </div>
     </main>
   );
 }

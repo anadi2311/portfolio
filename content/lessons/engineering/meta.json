@@ -10,12 +10,12 @@
     "apis",
     "auth-identity",
     "data-and-databases",
-    "platform-gcp",
+    "data-orchestration-and-bi",
     "docker",
     "kubernetes-networking",
-    "kafka",
-    "clickhouse-analytics",
     "terraform",
-    "helm-git-cicd"
+    "platform-gcp",
+    "helm-git-cicd",
+    "observability"
   ]
 }

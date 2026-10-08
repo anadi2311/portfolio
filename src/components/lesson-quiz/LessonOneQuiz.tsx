@@ -7,7 +7,7 @@ export function LessonOneQuiz() {
   return (
     <div className="my-8 not-prose flex flex-col items-center gap-2 border-t border-zinc-200 pt-8">
       <p className="text-sm text-zinc-500">Lesson 1 · How product management begins?</p>
-      <LessonQuiz quiz={quiz} variant="inline" />
+      <LessonQuiz quiz={quiz} slug="product/how-pm-begins" variant="inline" />
     </div>
   );
 }

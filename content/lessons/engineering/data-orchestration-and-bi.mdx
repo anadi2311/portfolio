@@ -1,0 +1,464 @@
+---
+title: "Orchestration and BI"
+summary: "Who presses dbt run (Airflow vs Actions vs cron), how Apache Superset plugs into ClickHouse marts, facts vs dimensions, other BI tools (Looker, Hex, …), and craft for readable charts."
+audience: Both
+status: published
+order: 9
+---
+
+This page continues [Data, databases, and pipelines](/learn/engineering/data-and-databases). You already have CDC into `raw`, dbt marts like `marts.fct_lesson_engagement`, and a clear grain. Here the jobs are: **press the blender on a clock**, **chart the mart for humans**, and **write queries/charts that fit the engine**.
+
+<Key>Same mart. Different surfaces: runner UI vs BI UI vs Grafana ops.</Key>
+
+By the end you can:
+
+- pick a **runner** for interval jobs and operate this specimen’s Airflow DAG (`portfolio_dbt_hourly`: pause, unpause, Trigger, why Actions cannot hit Docker Desktop ClickHouse)
+- plug **Superset** into ClickHouse marts, build an author chart, and tell BI from Grafana; write engine-aware SQL (Postgres OLTP vs ClickHouse OLAP)
+- name **grain / fact / dimension**, pick among common BI surfaces (Superset, Looker, Hex, …), and apply basic visualization craft
+
+## Where to read next on this page
+
+| Keep reading if you need… | Section |
+|---|---|
+| Airflow lab, Actions caveat, CronJob later | [Who presses run: schedulers and orchestrators](#who-presses-run-schedulers-and-orchestrators) |
+| Superset plug-in, BI menu, facts/dims, chart craft | [Apache Superset and query craft](#apache-superset-and-query-craft) |
+
+## Who presses run: schedulers and orchestrators
+
+For instance, take `fct_lesson_engagement` already defined in git. You open the author chart Monday morning and the finish rate still shows Friday’s numbers, because nobody ran `dbt run` over the weekend. The SQL model was fine. The missing piece was a **runner**: a process that starts jobs on a clock, on a git event, or when an upstream job finishes.
+
+A **scheduler** is the light form of that job (OS cron, a Compose timer, GitHub Actions `schedule:`). An **orchestrator** (Apache Airflow, Dagster, Prefect) also orders many jobs, retries failures, and gives data on-call a UI. dbt stays the transform project (SQL models + tests). cron, Actions, Airflow, a Compose sidecar, or a Kubernetes CronJob each invoke the same `dbt run`.
+
+Two different learning goals, two different installs. If the goal is **finish rate** (what the mart means, how `dbt run` refreshes it), keep the runner manual or light; Airflow’s control plane is extra weight for that lesson. If the goal is **orchestration** (dependency graphs, sensors, retries, “CDC healthy then dbt then notify”), stand Airflow up on purpose and point it at the same `dbt run`. This page teaches the menu first so you pick which goal you are in before you add containers.
+
+**Freshness with and without a runner**
+
+| Without a runner | With a runner |
+|---|---|
+| You remember to run `run-dbt.sh` | A timer or pipeline starts `dbt run` |
+| Freshness = “whenever someone last ran it by hand” | Freshness = the schedule you wrote down (for example, hourly) |
+| Failures stay silent until someone looks | A useful runner alerts or leaves a red run history |
+
+Freeze the freshness promise first (“author chart may be up to 1 hour behind”), then pick the cheapest runner that keeps that promise.
+
+**Menu (light to heavy)**
+
+| Runner | What it is | Prefer when | Avoid when |
+|---|---|---|---|
+| **Manual** (`run-dbt.sh`) | A human runs the command | Learning the models; lab on a laptop | You promised a daily author email |
+| **OS cron** | The Mac/Linux clock runs a script every N minutes | One person, warehouse reachable from that machine | Shared team schedule; laptop sleeps and misses runs |
+| **Compose sidecar / cron container** | An extra container next to the stack that sleeps, then runs dbt | Interval while Docker Desktop is up; still local | You need runs when the laptop is off |
+| **dbt Cloud schedule** | Hosted SaaS runs your project on a timer (free Developer tier exists with monthly model-run limits) | Scheduling without owning Airflow; CI checks on pull requests | ClickHouse is only on `localhost` (cloud runners cannot reach it without a tunnel or hosted ClickHouse) |
+| **GitHub Actions `schedule:`** | Cloud cron in `.github/workflows` | Git-coupled schedule plus PR `dbt build`; the team shares one definition | Private warehouse with no network path from Actions; or you already run everything in-cluster |
+| **Kubernetes CronJob** | Cluster timer starts a Job pod | App/data already on kind/GKE; same virtual private cloud (VPC) as ClickHouse | You do not have a cluster yet (use kind later in deploy lessons) |
+| **Airflow / Dagster / Prefect** | Full **orchestrator**: many jobs, dependencies, retries, sensors, ops UI | Several pipelines, service level agreements (SLAs), “page someone when 9:00 is red” | A single `dbt run` on a timer; cron or Actions is enough |
+
+**GitHub Actions vs Apache Airflow**
+
+Both sit on the same menu: they are **runners**. Both can press `dbt run`. Both can show a job graph, retry a failed step, keep run history, and post to Slack when a run goes red. Airflow is not the only tool with an ops UI.
+
+For instance, take you-the-author promising an hourly finish-rate refresh. A GitHub Actions workflow with `schedule:` runs `dbt run`, draws boxes for its jobs (`needs:`), lets you re-run the failed job, and can call Slack on failure. That is enough for this specimen’s single mart. You do not need Airflow to get a graph, a retry, or a ping.
+
+**What they share**
+
+| Need | GitHub Actions | Airflow |
+|---|---|---|
+| Start `dbt run` on a clock | `on.schedule` | DAG schedule |
+| See job order as boxes | Workflow jobs + `needs:` | DAG tasks + edges |
+| Retry / re-run | Job retries, re-run failed jobs | Task retries, clear-and-rerun |
+| Alert on failure | Slack/email action or webhook | Slack/email operator or callback |
+| Call Spark later | A job that submits Spark | A task that submits Spark |
+
+**Where they diverge**
+
+| Question | Prefer GitHub Actions | Prefer Airflow |
+|---|---|---|
+| Home turf | Git: pull requests, deploy hooks, schedules in `.github/workflows` | Data: many pipelines, calendars, warehouse on-call |
+| “Wait until Kafka lag is low, then dbt” | Possible with a shell loop you invent | First-class **sensors** (poll until a condition) |
+| Rerun only yesterday’s partition (**backfill**) | Awkward; you re-run the workflow and hope | Built for catchup and date-bounded reruns |
+| Dozens of data schedules, one pane | Many workflow files; harder as the estate grows | One Airflow UI for DAGs, SLAs, failures |
+| Cost shape | Pay for **minutes** when runs fire (plus free-tier limits) | Pay for an **always-on** control plane (scheduler, web UI, workers, metadata DB), self-hosted or managed (MWAA, Astronomer, and peers)
+| Cheap when | One or few timers; CI on every PR | Sensors, backfills, many dependent data jobs every day |
+| Expensive when | Long or frequent jobs burn minutes, or you fake a whole data platform in Actions | You stand it up for one `dbt run` that cron or Actions already covered |
+
+**When to pick which (this specimen)**
+
+- **Finish rate only, laptop or one shared ClickHouse, Slack if red:** On a **remote** warehouse, GitHub Actions (or cron) is enough. Graph + retry + notify are already there.
+- **This Compose lab’s ClickHouse on Docker Desktop:** prefer **Airflow in Compose** (or host cron / `run-dbt.sh`). GitHub Actions runners live in GitHub’s cloud; they cannot open `localhost:8123` on your laptop. Free or paid does not matter — the networks do not meet. Actions becomes useful for hourly dbt after ClickHouse is deployed somewhere reachable, or for `dbt test` CI on a public repo that does not need your laptop warehouse.
+- **Holistic data conductor** (CDC health → dbt → optional Spark → notify), many DAGs, backfills, sensors: Airflow (or Dagster / Prefect). Same `dbt run` underneath; richer order and ops. This specimen’s DAG is `portfolio_dbt_hourly` in the `portfolio-data` repo (UI http://localhost:8088, starts paused).
+- **Cluster already hosts ClickHouse:** Kubernetes CronJob is another light clock (see below). Still no Airflow required for a single timer.
+
+Airflow can also start a Spark job the same way it starts dbt: a task that submits work. Spark still does the heavy compute; the runner only orders “run Spark after dbt” if you need that later. This specimen does not need Spark for finish rate.
+
+**Compose vs cloud hosts**
+
+Docker Compose already runs Redpanda, Connect, and ClickHouse for this specimen. A Compose **cron sidecar** can run dbt on an interval while that stack is up. That path does not teach VPC networking, load balancers, or multi-service identity and access management (IAM). Those belong with kind/GKE in the deploy classroom. Same idea as a Kubernetes CronJob, smaller blast radius.
+
+**Without Airflow: Kubernetes as the clock**
+
+Once the warehouse and dbt image live on a cluster (kind or GKE), a **Kubernetes CronJob** is the native timer: the API server starts a short-lived Job pod on a schedule, that pod runs `dbt run`, then exits. No Airflow UI. No sensors. Just “press the blender every hour” next to ClickHouse on the same virtual private cloud (VPC). This specimen does not ship that CronJob yet; the install waits for the deploy classroom (kind/GKE). Until then, manual `run-dbt.sh` or a Compose sidecar is enough to learn the mart.
+
+**Two graphs people confuse**
+
+Teams often say they want Airflow “so they can see the dbt models.” Those are two different pictures:
+
+| Picture | What it shows | Tool |
+|---|---|---|
+| **dbt lineage** | Which SQL model reads which (stg before fct, grain, refs) | `dbt docs` / lineage graph in the dbt project |
+| **Airflow DAG** | Which *ops tasks* ran, in what order, green/red history (health check → `dbt run` → notify) | Airflow UI |
+
+dbt already visualizes model order and dependencies (`ref()` → lineage). Airflow, by default, does **not** open that graph for you. A typical DAG has one task that runs the whole project (`dbt run`); the UI shows whether *that* box went green, not each `stg_` / `fct_` edge. Teams can expand every model into its own Airflow task (tools like Astronomer Cosmos), but that is optional wiring. Prefer `dbt docs` for “how do these models depend?” Prefer Airflow for the **holistic** ops path: CDC healthy → run dbt → notify. You can use both.
+
+**What this specimen chooses today**
+
+| Job | Runner now | Later options |
+|---|---|---|
+| CDC stream | Debezium connector (RUNNING / pause) | Same idea in-cluster |
+| dbt marts | **Airflow** DAG `portfolio_dbt_hourly` (Compose; **paused** by default) or manual `run-dbt.sh` | Actions for CI / remote warehouse; K8s CronJob after kind/GKE |
+| App deploys | Not this lesson | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) |
+
+**Specimen lab: Airflow presses dbt**
+
+For instance, take you-the-author with Docker Desktop already running Redpanda, Connect, and ClickHouse. You still need something on a clock to refresh finish rate. GitHub Actions cannot open `localhost:8123` on your Mac. Airflow containers join the Compose network `portfolio-data-lab` and call `http://clickhouse:8123`: the **service name**, not `localhost`.
+
+<DataAirflowComposeDiagram />
+
+| Always-on in Compose | What DAG `portfolio_dbt_hourly` does |
+|---|---|
+| Redpanda, Connect, ClickHouse | Ping ClickHouse |
+| Debezium connector `portfolio-neon` (you registered) | Fail if connector is not `RUNNING` |
+| | `dbt run`, then `dbt test` |
+
+Airflow does **not** start or stop the CDC stream. It only conducts the blender.
+
+**Where learners monitor runs (Airflow UI).** Open http://localhost:8088 (lab login from `portfolio-data/.env`, defaults `airflow` / `airflow`). The **DAGs** home lists every schedule this control plane owns. For this lab you should see exactly one row: `portfolio_dbt_hourly`.
+
+<DataAirflowDagsListFigure />
+
+Read the list left → right the way on-call does:
+
+| UI cue | What it means on this specimen |
+|---|---|
+| Pause switch (left) | **Off** = DAG paused (default). Hourly ticks and Trigger stay **queued** until you turn it **On**. |
+| Schedule `0 * * * *` | Cron: minute 0 of every hour (UTC in the UI). |
+| Tags `dbt` · `lab` · `portfolio-data` | Filter chips so this DAG is easy to find next to other schedules later. |
+| Green run strip + count | Recent DAG runs that finished success (here: two manual Triggers after unpause). |
+| Play / trash | Trigger a one-shot run · delete the DAG definition (do not delete in lab). |
+
+Click the DAG name to open **Details**. The schematic below is the same four ops boxes the UI will show; green means that step succeeded. This is the on-call picture for “did 9:00 refresh?”
+
+<DataAirflowDagDiagram />
+
+After **Unpause → Trigger**, the live Details page matches that chain: each column is one DAG run; each row is one BashOperator task. Two green columns = two full successes (warehouse ping → Debezium `RUNNING` → `dbt run` → `dbt test`), here about seven seconds each.
+
+<DataAirflowDagDetailsFigure />
+
+**Where the mart tables live.** After a green `dbt_run`, ClickHouse holds cleaned layers. The next section charts **`marts.fct_lesson_engagement`** in Superset (`:8089`). Do not use `raw.*` as the metric definition. Layer names and a worked snapshot live under [dbt and transforms on the warehouse](/learn/engineering/data-and-databases#dbt-and-transforms-on-the-warehouse) (raw → `stg_*` → `fct_*`).
+
+**How the DAG calls dbt (not embedded SQL).** The Python file does not contain finish-rate formulas. It runs shell tasks. dbt reads `dbt/models/**/*.sql`.
+
+```python
+# portfolio-data/airflow/dags/portfolio_dbt_hourly.py (core)
+CLICKHOUSE_PING = "curl -sf http://clickhouse:8123/ping | grep -q Ok"
+CONNECT_STATUS = (
+    "curl -sf http://connect:8083/connectors/portfolio-neon/status "
+    "| grep -q '"state":"RUNNING"'"
+)
+DBT = (
+    "cd /opt/airflow/dbt && "
+    "test -f profiles.yml || cp profiles.yml.example profiles.yml && "
+    "dbt {cmd} --project-dir /opt/airflow/dbt --profiles-dir /opt/airflow/dbt"
+)
+
+with DAG(
+    dag_id="portfolio_dbt_hourly",
+    schedule="0 * * * *",
+    catchup=False,
+    is_paused_upon_creation=True,
+    ...
+) as dag:
+    ping_clickhouse = BashOperator(task_id="ping_clickhouse", bash_command=CLICKHOUSE_PING)
+    check_debezium_connector = BashOperator(task_id="check_debezium_connector", bash_command=CONNECT_STATUS)
+    dbt_run = BashOperator(task_id="dbt_run", bash_command=DBT.format(cmd="run"))
+    dbt_test = BashOperator(task_id="dbt_test", bash_command=DBT.format(cmd="test"))
+    ping_clickhouse >> check_debezium_connector >> dbt_run >> dbt_test
+```
+
+`>>` means “then.” If Debezium is paused, `check_debezium_connector` goes red and `dbt_run` never starts.
+
+**Docker pieces that make that work**
+
+| Piece | Job |
+|---|---|
+| `airflow/Dockerfile` | Image: Airflow + `pip install dbt-clickhouse` (the appliance) |
+| Compose mount `../airflow/dags:/opt/airflow/dags` | Live DAG Python from the Mac |
+| Compose mount `../dbt:/opt/airflow/dbt` | Live dbt project (same models as `run-dbt.sh`) |
+| `CLICKHOUSE_HOST=clickhouse` | Compose DNS to the warehouse |
+| `<<: *airflow-common` | YAML reuse so web, scheduler, and init share build/env/volumes |
+| `airflow-postgres` | Airflow’s metadata DB (run history), not Neon |
+| web `:8088` + scheduler | UI you watch + process that starts tasks |
+
+**Secrets on the lab.** Password is not in the DAG. `portfolio-data/.env` → Compose `environment:` → dbt `profiles.yml` `env_var('CLICKHOUSE_PASSWORD')`. Production uses the same env names via Secret Manager → External Secrets → pod env (deploy classroom: [platform GCP](/learn/engineering/platform-gcp) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)). Image = code; secrets = runtime injection.
+
+| What | Where |
+|---|---|
+| Repo | `portfolio-data` (not the Next app) |
+| Monitor UI | http://localhost:8088 → DAG `portfolio_dbt_hourly` |
+| Host dbt | `scripts/run-dbt.sh` → `localhost:8123` |
+| Airflow dbt | container → `clickhouse:8123` |
+| Superset input | `marts.fct_lesson_engagement` after green `dbt_run` |
+
+**Terminal** (any shell; repo root = `portfolio-data/`):
+
+```bash
+cd portfolio-data
+cp -n .env.example .env   # set AIRFLOW_FERNET_KEY (see .env.example)
+cd compose
+docker compose --env-file ../.env build airflow-webserver airflow-scheduler airflow-init
+docker compose --env-file ../.env up -d
+docker compose --env-file ../.env ps
+```
+
+**Pause and one-shot run.** The DAG starts **paused** so idle Docker does not keep firing (pause switch **Off** on the DAGs list, as in the first screenshot). While paused, even Trigger leaves the run **queued**: tasks do not execute until you **unpause**. Lab habit: Unpause (switch **On**) → Trigger → wait for four green boxes on Details (second screenshot) → **Pause** again so the hourly schedule does not keep burning CPU. Stop Airflow only: `docker compose --env-file ../.env stop airflow-webserver airflow-scheduler`.
+
+Ask in the room: if the author chart may be one hour late, which runner is the smallest that still meets that promise for *your* team, and who pages when it goes red?
+
+<TechDepth>
+
+**Mental model.** CDC = faucet into `raw` (while the connector runs). dbt = blender on a timer. The runner is the timer. Superset reads the blended mart; it does not replace the runner.
+
+**Idempotency still matters.** Whatever presses run, Tuesday’s `dbt run` twice should not invent two finish rates. This specimen’s marts recompute from `raw` with clear grain (`lesson_slug`); design for replay.
+
+**CI/CD vs data schedule.** A workflow that runs `dbt test` on every PR is **CI**. A workflow that runs `dbt run` every hour against prod ClickHouse is a **data schedule**. Same GitHub Actions product; different promises. Green PR checks do not prove the 9:00 chart refreshed.
+
+**Compose volume snippet (the mounts):**
+
+```yaml
+# inside x-airflow-common in compose/docker-compose.yml
+volumes:
+  - ../airflow/dags:/opt/airflow/dags
+  - ../dbt:/opt/airflow/dbt
+  - airflow_logs:/opt/airflow/logs
+```
+
+</TechDepth>
+
+With a green mart (manual `run-dbt.sh` or Airflow), open the BI surface next. Superset reads ClickHouse; it does not replace the runner.
+
+## Apache Superset and query craft
+
+**Apache Superset** is an open-source **BI** (business intelligence) tool: humans explore warehouse tables as charts and dashboards. On this specimen it is the **author-facing analytics UI**. It is not Grafana. Grafana here charts Prometheus and Loki for ops ([observability](/learn/engineering/observability)). Superset asks “what is finish rate by lesson?” Grafana asks “is the API error rate red?”
+
+For instance, take you-the-author after `dbt run` filled `marts.fct_lesson_engagement`. The reviewed number already lives in ClickHouse. Superset only **reads** it. It does not replace dbt, Airflow, or CDC.
+
+<DataSupersetPlugDiagram />
+
+**How Superset is plugged in (lab).** Separate containers on the same Compose network `portfolio-data-lab`:
+
+| Piece | Job |
+|---|---|
+| `superset` (`:8089`) | Web UI + SQL Lab |
+| `superset-db` | Superset’s **own** Postgres (chart definitions, users) — not Neon, not ClickHouse |
+| `superset-redis` | Cache for the BI app |
+| `clickhouse-connect` in the image | SQLAlchemy driver so Superset can speak ClickHouse |
+| URI host `clickhouse` | Compose DNS (same rule as Airflow). From the Mac browser you open `:8089`; the **container** talks to `clickhouse:8123` |
+
+Init registers database **ClickHouse marts (lab)** with URI shape `clickhousedb://…@clickhouse:8123/marts`. Then `scripts/bootstrap-superset.sh` creates dataset `marts.fct_lesson_engagement` **and** seeds two bar charts plus dashboard **Author lesson engagement** (`/superset/dashboard/author-lesson-engagement/`). Rebuild the charts anytime with the same script (idempotent).
+
+**Facts, dimensions, and measures**
+
+Warehouse design and BI UIs share one vocabulary. Learn it once; every tool renames it slightly.
+
+| Word | Meaning | On this specimen |
+|---|---|---|
+| **Grain** | What one row of a fact table *is* (the atom you count) | One row per `lesson_slug` in `fct_lesson_engagement` |
+| **Fact / measure** | A number you aggregate: count, sum, rate, average | `starts`, `finishes`, `finish_rate`, `claps`, `highlights` |
+| **Dimension** | A label you group or filter by: who, what, when, where | Today the lesson *is* the dimension (`lesson_slug`). Later a `dim_lesson` might add title, track, author |
+| **Star schema** | Facts in the center; dimensions around them via keys | Fact table first; join dims when charts need human titles |
+| **Semantic layer** | Reviewed names for dims/measures so every Explore / chart agrees | dbt marts (+ LookML / Hex models / MetricFlow in richer stacks) |
+
+In Superset’s chart builder: **dimension** ≈ “break down by” (X-axis / group); **metric** ≈ “the number” (often `SUM` / `AVG` of a fact column). Looker calls the same ideas **dimensions** and **measures** inside an Explore. Hex’s semantic models use the same pair: dimensions to filter/group, measures to aggregate.
+
+**Do not confuse.** A `lesson_start` *event* in `raw` is not yet a fact table. Staging cleans events. The **fact** is the reviewed aggregate at a declared grain. If two charts disagree, first ask whether they share grain and the same measure definition.
+
+<DataFactDimDiagram />
+
+**Lab: stand it up and chart**
+
+```bash
+# Airflow can stay stopped — marts are already in ClickHouse
+cd portfolio-data/compose
+docker compose --env-file ../.env up -d clickhouse superset-db superset-redis superset
+# first boot builds the image once
+../scripts/bootstrap-superset.sh
+```
+
+Open http://localhost:8089 (defaults `admin` / `admin` from `.env`).
+
+**Open the seeded dashboard.** Dashboards → **Author lesson engagement**, or go straight to http://localhost:8089/superset/dashboard/author-lesson-engagement/ — bar charts for finish rate and starts vs finishes by lesson.
+
+<DataSupersetDashboardFigure />
+
+Read the two charts together: the top bar is the **reviewed measure** `finish_rate` (only `engineering/data-and-databases` is 1.0 on this lab day). The bottom chart is the **inputs** — every lesson has a start; only data-and-databases also has a finish. That is why three lessons show finish rate 0: not a broken chart, a product story. Both series come from `marts.fct_lesson_engagement`, not from `raw.*`.
+
+Optional classroom: rebuild a chart by hand (Charts → + Chart → dataset `fct_lesson_engagement` → bar · dimension `lesson_slug` · metric `AVG(finish_rate)`) so you see dimensions vs metrics once.
+
+1. **SQL Lab** → database *ClickHouse marts (lab)* → paste from `superset/sql/author_engagement.sql` (or the query below) → Run. Confirm rows match `dbt`’s mart.
+2. Confirm the dashboard charts match that SQL.
+
+```sql
+SELECT lesson_slug, starts, finishes, finish_rate, claps, highlights
+FROM marts.fct_lesson_engagement
+ORDER BY finish_rate DESC NULLS LAST;
+```
+
+**BI tools menu (Superset is one seat)**
+
+The warehouse + dbt marts stay the same. Only the **human exploration surface** changes. Pick for the team’s job, not the logo on a blog.
+
+| Tool | Shape | Prefer when | Avoid as the only answer when |
+|---|---|---|---|
+| **Apache Superset** (this lab) | Open-source charts + SQL Lab on a warehouse | Self-host, learn BI without a SaaS bill, Compose classroom | You need a hard enterprise semantic layer and SSO out of the box |
+| **Metabase** | Friendly open-source / hosted questions and dashboards | Non-SQL teammates asking simple questions fast | Heavy custom viz and complex multi-hop models |
+| **Looker** (Google) | **LookML** semantic layer → Explores (dimensions + measures) → dashboards | Many teams must share one governed metric dictionary; Git-reviewed model | Solo lab / early product where LookML ownership would slow every question |
+| **Hex** | Collaborative notebooks (SQL + Python) + apps; optional semantic models | Analysts explore *why* with code, then publish an app; data-team-first iteration | You only need a fixed exec KPI wall and no notebook workflow |
+| **Mode** | SQL editor + Python + scheduled reports | Analyst-heavy orgs already living in SQL | Strict self-serve for PMs with no SQL |
+| **Tableau** / **Power BI** | Polished desktop/cloud viz, wide org install base | Embed in an existing enterprise license; pixel-level dashboard craft | Metric definitions live only inside workbook calcs (drift vs dbt) |
+| **Grafana** | Ops time-series (Prometheus, Loki) | “Is the API red?” ([observability](/learn/engineering/observability)) | Author finish-rate product analytics |
+
+**Same DE rule in every tool:** the slide number should trace to a **reviewed warehouse model** (here: `fct_lesson_engagement.sql`), not to a one-off calculated field only the chart author understands. Looker’s LookML and Hex’s semantic models are other places that *also* try to freeze that dictionary — they do not replace dbt on this specimen; they sit above or beside it.
+
+**Craft: better charts (not prettier junk)**
+
+A data engineer who can wire Superset still fails the review if the chart lies or no one can read it. Distill from Cole Nussbaumer Knaflic’s *Storytelling with Data* craft (and her public chart-chooser / guiding-principles posts):
+
+1. **Know the job of the visual.** Exploratory (you figuring the data out) vs explanatory (you making one point for someone else). Exec slides are almost always explanatory — have a point of view.
+2. **Choose the form for the question, then for the reader.** Comparison across categories → **bar** (easy endpoint comparison). Continuous over time → **line**. One or two numbers → often **big text**, not a chart. Relationship / distribution → scatter or histogram when you truly need them. Andrew Abela’s chart-chooser framing (via SWD): first name *what you want to show*, then pick the suite of charts that fit.
+3. **Prefer bars and lines; be skeptical of pies and 3D.** Eyes compare bar lengths better than pie angles/areas; 3D and donuts usually add glitz, not clarity.
+4. **Declutter.** Drop chartjunk (heavy gridlines, redundant legends when you can label directly, decorative gradients). Make it obvious **where to look** with hierarchy and restrained color.
+5. **Title the takeaway, not the dataset.** Weak: “Finish rate by lesson.” Stronger: “Auth lesson has 0% finish rate; data-and-databases finished.” Footnote source + grain (`marts.fct_lesson_engagement`, one row per lesson).
+6. **Test on a cold reader.** Show a teammate with no context; ask what they see first. If they miss the point, the chart failed — not the audience.
+
+On this specimen’s author scoreboard: a **horizontal bar** of `finish_rate` by `lesson_slug` (sorted) beats a pie of “share of finishes.” You are comparing categories, not composing a whole.
+
+**What a data engineer must know here**
+
+| Habit | Why |
+|---|---|
+| Chart **marts**, not `raw.*`, for product metrics | Finish rate is a **reviewed definition** in dbt. Three analysts writing three Superset SQL snippets on raw starts/finishes will disagree in the exec meeting. |
+| Declare **grain** before you argue about the number | “Finish rate” without “per lesson” (or per week) is two different facts. |
+| Know which git file owns the number | `dbt/models/marts/fct_lesson_engagement.sql` — not the chart JSON in Superset’s metadata DB (nor a Looker calc that never landed in git). |
+| Separate BI from ops | Superset / Looker / Hex ≠ Grafana. Wrong tool → wrong on-call. |
+| Pick the BI surface for the org, keep the mart | Hex notebooks, Looker Explores, Superset charts — same ClickHouse mart underneath on a serious stack. |
+| Stop idle runners | Airflow web + scheduler burn RAM. After green marts: `docker compose stop airflow-webserver airflow-scheduler airflow-postgres`. Superset reads ClickHouse directly. |
+| Secrets stay in `.env` | Lab password matches `clickhouse/users.d`. Prod later: Secret Manager → pod env (same names). |
+
+**Writing good queries (depends on the database)**
+
+<DataQueryCraftDiagram />
+
+Same English question — “finish rate by lesson” — is a **bad** Neon query for BI (scans/aggregates fight the clap path) and a **good** ClickHouse mart query (columns + pre-aggregate). Craft follows the engine’s job.
+
+| Engine | Job | Good query habits | How you learn them |
+|---|---|---|---|
+| **Postgres / Neon** | OLTP: few rows, strong consistency | Filter on indexed keys (`WHERE id = $1`); avoid `SELECT *` on hot paths; `EXPLAIN (ANALYZE, BUFFERS)` for product endpoints | Postgres docs *Indexes* + *Using EXPLAIN*; always measure the clap/`/account` path |
+| **ClickHouse** | OLAP: scans and aggregates | Select only needed columns; filter early; respect `ORDER BY` / primary key; prefer **pre-aggregated marts** over re-scanning `raw` in every dashboard refresh; use `FINAL` carefully (costly) | ClickHouse docs *Primary indexes* / *Query optimization*; `EXPLAIN` / query log bytes read |
+| **Superset SQL Lab** | Human exploration | Start from marts; save the reviewed metric in dbt when two people need the same number; do not paste secrets into saved SQL | Build one chart end-to-end; compare SQL Lab text to the dbt model |
+
+**ClickHouse anti-patterns on this specimen**
+
+- `SELECT * FROM raw.lesson_starts` on a dashboard that refreshes every 30s — fine once in SQL Lab to debug CDC; cruel as a chart source.
+- Recomputing `finishes / starts` in Superset SQL while `marts.fct_lesson_engagement.finish_rate` already exists — two definitions will drift.
+- Pointing Superset at `localhost:8123` **from inside Compose** — use service name `clickhouse`.
+
+**Postgres anti-patterns (product path)**
+
+- Author BI `GROUP BY lesson_slug` on Neon while learners clap — warehouse exists so you do not do this.
+- Missing index on a high-cardinality filter in the API — learn with `EXPLAIN`, not with “add Redis first.”
+
+**Product decision**
+
+- **Prefer Superset (or similar BI) when:** humans need to explore marts without shipping a custom React chart for every question. Keep the metric definition in dbt (or LookML / Hex models above the same mart).
+- **Prefer SQL Lab only for exploration** when you are still hunting the question; promote the answer into a dbt mart before the exec slide.
+- **Avoid Grafana for finish rate** when the question is product analytics, not API health ([observability](/learn/engineering/observability)).
+
+Ask in the room: which git file defines the number on the slide, who pages when that model is red at 9:00, and which UI (Superset vs Grafana) you open for that page?
+
+<TechDepth>
+
+**Files under `portfolio-data/` for BI.**
+
+| Path | Job |
+|---|---|
+| `superset/Dockerfile` | `apache/superset` + `clickhouse-connect` + `psycopg2-binary` |
+| `superset/superset_config.py` | Metadata URI, Redis cache, lab timeouts |
+| `superset/docker-init.sh` | `db upgrade`, admin user, `set-database-uri` for ClickHouse marts |
+| `superset/sql/author_engagement.sql` | SQL Lab starter queries |
+| `scripts/bootstrap-superset.sh` | Creates dataset + runs chart seed after UI is healthy |
+| `scripts/seed_superset_charts.py` | Idempotent: two `dist_bar` charts + dashboard `author-lesson-engagement` |
+| Compose services `superset*` | Host `:8089` → container `8088` |
+
+**Mental model.** CDC fills `raw`. dbt blends `marts`. Airflow (optional) presses dbt on a clock. Superset **displays** marts. Four boxes; do not collapse them into one tool.
+
+</TechDepth>
+
+<TechDepth>
+
+**dbt files you will invoke from a runner** (shapes and finish_rate formula live in [Eng 8 · dbt and transforms](/learn/engineering/data-and-databases#dbt-and-transforms-on-the-warehouse)):
+
+| Path | Job |
+|---|---|
+| `dbt/models/marts/fct_lesson_engagement.sql` | Reviewed finish_rate mart (git definition of the slide number) |
+| `dbt/models/staging/stg_*.sql` | Clean `raw` → snake_case + `final` dedupe |
+| `scripts/run-dbt.sh` | Host path: `.venv-dbt` + `dbt` against `localhost:8123` |
+| Airflow mounts `../dbt` | Same models; container talks to `clickhouse:8123` |
+
+```bash
+# Compose ClickHouse up; lab password in .env matches clickhouse/users.d
+./scripts/run-dbt.sh run
+./scripts/run-dbt.sh test
+```
+
+</TechDepth>
+
+## Common mistakes
+
+| Mistake | What goes wrong |
+|---|---|
+| Charting `raw.*` for finish rate | Three SQL Lab snippets, three numbers in the meeting |
+| Grafana for author finish rate | Ops desk answers API health; product metrics live in Superset / Looker / Hex |
+| Standing up Airflow only for graph / retry / Slack | Actions already covers those on a reachable warehouse; Airflow’s bill is the always-on control plane |
+| Triggering a paused Airflow DAG and expecting green | Paused means tasks stay queued until you unpause |
+| Pointing Airflow or Superset at `localhost` inside Compose | Inside the lab network the host is `clickhouse` |
+| Promising hourly charts with only manual `dbt run` | Freshness depends on someone remembering |
+| Scheduling Actions against Docker Desktop ClickHouse | Cloud runners cannot open your laptop’s `localhost:8123` |
+| Metric definition only inside a chart calc | Next week’s dashboard drifts from git; put the number in `fct_*.sql` (or LookML) |
+
+## Exercise
+
+1. List three features Actions and Airflow share. Explain why this lab uses Airflow for hourly dbt on Docker Desktop. Retell Unpause → Trigger → Pause, and what “queued” means while paused.
+2. Freeze a one-line freshness promise for the author chart, then pick the cheapest runner that meets it for (a) this Compose lab and (b) a shared remote ClickHouse.
+3. Open Superset (`:8089`), run the mart SQL in SQL Lab, and say why the chart must use `marts.fct_lesson_engagement` rather than recomputing finish rate on `raw.*`.
+4. Define grain, fact/measure, and dimension for `fct_lesson_engagement`. Say what a later `dim_lesson` would add to a Superset chart.
+5. Pick Looker vs Hex vs Superset for (a) a solo Compose lab, (b) ten PMs who must share one finish-rate definition, (c) an analyst debugging *why* finish rate dropped with SQL+Python.
+6. For “finish rate by lesson,” choose bar vs pie and justify with one visualization craft rule. Contrast one good Postgres OLTP habit with one good ClickHouse OLAP habit.
+
+## Check
+
+> Runner vs orchestrator ___. Actions cannot hit lab CH because ___. Superset vs Grafana ___. Chart marts or raw? ___. Grain of `fct_lesson_engagement` ___. Looker vs Hex in one line ___.
+
+<InlineLessonQuiz slug="engineering/data-orchestration-and-bi" />
+
+## References
+
+| Learning goal | Start here | What it adds beyond this lesson |
+|---|---|---|
+| Warehouse + CDC specimen | [Data, databases, and pipelines](/learn/engineering/data-and-databases) | Stores, CDC hops, dbt layers. |
+| Apache Superset | [Superset documentation](https://superset.apache.org/docs/intro) | BI on warehouse tables (not API ops charts). |
+| Looker semantic layer | [Looker documentation](https://cloud.google.com/looker/docs) | LookML dimensions/measures and Explores. |
+| Hex notebooks + models | [Hex docs · semantic models](https://learn.hex.tech/docs/connect-to-data/semantic-models/semantic-authoring/semantic-authoring-overview) | SQL/Python exploration with optional dimensions/measures. |
+| Chart craft | Cole Nussbaumer Knaflic, [*Storytelling with Data*](https://www.storytellingwithdata.com/) · [Guiding principles](https://www.storytellingwithdata.com/blog/2017/8/9/my-guiding-principles) · [Chart chooser](https://www.storytellingwithdata.com/blog/2013/04/chart-chooser) | Explanatory intent, bar/line defaults, declutter, takeaway titles. |
+| Query craft by engine | [Using EXPLAIN](https://www.postgresql.org/docs/current/using-explain.html) · [ClickHouse query optimization](https://clickhouse.com/docs/en/guides/best-practices/sparse-primary-indexes) | Measure bytes/rows; indexes vs ORDER BY / primary key. |
+| Schedulers vs orchestrators | [Apache Airflow docs](https://airflow.apache.org/docs/) | Retries, sensors, and multi-job dependency graphs. |
+
+Previous: [Data, databases, and pipelines](/learn/engineering/data-and-databases). Next: [Docker and containers](/learn/engineering/docker).

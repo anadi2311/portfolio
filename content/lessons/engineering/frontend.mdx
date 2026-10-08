@@ -6,15 +6,9 @@ status: published
 order: 5
 ---
 
-The **frontend** is everything a person sees and touches in the browser (or a mobile WebView): structure, style, behavior, network calls, and reusable **components**. A PM needs enough literacy to brief and review. A product engineer who ships a landing people remember also needs to read a UI repo, stand up a first page, and pick a motion budget.
+Open this site's home and you are looking at the product a person can point at: headings, buttons, motion, and the waitlist form. That surface is the **frontend**: everything a person sees and touches in the browser (or a mobile WebView), including structure, style, behavior, network calls, and reusable **components**. A PM needs enough literacy to brief and review. A product engineer who ships a landing people remember also needs to read a UI repo, stand up a first page, and pick a motion budget.
 
-[The stack for the app](/learn/engineering/why-this-stack) named tool families. This lesson is the surface those tools paint. [Vision, brand, and Figma](/learn/product/design-vision-branding) owns the brief and the tokens. Here that brief meets how eng builds, animates, and reuses UI.
-
-**Who this is for**
-
-- **PMs** who brief design and eng, or review UI PRs.
-- **Product engineers** who compose screens: read the repo, ship a page, choose a motion budget.
-- **Engineers** who already write React and need product vocabulary for flows, states, and craft.
+[The stack for the app](/learn/engineering/why-this-stack) named tool families. Those tools paint this surface. [Vision, brand, and Figma](/learn/product/design-vision-branding) owns the brief and the tokens. Here that brief meets how eng builds, animates, and reuses UI.
 
 <Key>Frontend is the product the user can point at.</Key> Backend and APIs matter when something must be saved or fetched. Trust is still won or lost on the page.
 
@@ -22,13 +16,73 @@ The **frontend** is everything a person sees and touches in the browser (or a mo
 
 Three layers show up in almost every web UI.
 
-- **Structure (HTML).** Headings, buttons, links, forms, images. Skeleton and accessibility tree (what screen readers walk).
-- **Look (CSS).** Type, color, space, layout, breakpoints. Design **tokens** (named values like `color-bg` or `space-4`) keep brand consistent across components. See [design vision](/learn/product/design-vision-branding).
-- **Behavior (JavaScript).** Click, type, scroll, submit: open a modal, validate a field, fetch data, play motion.
+- **Structure (HTML).** Headings, buttons, links, forms, and images form the skeleton and the accessibility tree (what screen readers walk).
+- **Look (CSS).** Type, color, space, layout, and breakpoints set the look.
+- **Behavior (JavaScript).** Click, type, scroll, and submit drive behavior: open a modal, validate a field, fetch data, play motion.
+
+**Design tokens** are not a Figma plugin by themselves. They are **named values** the product reuses for color, space, type, and radius (for example `color-bg` or `space-4`), so fifty components do not invent fifty slightly different greys.
+
+| Place | What happens |
+|---|---|
+| Design / theme file | Defines the names and values once |
+| Components | Reference `color-bg` instead of hard-coding `#0a0a0a` |
+| Ship | One token change updates every screen that uses it |
+
+What changes: brand stays consistent when eng swaps a token. Without tokens, "make it warmer" means hunting hex codes across files.
+
+Contrast: a one-off hex on a marketing experiment is fine. The third copy of that hex belongs in the token set.
+
+Mental model: a shared paint chart on the wall of the shop, not a unique mix for every door.
+
+See [design vision](/learn/product/design-vision-branding).
 
 **React** (and Vue, Svelte, and friends) is how many teams *author* behavior, and often structure, as components so the same header is not pasted into fifty files. The browser still receives HTML, CSS, and JS.
 
-**Server vs browser rendering.** Some HTML is produced on a server before it reaches the phone (**SSR**, or static generation at build time). Some UI appears only after JavaScript runs (**client rendering**). Content and SEO-heavy pages lean server-first. Interactive widgets lean client-side. On this site, lesson bodies live in git; the shell is Next.js. The cinematic home is a **client component** because video, the light/dark drag split, and the rotating word need browser APIs. Ask: what stays readable if JS is slow or broken?
+**Server vs browser rendering.** For instance, take a lesson URL that Google and a slow phone both need to read.
+
+**SSR** (server-side rendering) is the pattern where **your server builds HTML for this request**, then sends finished markup to the browser. The phone can show the lesson words before JavaScript finishes downloading.
+
+| Place | What happens |
+|---|---|
+| Next.js server (or edge) | Runs the page code and returns HTML |
+| Browser | Paints that HTML first |
+| JavaScript (when it arrives) | Attaches interactivity to the markup already on screen |
+
+What changes: with SSR, the first paint can include real content even on a slow phone. Without it, the user may stare at a blank shell until JS runs.
+
+Contrast: pure **client rendering** sends a thin shell and builds the UI only after JavaScript runs in the browser. Interactive widgets lean that way; content pages lean server-first.
+
+Mental model: the kitchen plates the dish before it leaves; the diner is not handed an empty plate and a recipe card.
+
+**SSG** (static site generation) is a cousin of SSR. The HTML is **baked once at deploy time** and served as a file (or from a CDN) instead of rebuilt on every request.
+
+| Place | What happens |
+|---|---|
+| Build / deploy | Generates HTML files for known routes |
+| CDN / host | Serves those files fast |
+| Browser | Same first paint story as SSR for that HTML |
+
+What changes: traffic spikes do not re-run your page code for every visitor of an unchanged lesson. What you give up: content that must be unique per request (personalized "you clapped") cannot live only in the baked file.
+
+Contrast: SSR rebuilds per request (or per cache miss). SSG reprints the flyer at publish time.
+
+Mental model: printing the menu each morning and stacking copies at the door, not writing a fresh menu for every diner.
+
+**Hydration** is what happens after SSR or SSG HTML arrives. The browser already shows the words. JavaScript then **attaches event handlers and React state** to that existing markup so buttons and forms work. Hydration is not a third way to fetch HTML. It is the handoff from "static-looking page" to "live app."
+
+| Place | What happens |
+|---|---|
+| Server / build | Sent HTML that matches what React expects |
+| Browser JS | Walks that DOM and wires clicks, state, effects |
+| Mismatch | If server HTML and client React disagree, you get warnings or a flash of wrong UI |
+
+What changes: before hydration finishes, the page may look right but ignore clicks. After hydration, the Clap button and theme controls respond.
+
+Contrast: a pure client-rendered widget has nothing useful to show until JS runs. A hydrated lesson already shows text; JS only wakes the interactive bits.
+
+Mental model: the stage set is already built; hydration is the actors walking on and picking up their props.
+
+On this site, lesson bodies live in git; the shell is Next.js. The home hero is a **client component** because the shore canvas, beam timing, and theme coupling need browser APIs. Ask: what stays readable if JS is slow or broken?
 
 Session **cookies** belong with identity (auth lesson), not layout craft.
 
@@ -58,7 +112,7 @@ Literacy for a PR, not a bootcamp. Skip the samples if you only need the product
 
 ### Components
 
-A **component** is a reusable piece of UI with a name: `Button`, `SiteHeader`, `LessonQuiz`. In React it is usually a function that returns markup. Teams split a product into a tree (page → section → card → button). Reading a codebase means finding which component owns the pixel you care about.
+On this site the waitlist button, the Learn header, and the lesson quiz are not pasted into fifty files. Each one is a named reusable piece. A **component** is that piece of UI: `Button`, `SiteHeader`, `LessonQuiz`. In React it is often a function that returns markup. Teams split a product into a tree (page → section → card → button). Reading a codebase means finding which component owns the pixel you care about.
 
 ### Props and children
 
@@ -112,7 +166,7 @@ On a PR, ask: which route changed, which shared component changed (blast radius)
 | **Network** | HTTP status, timing, payload, cache | Load a lesson; filter XHR/fetch vs documents | [APIs](/learn/engineering/apis) |
 | **Application** | Cookies, storage, cache | Confirm v1 Learn has no session cookie | Auth when login ships |
 | **Performance** | Long tasks, FPS, blocked paint | Record a reload of `/` with the video hero | This lesson (budget) |
-| **Lighthouse** | Perf, a11y, SEO floors | Run on `/` and a lesson URL | This lesson + [web.dev](https://web.dev/) |
+| **Lighthouse** | Perf, accessibility, search floors | Run on `/` and a lesson URL | This lesson + [web.dev](https://web.dev/) |
 | **Security** | Certificate and HTTPS | Confirm `https` on a deployed preview | Platform / deploy |
 
 Before you argue about “slow,” open Network and Performance on a mid-phone throttle. Before “logged in,” open Application → Cookies. Before “the button looks wrong,” open Elements at 390px width.
@@ -121,7 +175,7 @@ Before you argue about “slow,” open Network and Performance on a mid-phone t
 
 1. **HTML + CSS for one static screen.** Heading, paragraph, button, image. No framework.
 2. **One behavior in JavaScript.** Toggle a class, validate email, or show success.
-3. **A React app.** [Vite](https://vitejs.dev/) + React, or [Next.js](https://nextjs.org/) for routes and SSR like this site. One `Button` with a `label` prop.
+3. **A React app.** [Vite](https://vitejs.dev/) + React, or [Next.js](https://nextjs.org/) for routes and server-rendered pages like this site. One `Button` with a `label` prop.
 4. **Style with a system.** Tailwind or CSS modules plus a tiny token set. Copy tokens from [design vision](/learn/product/design-vision-branding).
 5. **Compose.** `components/` for atoms, `app/` or `pages/` for routes.
 6. **AI as a junior pair.** Brief, tokens, refusals. One section at a time. Read every line. Same rule as [engineering with AI](/learn/engineering/engineering-with-ai).
@@ -132,7 +186,24 @@ A weekend that teaches the job: rebuild one admired first viewport, add one CSS 
 
 **JSX** is the HTML-like syntax inside React files. Treat it as markup with `{expressions}`.
 
-**Client vs server components** (Next.js): some components only run on the server; some need browser APIs and must be client components. The split is where code is allowed to run, not whether the user sees UI.
+**Client vs server components** (Next.js):
+
+A **server component** is a React component that **runs on the server** when the page is built or requested. It can read files, talk to a database, and send HTML down. It cannot use browser-only APIs (`window`, canvas, `localStorage`) or most hooks.
+
+A **client component** is marked with `"use client"`. It **may run in the browser** after the JS bundle loads. It can use hooks, canvas, and theme writes.
+
+| Kind | Where it runs | Can use browser APIs? |
+|---|---|---|
+| Server component | Server (default in App Router) | No |
+| Client component | Browser (after JS) | Yes |
+
+What changes: moving a leaf to `"use client"` pulls that module (and often its children) into the client bundle. The split is where code is allowed to run, not whether the user sees UI.
+
+Contrast: SSR/SSG describe when HTML is produced. Server vs client components describe which files may touch the browser.
+
+Mental model: kitchen staff (server) vs floor staff with a tablet (client). Both serve the diner; only the floor staff can tap the tablet.
+
+`ShoreHero` is a client component. Lesson MDX can stay mostly on the server.
 
 **Keys in lists** (`key={id}`) help React match list items across updates. If QA says "the wrong row flashed," ask whether the list has stable ids.
 
@@ -172,41 +243,26 @@ You usually get a navy or purple gradient that could be any startup, “Begin Jo
 One production-shaped example. Adapt the nouns. Do not paste it unchanged into every chat.
 
 ```text
-Build the home for a free PM + tech Learn site. Feeling: the visitor is lost
-in tech jargon; the page should feel foggy and searching at first, then offer
-two clear pathways. Job of the first viewport: stop wandering, then choose
-Product management or Product engineering.
+Build the home for a free PM + tech Learn site. Feeling: calm, classy,
+cinematic: rocky shore and a lighthouse, not SaaS purple glow. Job of the
+first viewport: brand the maker, state the offer, then lead into two free
+pathways (Product management / Product engineering).
 
-Stack: Next.js App Router, React client component for the hero, TypeScript,
-Tailwind where useful, custom CSS for the cinematic layer. Fonts: Inter for
-UI; Instrument Serif only for display accents on this page.
+Metaphor: lighthouse beam sweeps; when the beam washes the content → light
+theme; when it turns away → dark. The beam is the theme story on home.
 
-Layers (bottom to top):
-1) Full-bleed video (color above the drag split; B&W + dark scrim below),
-   object-fit cover, autoplay muted playsInline, playbackRate 0.75, play once.
-2) Dark scrim only on the dark half so white type stays readable.
-3) UI: brand lockup (name + avatar → About), glass nav, drag sun/moon split,
-   headline “Stop [rotating word].” / “Learn with intent.”;
-   after ~7s show two pathway cards; social icons in the footer.
+Stack: Next.js App Router, TypeScript, Tailwind. Hero may be a client
+component. Keep pathway substance and destinations; restyle freely.
 
-Rotating word: 3D cuboid faces meandering. / bewildering. / wondering. /
-wandering. Drive rotateX with GSAP. Prefer reduced-motion: static “wandering.”
-and show pathways immediately.
+Refusals: no purple glow stack; no second Explore Learn CTA fighting the
+pathway buttons; no hover-only critical action; respect prefers-reduced-motion
+with an intentional still or paused beam.
 
-Responsive:
-- <900px: nav as full-width row under wordmark; pathways stack then 2-col
-  from 768px.
-- Safe-area insets for notch / home indicator.
-- Acceptance: on 390px width both CTAs tappable, no horizontal scroll.
-
-Refusals: no second Explore Learn button; no purple glow; no card grid above
-the fold before pathways; no transform-based fade on a parent of the 3D
-cuboid (it flattens preserve-3d); dark glass must stay readable (near-opaque
-fill, not clear glass).
-
-Ship checklist: Lighthouse floor on mid phone; prefers-reduced-motion path;
-video is decoration, pathways are the product.
+Acceptance: readable on 390px; both pathway CTAs tappable; Lighthouse floor
+on a mid phone; type stays readable when the beam is bright.
 ```
+
+That brief names feeling and job. It still leaves the **drawing medium** vague. The next section shows what that cost on this site, and how naming **Canvas 2D**, **WebGL**, and **Three.js** changes the ask.
 
 The strong prompt names feeling, job, layers, breakpoints, motion ownership, and kill switches. A model can still miss. You still read every line and verify on a phone.
 
@@ -264,9 +320,44 @@ SVG keeps icons sharp. Raster needs sized widths (and often `srcset`) so phones 
 | Full 3D scene | **Blender** + eng | **Three.js** on **WebGL** (or React Three Fiber) | High; plan a still/video fallback |
 | Scroll-jacked storytelling | Storyboard in Figma | Scroll libs + CSS/Framer, or canvas/WebGL | High if overdone |
 
-**WebGL** is the browser's low-level 3D path. **Three.js** is a popular library on top.
+**WebGL**, **Three.js**, and **Canvas 2D** are three different layers, not three synonyms for "3D."
 
-Default to CSS or Framer Motion for UI. Use Lottie when a loop already exists. Use Rive when motion must respond without a tiny game. Use Three.js only when 3D *is* the product story, you have time for performance, and some users get a poster.
+**Canvas 2D** is a browser API (`getContext("2d")`) for drawing shapes, fills, and paths onto a bitmap. It is not a 3D engine. Charts and simple effects fit. A photoreal shore does not.
+
+| Place | What happens |
+|---|---|
+| Your JS | Calls `fillRect`, paths, gradients |
+| Browser | Paints pixels on a `<canvas>` |
+| GPU | May help, but you are not driving a mesh/lighting pipeline |
+
+What changes: you can ship a fake lighthouse from polygons in a day. What you cannot get cheaply: real water, meshes, and lighting.
+
+Contrast: WebGL below. Mental model: crayons on graph paper.
+
+**WebGL** is the browser's **low-level GPU path** for real-time 2D/3D. It is not a scene editor. You (or a library) talk to the GPU with buffers, shaders, and draw calls.
+
+| Place | What happens |
+|---|---|
+| Browser / GPU | Executes the draw calls |
+| Your code or a library | Sets up programs, buffers, textures |
+| User device | Pays battery and heat for every frame |
+
+What changes: real lighting and meshes become possible. What you take on: a lot of plumbing if you write WebGL by hand, plus a performance budget on phones.
+
+Contrast: Canvas 2D draws a bitmap with a simple API; WebGL drives the GPU. Mental model: the raw power outlet behind the wall.
+
+**Three.js** is a **library on top of WebGL**. It gives you scene, camera, meshes, lights, and glTF loaders so you do not write raw WebGL for every hero.
+
+**React Three Fiber (R3F)** expresses Three.js as React components. Same GPU path; different authoring shape.
+
+| Term | What it is | Near miss |
+|---|---|---|
+| Canvas 2D | Bitmap drawing API | Not a stand-in for photoreal 3D |
+| WebGL | Browser GPU API | Not a friendly product framework by itself |
+| Three.js | Library on WebGL | Not a separate "native 3D" path outside WebGL |
+| R3F | Three.js in React | Same renderer path as Three.js, different authoring |
+
+Default to CSS or Framer Motion for UI. Use Lottie when a loop already exists. Use Rive when motion must respond without a tiny game. Use Three.js (or a filmed plate plus a sharp beam) only when atmosphere *is* the product story, you have time for performance, and some users get a poster.
 
 Ship checklist: purpose (enter, feedback, or continuity), max weight on 4G, `prefers-reduced-motion`, fallback that still completes the job.
 
@@ -274,50 +365,43 @@ Ship checklist: purpose (enter, feedback, or continuity), max weight on 4G, `pre
 
 ### How Lottie works
 
-**Lottie** is a motion format: a designer builds the animation in After Effects (or Lottie Creator), exports a JSON description of shapes, paths, and keyframes, and a **player** in the app redraws those vectors on each frame. You are not shipping a video. You are shipping instructions plus a small runtime.
+**Lottie** is a **motion format**: a JSON (or compressed **dotLottie**) description of shapes, paths, and keyframes that a **player** in the app redraws on each frame. Video files play frames; Lottie redraws vector motion. A React wrapper is optional tooling around that player.
 
-Think of sheet music versus a recording. The JSON is the score. The player is the musician. Change the tempo or scrub to a frame without re-exporting a movie.
+| Place | What happens |
+|---|---|
+| After Effects / Lottie Creator | Designer authors the motion and exports JSON or `.lottie` |
+| App bundle / CDN | Ships the file plus a small player runtime |
+| Browser | Player paints vectors each frame (play, reverse, seek) |
 
-On this Learn chrome, the theme control is a free [Dark Mode Button](https://lottiefiles.com/free-animation/dark-mode-button-nrQ5WkuReW) by Mohammad Turk (Lottie Simple License). Click it in the docs header: the sun/moon pill animates while Fumadocs switches light and dark via `next-themes`.
+What changes: you can scrub to a frame or change tempo without re-exporting a movie. What you still ship: instructions plus a runtime, not an H.264 clip.
 
-Two files live under `public/lottie/`:
+Contrast: a muted MP4 is pixels in time. Lottie is a score the player performs.
 
-| File | Size (approx.) | Role |
-|---|---|---|
-| `dark-mode-button.json` | ~59 KB | Raw Lottie JSON (readable; what AE exports) |
-| `dark-mode-button.lottie` | ~6 KB | **dotLottie** zip (JSON + manifest, compressed). What the site loads |
+Mental model: sheet music versus a recording. The JSON is the score. The player is the musician.
 
-Same animation. The `.lottie` package is what you put on the critical path when you care about weight. Keep the JSON in the repo when you want students (or design review) to open the structure.
+**.lottie (dotLottie)** is a zip package of that JSON plus a manifest, often much smaller than the raw JSON. Teams put `.lottie` on the critical path when weight matters, and keep the readable JSON in the repo for design review.
 
-What the React code does:
-
-1. Load the `.lottie` with `@lottiefiles/dotlottie-react` (canvas player).
-2. On mount, seek to the **light** frame (start) or the **dark** frame (about mid-timeline). This asset is authored day → night → day; the last frame is sunny again, so dark mode stops mid-clip.
-3. On click, play only the first half of the timeline (forward into night, reverse back to day), then pin that end frame. Respect `prefers-reduced-motion` (theme still flips; motion stays still).
-4. Size the control as a **wide pill**, not a circle. The art is a horizontal day/night capsule; a round crop clips to the pale orb and reads as a sun even when the player is on the night frame.
-
-Fumadocs’ default theme control lives in the sidebar foot. This site turns that off and mounts `LearnThemeToggle` in the Learn layout instead: a fixed control at the top-right of the page. The button itself is `LottieThemeSwitch` in `src/components/LottieThemeSwitch.tsx`.
+This site's theme control is **not** a Lottie asset today. `ThemeSwitch` in `src/components/ThemeSwitch.tsx` is a two-option Night / Day switch: SVG glyphs, a sliding CSS thumb, and `next-themes` underneath. The header and `LearnThemeToggle` both mount it. That is the right default when CSS can do the job. Use the Lottie beat above when a motion designer already owns an AE loop you must play, reverse, or seek.
 
 **Product decision**
 
 - **Where products use it:** empty states, success checkmarks, theme toggles, onboarding mascots that loop once.
 - **Prefer Lottie when:** motion design already lives in After Effects, you need crisp vectors at any size, and interaction is mostly play / reverse / seek.
-- **Avoid when:** CSS can do the job (opacity, color, simple transform), or the control must branch on many inputs (then look at Rive).
+- **Avoid when:** CSS can do the job (opacity, color, simple transform), as on this site's Night / Day switch, or the control must branch on many inputs (then look at Rive).
 
-Ask in the room: is this motion feedback or decoration? What is the max KB for the toggle on 4G? What does reduced-motion show?
+Ask in the room: is this motion feedback or decoration? What is the max KB on 4G? What does reduced-motion show?
 
 <TechDepth>
 
+Typical player wiring (industry shape; not this repo's theme control):
+
 ```tsx
-// Skeleton of src/components/LottieThemeSwitch.tsx
-// Clip is day → night → day; dark stops mid-timeline (~frame 220), not at the end.
-// Render as a wide pill (not a circle) — circular crop makes the moon look like a sun.
+// Illustrative: load a .lottie, seek to a theme frame, play a segment on click
 const LIGHT = 0;
 const DARK = 220;
-const [dotLottie, setDotLottie] = useState<DotLottie | null>(null);
 
 useEffect(() => {
-  if (!dotLottie || animating) return;
+  if (!dotLottie) return;
   dotLottie.setSegment(LIGHT, DARK);
   dotLottie.setFrame(isDark ? DARK : LIGHT);
 }, [dotLottie, isDark]);
@@ -325,59 +409,60 @@ useEffect(() => {
 function onToggle() {
   const next = isDark ? "light" : "dark";
   if (dotLottie && !reducedMotion) {
-    dotLottie.setSegment(LIGHT, DARK);
-    if (next === "dark") {
-      dotLottie.setMode("forward");
-      dotLottie.setFrame(LIGHT);
-    } else {
-      dotLottie.setMode("reverse");
-      dotLottie.setFrame(DARK);
-    }
+    dotLottie.setMode(next === "dark" ? "forward" : "reverse");
     dotLottie.play();
   }
   setTheme(next);
 }
-
-<DotLottieReact
-  src="/lottie/dark-mode-button.lottie"
-  layout={{ fit: "contain", align: [0.5, 0.5] }}
-  style={{ width: 64, height: 32 }}
-  autoplay={false}
-  loop={false}
-/>
 ```
 
-`src/app/learn/layout.tsx` mounts `<LearnThemeToggle />` (fixed top-right). That wraps `LottieThemeSwitch`. Fumadocs’ built-in `themeSwitch` slot stays disabled so the control does not also appear in the sidebar foot.
+Open a raw Lottie JSON and skim `layers`: each layer is a shape or group with transform keyframes (`ks`), in/out frames (`ip` / `op`), and a frame rate (`fr`). The player interpolates between keys. You rarely edit this by hand; you re-export from AE when design changes. For looping day/night clips, agree which frame means "dark stays" before you wire the theme.
 
-Open `dark-mode-button.json` and skim `layers`: each layer is a shape or group with transform keyframes (`ks`), in/out frames (`ip` / `op`), and a frame rate (`fr`). The player interpolates between keys. You rarely edit this by hand; you re-export from AE when design changes. For looping day/night clips, agree which frame means “dark stays” before you wire the theme.
+Live chrome on this site: `src/app/learn/layout.tsx` mounts `<LearnThemeToggle />`, which wraps `ThemeSwitch`. Fumadocs' built-in `themeSwitch` slot stays disabled so the control does not also appear in the sidebar foot.
 
 </TechDepth>
 
 ### What landings cost to run
 
-Hosting on Vercel or Cloudflare is often free or a few dollars a month until traffic is real. The bill that matters earlier is **build time**, **asset weight** (CDN egress and the user's mobile data), and **device cost** (battery, jank, bounce). Numbers below are order-of-magnitude bands for a marketing landing, not a finance model.
+Hosting on Vercel or Cloudflare is often free or a few dollars a month until traffic is real. The bill that matters earlier is **build time**, **asset weight**, and **device cost** (battery, jank, bounce).
 
-| Landing type | Typical asset weight (first viewport) | Build / craft time | Hosting & egress (low–mid traffic) | Cost the user feels |
+**Asset weight** is the megabytes of video, 3D, and images every visit downloads. **CDN egress** is the host's charge (or free-tier burn) for shipping those bytes from edge machines near users. The visitor also pays in mobile data and wait time.
+
+| Place | Who pays |
+|---|---|
+| CDN / host | Egress bandwidth for every play or download |
+| Visitor's phone | Data plan and time-to-interactive |
+| Your team | Eng hours to compress, lazy-load, and cache |
+
+What changes: a 20 MB hero on every visit multiplies cost with traffic. A compressed poster plus a short loop does not.
+
+Contrast: the monthly "hosting" invoice can stay tiny while egress and eng hours dominate.
+
+Mental model: the warehouse ships boxes; egress is the shipping weight on every order.
+
+Numbers below are order-of-magnitude bands for a marketing landing, not a finance model.
+
+| Landing type | Typical asset weight (first viewport) | Build / craft time | Hosting & edge bandwidth (low-mid traffic) | Cost the user feels |
 |---|---|---|---|---|
 | **Static / CSS / Framer Motion** | Tens to a few hundred KB (HTML, CSS, fonts, one image) | Days if the system exists | Negligible on free/pro tiers | Low |
-| **Lottie or short muted video** | ~0.5–5 MB video, or **tens of KB** for a tight Lottie (this Learn toggle: ~6 KB `.lottie`) | Extra design + eng day(s) | Egress rises with plays; still cheap until scale | Medium on 4G for video; Lottie UI chrome is usually fine |
+| **Lottie or short muted video** | ~0.5-5 MB video, or **tens of KB** for a tight Lottie / `.lottie` package | Extra design + eng day(s) | Egress rises with plays; still cheap until scale | Medium on 4G for video; small Lottie UI chrome is often fine |
 | **Rive / Spline widget** | Runtime + file; often hundreds of KB to a few MB | Interactive design time | Similar to Lottie if you cache well | Medium; watch main-thread work |
 | **WebGL / Three.js hero** | glTF + textures often **several MB to tens of MB** unless you ruthlessly compress | Week+ for scene, lighting, fallback, QA | Egress and GPU time; hosting still small vs eng hours | High on phones; always ship a still/video fallback |
 
 What moves money:
 
-- **Eng and design hours** dominate until you have serious traffic. A WebGL hero that takes a week can cost more than a year of CDN for a small site.
-- **Egress** shows up when a heavy video or 3D file plays on every visit. Compress, lazy-load below the fold, and cache at the edge.
+- **Eng and design hours** dominate until you have serious traffic. A WebGL hero that takes a week can cost more than a year of CDN bandwidth for a small site.
+- **Edge bandwidth (egress)** shows up when a heavy video or 3D file plays on every visit. Compress, lazy-load below the fold, and cache at the edge.
 - **Paid assets or contractors** (stock 3D, motion design) are optional line items; free Blender + your own time is the solo path.
 - **Device cost** is product cost: a stuttery hero that tanks conversion is more expensive than the invoice.
 
-This site’s home uses muted video, a light/dark drag split, and a small GSAP cuboid, not a full Three.js scene. That was a budget choice: atmosphere without a 3D runtime. A Blender → glTF → Three.js build diary (with measured weights) is planned as a [blog](/blogs) post; the bands above are what you use in a brief today.
+This site’s home is iterating toward a cinematic shore (beam drives light/dark). A full Blender → glTF → Three.js build diary with measured weights is planned as a [blog](/blogs) post; the bands above are what you use in a brief today.
 
 Ask: what is the motion *for*? What is the max load on 4G? What is the fallback if the heavy path fails?
 
 ### Experiential patterns
 
-Some products are calm CRUD UIs. Some *are* the experience: drag, scribble, orbit, scroll story. Pick **one** pattern. A waitlist form does not need any of them.
+Some products are calm create/read/update/delete (**CRUD**) UIs: forms, tables, and admin screens. Some *are* the experience: drag, scribble, orbit, scroll story. Pick **one** pattern. A waitlist form does not need any of them.
 
 | Pattern | What the user does | Typical stack | When it earns the cost |
 |---|---|---|---|
@@ -402,182 +487,135 @@ A brief that produces distinctive UI names:
 
 "Make it cool" is not a brief. "First viewport is one idea, no WebGL, CTA always visible on phone, reduced-motion gets a static board" is a brief.
 
-## Specimen: the cinematic home
+## Specimen: the shore home
 
-Open `/`. The first viewport is one composition: video, a short headline with a rotating word, a light/dark drag split, pathway cards, and social icons. Files: `src/components/cinematic/` and `src/app/page.tsx`.
+Open `/`. The first viewport is one composition: a shore scene, brand and headline, a cue into two pathways, and a beam that couples to light and dark. Files today: `src/components/home/ShoreHero.tsx`, `shore-scene.ts`, `Pathways.tsx`, and `src/app/page.tsx`.
 
 ### What the page is made of
 
 | Layer | Job | File cue |
 |---|---|---|
-| Video | Atmosphere; color above the split, B&W below; 0.75× | `.cin-video--color` / `--bw` + `/public/cinematic/hero-loop-v4.mp4` |
-| Scrim | Darkens the dark half so white type stays readable | `.cin-video-scrim` |
-| UI | Brand → About, nav, pathways, social footer | Header + pathways + `.cin-social` |
-| Drag split | Light above / dark below | `.cin-split` sun/moon knob |
+| Shore canvas | Sky, sea, rocks, tower, rotating beam | `createShoreScene` in `shore-scene.ts` |
+| Theme coupling | Beam toward content → light; away → dark | `ShoreHero` + `next-themes` |
+| UI | Headline, “Two ways in,” hold/sweep control | Children of `ShoreHero` |
+| Pathways | Two free tracks into Learn | `Pathways.tsx` |
 
 ```tsx
 // src/app/page.tsx
-import { CinematicLanding } from "@/components/cinematic/CinematicLanding";
-import "@/components/cinematic/cinematic.css";
+import { Pathways } from "@/components/home/Pathways";
+import { ShoreHero } from "@/components/home/ShoreHero";
 
 export default function Home() {
-  return <CinematicLanding />;
+  return (
+    <main>
+      <ShoreHero>{/* headline + offer copy */}</ShoreHero>
+      <Pathways />
+    </main>
+  );
 }
 ```
 
-`CinematicLanding` starts with `"use client"`: timers, video sync, drag split, GSAP. Lesson MDX can stay mostly server-rendered. This landing cannot.
+`ShoreHero` starts with `"use client"`: canvas loop, beam angle, theme writes. Lesson MDX can stay mostly server-rendered. This landing cannot.
 
-### Breakpoints that change the job
+### Same vision, wrong medium
 
-| Width | What changes | Why |
+The brief asked for a rocky beach and a lighthouse whose beam drives light and dark. Feeling and job were clear. The **medium** was not. A coding agent filled the gap with the cheapest drawable surface it knows well: **Canvas 2D** polygons (rects, triangles, soft radial glow). Typography and chrome can still look considered. The scenery reads like a toy silhouette.
+
+<ShoreCanvasPromptFailDiagram />
+
+If you do not know the words, it is hard to refuse that path. You say “more realistic” and “more 3D.” The model hears “prettier shapes” and redraws the same canvas. Name the stack and the kill criteria instead.
+
+| Term | What it is | What it buys on this hero |
 |---|---|---|
-| Phone (under ~900px) | Nav is a full-width glass row under the wordmark | Thumb reach; centered desktop pill does not fit |
-| Tablet (~768px+) | Pathway cards sit side by side | Two equal offers scan as a choice |
-| Desktop (~900px+) | Nav centers in the top bar; mobile row hides | Space for the pill nav |
-| Short phone height | Lock strip hides; type tightens | Avoid colliding with the fold |
+| **Canvas 2D** | Bitmap drawing API (`fillRect`, paths, gradients) | Charts, simple effects. Easy to ship a fake lighthouse. |
+| **WebGL** | Browser GPU API | Real lighting, meshes, shaders. You write a lot by hand. |
+| **Three.js** | Library on WebGL | Scene, camera, lights, glTF models without raw WebGL plumbing. |
+| **React Three Fiber** | Three.js in React | Same scene graph as components. |
+| **Filmed plate + beam** | Video or photo of a real shore, beam composited | Photoreal water and rock without a full 3D world. |
 
-```css
-@media (min-width: 768px) {
-  .cin-pathways-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
+Ask in the room: are we drawing icons, compositing film, or running a real-time 3D scene? What is the fallback if the heavy path fails?
 
-@media (min-width: 900px) {
-  .cin-nav-mobile {
-    display: none;
-  }
-  .cin-nav-desktop {
-    display: flex;
-  }
-}
+### Weak follow-up vs named medium
+
+Vision-only (what produced the screenshot above, in spirit):
+
+> Make the lighthouse more realistic and aesthetic. Add 3D animation. It looks too blurry and fake.
+
+The agent can keep polishing Canvas 2D. Soft blur gets worse. Squares become slightly nicer squares.
+
+Medium-named fix (the brief to give next):
+
+```text
+Fix pass: replace the fake Canvas lighthouse. Do not refine shore-scene.ts
+polygons.
+
+Diagnosis: ShoreHero + shore-scene.ts is procedural Canvas 2D. Rocks and
+tower are geometric fills; the beam is a soft radial blob. That is why it
+reads toy-like and blurry. Kill that scenery layer.
+
+Goal: first viewport feels like an expensive film still or real environment:
+rocky shore, believable lighthouse, sharp sweeping beam that still drives
+light/dark.
+
+Preferred approaches (pick strongest; hybrid OK):
+1) Photoreal plate + animated conical beam (reuse or replace
+   public/cinematic/ loops). Waves from the plate; beam real-time.
+2) Real 3D (Three.js / React Three Fiber on WebGL): water or convincing
+   water plane, rocky headland, glTF lighthouse, hard-edged or volumetric
+   rotating beam. Locked cinematic camera, not a free-fly game.
+3) Hybrid: filmed sky/ocean + 3D tower/beam in matching perspective.
+
+Visual bar: sharp forms; beam reads as a cone/shaft, not a white circle;
+no mushy Gaussian atmosphere as the main look; not vector illustration.
+
+Keep: brand + pathway substance; beam ↔ theme mapping; site chrome cohesion;
+prefers-reduced-motion fallback; largest-content paint budget / compressed media.
+
+Change freely: delete canvas scenery, add Three.js/R3F/shaders/video pipeline,
+restage type over safe zones.
+
+Deliverables: chosen approach + why; working `/`; assets note; reduced-motion
+and perf notes; desktop + mobile check.
 ```
 
-**Safe-area** padding (`env(safe-area-inset-*)`) keeps type off the notch and home indicator. The browser re-evaluates these `@media` rules when width crosses 768px or 900px. Product read: each cut changes the job of the chrome (thumb nav vs centered pill; stacked cards vs side-by-side), not only the font size. Acceptance: on a 390px-wide phone, both pathway CTAs are tappable without horizontal scroll.
-
-### State that times the story
-
-The landing remembers two product moments in React state:
-
-1. **Pathways open** after seven seconds (or immediately under reduced motion).
-2. **Cuboid turn** advances so “Stop ___.” cycles through lost-motion words.
-
-```tsx
-const [pathwaysOpen, setPathwaysOpen] = useState(false);
-
-useEffect(() => {
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduced) {
-    setPathwaysOpen(true);
-    return;
-  }
-  const timer = window.setTimeout(() => setPathwaysOpen(true), 7000);
-  return () => window.clearTimeout(timer);
-}, []);
-```
-
-Read it top to bottom the way a PR review would:
-
-| Line / piece | What it means |
-|---|---|
-| `useState(false)` | `pathwaysOpen` starts `false` (cards hidden). `setPathwaysOpen` is how you flip it. Re-render when it changes. |
-| `useEffect(() => { ... }, [])` | After the first paint, run this function. Empty `[]` = **once on mount**, not on every re-render. |
-| `matchMedia("(prefers-reduced-motion: reduce)").matches` | Ask the OS/browser if the user asked for less motion. `true` or `false`. |
-| `if (reduced) { setPathwaysOpen(true); return; }` | Accessibility wins: show pathways now. `return` skips the timer. |
-| `setTimeout(..., 7000)` | Otherwise wait **7 seconds**, then open pathways (fog → choice). |
-| `return () => clearTimeout(timer)` | **Cleanup.** If the user navigates away before 7s, cancel the timer so it cannot call `setState` on an unmounted page. |
-
-When `pathwaysOpen` is `true`, the root gets the CSS class `is-pathways`: compact headline, pathway cards visible. The timed story is optional; the preference and the cleanup are not.
-
-Ask in the room: does any critical CTA require waiting for the timer? What is the reduced-motion path?
-
-### The word cuboid
-
-**Stop** plus a small **3D cuboid** whose faces read `meandering.`, `bewildering.`, `wondering.`, `wandering.` GSAP rotates the prism on the X axis. A parent `transform` fade flattens nested 3D; fade the headline with **opacity** instead, and keep `transform-style: preserve-3d` on the prism.
-
-```tsx
-gsap.to(prism, {
-  rotateX: nextTurn * -90,
-  duration: 0.95,
-  ease: "power2.inOut",
-  force3D: true,
-});
-```
-
-| Piece | What it means |
-|---|---|
-| `gsap.to(prism, { ... })` | Animate `prism` toward these values (GSAP owns the frame loop). |
-| `rotateX: nextTurn * -90` | Each turn flips one face: 0°, −90°, −180°, −270°. |
-| `duration` / `ease` | How long the flip takes and how it accelerates. |
-| `force3D: true` | Prefer a GPU-friendly transform path. |
-
-The words name wandering without a path. Pathways are the answer. Cut motion that does not serve that joke.
-
-### Drag line: light above, dark below
-
-A horizontal **split line** on `/` is a pointer-driven beat (not a timer, not GSAP). Light theme sits above the line; dark cinematic below. Both sides share the same clip; the light half shows the video in **original color**, the dark half a B&W copy plus black scrims. Drag the knob (sun / moon) up or down. Keyboard: arrow keys when the slider is focused.
-
-```tsx
-const [split, setSplit] = useState(0.42); // 0–1 of viewport height
-
-const lightClip = `inset(0 0 calc(100% - ${splitPct}) 0)`;
-const darkClip = `inset(${splitPct} 0 0 0)`;
-
-// On pointer move while captured:
-setSplit(clamp((clientY - top) / height, 0.02, 0.98));
-```
-
-| Piece | What it means |
-|---|---|
-| `split` state | Where the horizon sits (fraction of the viewport). |
-| Overflow masks + `--cin-split-px` | Pixel Y keeps B&W, scrims, and UI on the same horizon (clip-path + glass used to bleed). |
-| Shared FlipBoardWord above panes | `overflow: hidden` on pane masks flattens 3D; one cuboid sits outside the masks. |
-| `setPointerCapture` | Drag keeps tracking even if the pointer leaves the knob. |
-| Knob on the right | Same column as the about avatar; line still runs full width through the nav. |
-| `touch-action: none` on the handle | Page scroll does not steal the gesture while dragging the line. |
-| `role="slider"` + arrows | Keyboard and screen-reader path without requiring drag. |
-
-This stays **home-only**. Learn uses a simple Fumadocs **sun / moon** theme toggle for reading. Do not ship a drag horizon on lesson pages.
-
-Ask: does the handle steal vertical scroll on a phone? Which pane receives clicks in the visible region?
+Product read: literacy is not so you can write shaders yourself. It is so you can brief the medium, refuse the wrong default, and accept the right cost band from the table above.
 
 ### What a PM checks on this page
 
-- First viewport job in one sentence (stop wandering → pick a track).
-- Phone: nav, cuboid, and both CTAs without horizontal scroll.
-- Reduced motion: pathways appear without waiting; cuboid does not spin.
-- Video fail or slow network: type and CTAs still work.
+- First viewport job in one sentence (brand + offer → two ways in).
+- Phone: headline and pathway CTAs without horizontal scroll.
+- Beam story: light when the beam washes content; dark when it turns away (or an honest hold control).
+- Reduced motion: intentional still or paused beam; theme still usable.
+- Heavy path fail: type and CTAs still work.
 - No second Explore Learn button fighting the pathway CTAs.
-- Drag line: light/dark split works; scroll still works beside the handle; Learn keeps a separate sun/moon toggle.
 
 ## Common mistakes
 
-| Mistake | What is actually going wrong |
+| Mistake | What is going wrong |
 |---|---|
 | Briefing pixels without states | Eng ships the happy path; QA finds empty and error |
 | Screenshot AI with no system | A third visual language beside Figma and code |
-| WebGL hero on a content MVP | Battery and load bought status, not the job |
+| Vision-only “make it 3D” with no medium | Agent ships Canvas 2D shapes; you argue about taste instead of stack |
+| WebGL hero on a content MVP with no fallback | Battery and load bought status, not the job |
 | "Make the button nicer" across twenty files | No shared `Button`; the system never formed |
 | Hover-only critical action | Phone users cannot complete the job |
 | Opening `node_modules` before the route map | Dependencies before ownership of pixels |
 | Starting with Three.js before a static first viewport | Demo without system, tokens, or job |
-| AI "make it like a game" with no budget | Demo fights scroll, a11y, and the CTA |
-| `transform` fade on a parent of a CSS 3D toy | Nested `preserve-3d` flattens; cuboid never rotates |
+| AI "make it like a game" with no budget | Demo fights scroll, accessibility, and the CTA |
 | “Works on mobile” without a width | Breaks at 390px while looking fine on a laptop |
 | “Premium like Apple” with no feeling or refusals | Generic dark SaaS hero |
 
 ## Exercise
 
-1. Open `/` at ~390px and on desktop. Write what changes in the nav and the pathway grid.
-2. Open `CinematicLanding.tsx` and `cinematic.css`. Find the seven-second timer and the `@media (min-width: 768px)` pathway rule.
-3. Name which pieces require `"use client"` and which can stay server-rendered.
-4. Write the first-viewport job in one sentence; list two refusals this landing chose.
-5. Write a bad one-line AI prompt, then a strong one that names feeling, layers, one interaction beat, and phone acceptance. Read any output before shipping.
-6. Optional: rotating word, timed reveal of two cards, phone stack breakpoint, `prefers-reduced-motion` respected.
+1. Open `/`. Name the first-viewport job in one sentence and two refusals this landing chose.
+2. Open `ShoreHero.tsx` and `shore-scene.ts`. Is the scenery Canvas 2D, video, or WebGL/Three.js? How can you tell from the code?
+3. Write a one-line “more realistic” prompt, then rewrite it so it names the medium, kill criteria, and fallback.
+4. On ~390px and desktop, check pathway CTAs and reduced-motion behavior.
+5. Optional: sketch a plate+beam vs Three.js cost line using the landing cost bands table.
 
 ## Check
 
-> Frontend is ___. On this home page, `"use client"` is required because ___. A weak AI prompt names ___; a strong one names ___, ___, and ___. Landing cost bands compare ___, not only the hosting invoice. Lottie is ___ plus a ___; this Learn theme control loads a ~___ KB `.lottie` file. Cookies belong in the ___ lesson, not in layout craft.
+> Frontend is ___. On this home page, `"use client"` is required because ___. A weak AI prompt names ___; a strong one also names the ___. Canvas 2D is ___; WebGL is ___; Three.js sits ___. Landing cost bands compare ___, not only the hosting invoice. Lottie is ___ plus a ___; this Learn theme control uses ___. Cookies belong in the ___ lesson, not in layout craft.
 
 <InlineLessonQuiz slug="engineering/frontend" />
 
@@ -599,13 +637,13 @@ Prefer official docs when APIs change. Use books and videos for fundamentals and
 | Accessibility | *Inclusive Components* (Heydon Pickering); [WCAG](https://www.w3.org/WAI/standards-guidelines/wcag/) | States and semantics |
 | React mental model | [React docs: Learn React](https://react.dev/learn) | Components, props, state |
 | Hooks | [React: Hooks](https://react.dev/reference/react/hooks) | `useState` / `useEffect` |
-| Vite starter | [Vite Guide](https://vitejs.dev/guide/) | Fast SPA without a full framework |
-| Next.js App Router | [Next.js docs](https://nextjs.org/docs) | Routes, SSR/static |
+| Vite starter | [Vite Guide](https://vitejs.dev/guide/) | Fast single-page app without a full framework |
+| Next.js App Router | [Next.js docs](https://nextjs.org/docs) | Routes, SSR / static generation |
 | Storybook | [Storybook](https://storybook.js.org/docs) | Component states in isolation |
 | CSS motion | MDN, [CSS animations](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_animations) | Motion without libraries |
 | UI motion in React | [Motion (Framer)](https://motion.dev/) | Declarative animation |
 | After Effects → web | [Lottie](https://airbnb.design/lottie/); [dotLottie](https://dotlottie.io/) | JSON / compressed package + player |
-| Theme toggle specimen | [Dark Mode Button (LottieFiles)](https://lottiefiles.com/free-animation/dark-mode-button-nrQ5WkuReW) | Free asset on this Learn chrome |
+| Theme chrome | `ThemeSwitch` in this repo | SVG + CSS; prefer over Lottie when CSS is enough |
 | Interactive motion | [Rive](https://rive.app/) | State machines without a game engine |
 | React + 3D | [React Three Fiber](https://docs.pmnd.rs/react-three-fiber) | Three.js in React |
 | WebGL / 3D | [Three.js](https://threejs.org/) | Real-time 3D cost |

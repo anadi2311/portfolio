@@ -1,0 +1,1100 @@
+---
+title: "Data, databases, and pipelines"
+summary: "Where product facts live, how this site uses Postgres and Redis, and how a CDC pipeline (Neon → Debezium → Kafka → ClickHouse → dbt → Superset) copies those facts for author analytics — with beginner depth on each hop."
+audience: Both
+status: published
+order: 8
+---
+
+A saved highlight is a promise: Jordan Spec expects that quote on [/account/highlights](/account/highlights) tomorrow. A clap is also a promise now: the total must not wipe when a cache is flushed. **Data engineering for product work** is choosing where those promises live, how copies move when a dashboard needs a different shape, and what breaks when someone "just adds a column."
+
+[System design](/learn/engineering/system-design) already named pipelines as a freshness promise. [APIs](/learn/engineering/apis) showed the clap HTTP path. [Auth and identity](/learn/engineering/auth-identity) put Jordan in a Postgres-backed user row. This lesson covers two jobs: **databases** (where the product keeps facts you pick in a review) and **pipelines** (how copies of those facts move into analytics tools, a customer relationship management (CRM) system, or search).
+
+This page also **is** a specimen. Sign in, save a highlight, open the account list: that path writes a Postgres row. Tap Clap: Postgres stores the visitor row; Redis may hold a cached count for a fast GET. Opening a lesson and passing Check write **start** and **finish** rows for the product scoreboard. Ops charts (Prometheus, Loki, Grafana, Sentry) live in [Monitoring and observability](/learn/engineering/observability), not in these product tables. Author analytics that should not scan the login database follow a **CDC** path into ClickHouse (details under [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc)). Read through **What this site uses and why** first so the live paths are clear. After **Where to read next on this page**, keep going when you need warehouse, ETL, or tool depth.
+
+<Key>Pick the store for the job, then pick how late the copy may be.</Key>
+
+By the end you can:
+
+- put the same highlight on three desks (Postgres, Mongo-shaped document, Redis key) and say which job each desk fits
+- tell a **ledger** (must keep) from a **cache** (ok to lose or expire)
+- say how the browser reaches Neon or Upstash without ever holding the secrets
+- walk a schema change like a PM: nullable, backfill, rollback
+- picture ETL, ELT, reverse ETL, batch, stream, and CDC on one Jordan story
+- retell Postgres, Kafka, ClickHouse, and dbt jobs on this site's analytics path (and what the clap handler must not do)
+- know when Spark or Airflow appear versus Compose + dbt for this specimen
+- know that **Airflow / Superset / chart craft** continue in [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) after the mart exists
+
+Pipeline hops (Postgres, Kafka, ClickHouse, dbt): [Pipeline components in depth](#pipeline-components-in-depth). Hosting the cluster: platform lessons. Ship robots: [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd).
+
+## Why data movement is a product decision
+
+Engineering picks Postgres, MongoDB, or a warehouse product. You own who gets hurt when that choice fails, and how late a report copy may be.
+
+- **Name the job before you name the engine.** Reading a free lesson does not need a database write. Saving a highlight across devices does. Charging a card needs a must-keep store on the click path.
+- **Who may see the raw fact.** For instance, take an intern who exports every highlight row (quote, email, user id) into a company Google Sheet titled "Lesson engagement." Leadership likes the chart. Legal sees personal data in a file half the company can open. That is a privacy incident, not a harmless dashboard.
+- **How late the copy may be.** Support answering "did my highlight save?" needs seconds. A weekly author email can wait until Monday. Streaming because Kafka looks good on a resume buys an always-on pager for a nightly job.
+- **What a wrong schema costs.** Renaming `lessonSlug` after a thousand rows exist is a migration, a dual-write window, and a support script. The PM freezes whether the change is worth that week.
+
+Good tech PMs measure themselves by time-to-recover after a bad migration and by whether the dashboard matches the product within the promised lag. Bad tech PMs measure themselves by how many logos sit on the architecture slide.
+
+Ask in the room: if this store is empty tomorrow morning, which user-visible jobs break, and which reports can wait?
+
+## Same fact, three desks
+
+For instance, take Jordan Spec on this lesson. He selects the sentence "Pick the store for the job," taps Save highlight, and expects that quote on [/account/highlights](/account/highlights) tomorrow on another laptop. That one save is a single product fact. Below, the same fact sits on three store shapes people name in reviews. The quote text does not matter; the shape and the keep-or-lose promise do.
+
+**Desk A: Postgres (this site).** Two related **rows** in tables. Columns are fixed names. You can **join** them: ask for highlight rows and bring in the matching user email in one query because `userId` points at `user.id`.
+
+| Table | Field | Specimen value |
+|---|---|---|
+| `user` | `id` | `e53096c4-2aa7-4746-85e4-9a31d3e2d231` |
+| `user` | `email` | `jordan.spec@example.com` |
+| `user` | `role` | `user` |
+| `highlight` | `id` | `c0a6d3af-86dd-4fa6-9ded-9f6fa760bb30` |
+| `highlight` | `userId` | `e53096c4-…` (points at Jordan) |
+| `highlight` | `lessonSlug` | `engineering/data-and-databases` |
+| `highlight` | `quote` | `Pick the store for the job` |
+
+Think of that table pair as a **filing card**: named slots (columns), one card per highlight, a pointer from the highlight back to Jordan's user row. Delete the user and the highlights go with them (`onDelete: cascade`). Tomorrow on another laptop, Jordan still has the quote. That promise is a **ledger** (system of record): if this store is empty, the product lied.
+
+**Desk B: MongoDB-shaped document.** Same facts as one nested **document**: a record shaped like JavaScript Object Notation (JSON) that you mean to keep.
+
+```json
+{
+  "_id": "c0a6d3af-86dd-4fa6-9ded-9f6fa760bb30",
+  "user": {
+    "id": "e53096c4-2aa7-4746-85e4-9a31d3e2d231",
+    "email": "jordan.spec@example.com"
+  },
+  "lessonSlug": "engineering/data-and-databases",
+  "quote": "Pick the store for the job"
+}
+```
+
+A **durable document** is a JSON-shaped record on a disk-backed store you treat as truth for that product area. You can fetch it by `_id` (a key). Mongo fits when one record's shape varies a lot, such as page blocks in a content management system (CMS). This Learn highlight is tabular and joined, so Postgres is the better desk. Looking up by id is a feature of many stores. The product choice is the **promise**: keep forever versus ok to forget. Fetch-by-id alone does not make a store a cache.
+
+**Desk C: Redis key → value.** One string key maps to one value. Teams use this when the access pattern is "give me the thing named X," not "join across tables."
+
+On this site, Redis holds a **cached clap count** (and rate-limit windows), not the only copy of who clapped:
+
+```text
+key:   reaction:count:engineering/data-and-databases
+value: 42
+```
+
+For instance, take Jordan tapping Clap. Postgres inserts a row into `lesson_reaction` (lesson slug + visitor id). That row is the ledger. On GET count, the server tries Redis first. On a miss, it counts rows in Postgres and writes the number back into Redis. If Redis is flushed overnight, the next GET is a bit slower, then the cache refills. The clap total does not go to zero. That refill-after-miss pattern is a **cache** job: a temporary fast copy you rebuild from the ledger. **Redis** is one tool teams use for that job. Picture a coat check: you hand in a tag, you get a coat back fast, and you do not treat the coat check as the archive. You *could* stash Jordan's highlight JSON in Redis with no Postgres behind it. A flush would erase his reading history. The product broke because the only copy lived in a store meant for temporary state.
+
+| Question | Ledger (Postgres here) | Cache / rate limit (Redis here) |
+|---|---|---|
+| Survive Redis flush? | Yes | Count rebuilds from Postgres; rate-limit windows reset |
+| Jordan's highlight tomorrow? | Must | Not the home for it |
+| Clap total after Redis flush? | Intact | Cache miss, then refill |
+| Query shape | Joins, constraints, SQL | Get/set by key, counters, TTL windows |
+
+Ask in the room: for this fact, if the store is wiped at midnight, is that an incident or an annoyance?
+
+## How the website connects to its stores
+
+The browser never opens Postgres or Redis. Jordan's laptop talks to your Next.js app over **HTTPS** (encrypted HTTP). The **server** holds the secrets and opens the store.
+
+For instance, take Jordan saving a highlight:
+
+1. Jordan clicks Save. The browser sends `POST /api/highlights` with the session cookie.
+2. The route handler runs on the Next server. It calls `auth()`, then `requireDb()`.
+3. `requireDb()` reads the **`DATABASE_URL`** environment variable on the server (never sent to the browser).
+4. If that URL is a real Postgres string (Neon or other host), the server opens a connection with the `postgres` driver and wraps it in **Drizzle**. If the URL is missing or set to `pglite`, the server uses embedded **PGlite** instead.
+5. Drizzle runs `INSERT` into `highlight`. Postgres (or PGlite) returns success. The application programming interface (API) responds **201**. Jordan only ever saw JSON over HTTPS.
+
+Clap path (ledger + optional cache):
+
+1. Browser `POST …/reactions` with the `ap_vid` cookie.
+2. Server checks a rate-limit window in Redis (needs **`UPSTASH_REDIS_REST_URL`** and **`UPSTASH_REDIS_REST_TOKEN`** as env vars).
+3. Server inserts into Postgres `lesson_reaction` (same `DATABASE_URL` / PGlite path as highlights). Duplicate visitor + lesson is ignored.
+4. Server drops the Redis count cache for that lesson (or leaves a miss). Browser gets the count JSON from Postgres.
+5. Later `GET …/reactions`: try Redis count → on miss, `COUNT(*)` in Postgres → refill Redis.
+
+```text
+Browser  →  Next.js route  →  server env vars  →  Postgres (ledger) + Redis (cache / rate limit)
+              (cookie only)     (DATABASE_URL, Upstash)     (never exposed to JS on the page)
+```
+
+**Environment variables** are named values the process reads at runtime (`DATABASE_URL`, Upstash URL and token). The app code expects those names. How you *fill* them changes by environment: on a laptop you set them for local `next dev`; on a real deploy you inject them from a secret store so they never sit in git.
+
+For instance, take a Docker image of this app on Kubernetes (GKE). The connection string lives in **Google Secret Manager**. An **External Secrets** controller copies it into a Kubernetes Secret. The Deployment mounts that Secret as env vars into the container. Next.js still calls `process.env.DATABASE_URL`. The browser never sees the value. That inject path (Terraform for cloud resources, Helm chart for `ExternalSecret` + `envFrom`, Argo for sync) is the production pattern we will walk in [platform GCP](/learn/engineering/platform-gcp), [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd), and [Docker](/learn/engineering/docker). This lesson only needs you to freeze the names and the rule: secrets stay on the server.
+
+**What you set up once (PM-visible checklist)**
+
+| Store | Setup outside the repo | Env vars the app reads | Who owns inject / host craft |
+|---|---|---|---|
+| Postgres | Create a Neon (or other) project; copy the connection string | `DATABASE_URL=postgresql://…` | [Platform GCP](/learn/engineering/platform-gcp) + Helm/K8s for Secret Manager → pod env; this lesson for the app wire |
+| Redis | Create an Upstash database; copy REST URL + token | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Same inject path; self-host Redis is a later platform topic |
+| Local demo DB | Nothing cloud | Leave `DATABASE_URL` unset → PGlite | Classroom only |
+
+**Connection string** means: host, database name, user, password, packed into one URL the driver understands. Rotate it like a password. If it leaks in a screenshot or git commit, treat it as a stolen key: rotate in Neon/Upstash, update the secret store (or local env), restart.
+
+**Connection pooling.** Opening a brand-new database connection on every API request is slow (handshake, auth, setup). A **pool** keeps a few warm connections ready and hands one out per request. This app keeps a small pool (`max: 5` on the Postgres driver). Neon and similar hosts also offer poolers for many short-lived serverless functions. The PM symptom of getting this wrong is intermittent timeouts under load while the SQL itself looks fine.
+
+Ask in the room: which secrets live only on the server, and what happens to highlights if `DATABASE_URL` points at the wrong project?
+
+## What this site uses and why
+
+Two live paths, two stores. Do not flatten them into "we have a database."
+
+<DataSpecimenPathDiagram />
+
+| Job | Store | Why |
+|---|---|---|
+| User, password hash, Google `account` link, highlight, comment | **Postgres** (Neon when `DATABASE_URL` is set; embedded **PGlite** when unset) | Durable rows, unique email, foreign keys, Auth.js adapter tables |
+| Lesson clap and view ledgers | **Postgres** (`lesson_reaction`, `lesson_visit`) | One row per visitor (and per day for views); flush-safe totals |
+| Lesson start and finish (activation) | **Postgres** (`lesson_start`, `lesson_finish`) | First open and first correct Check per visitor; inputs for the activation scoreboard |
+| Clap/view count cache + API rate limits | **Redis** (Upstash) | Fast GET of the count; fixed-window limits; rebuild count from Postgres on miss |
+| Session proof in the browser | Encrypted cookie (Auth.js), not a DB session row by default | [Auth and identity](/learn/engineering/auth-identity) |
+
+**Postgres** is the system of record for identity, saved reading, claps, views, and start/finish events. Highlights, users, and clap rows are tabular and constrained, so a relational engine matches the job (Desk A above). **PGlite** keeps local demos working without a cloud DB; data can reset when the process dies depending on how you run it. **Neon** (or any hosted Postgres) is what you want when rows must survive a laptop reboot. Set the `DATABASE_URL` env var for that.
+
+**Redis** speeds the public clap/view count GET and holds rate-limit windows (Desk C as cache and limits). Binding claps to `userId` is a later product choice once you need a person-shaped metric. Listing one reader's highlights stays a Postgres query today; add a warehouse when you need year-long author aggregates without touching the login path.
+
+### Try the specimen
+
+Open [/login](/login), sign in, select text on this lesson, save a highlight, open [/account/highlights](/account/highlights). You should see the quote you saved under your account. That row is Desk A in the live product.
+
+| Step | What happens |
+|---|---|
+| Sign in | Auth.js session cookie; user row in Postgres |
+| Open this lesson | `POST …/starts` → at most one `lesson_start` row per visitor; daily view may also increment `lesson_visit` |
+| Save highlight | `POST /api/highlights` → **201** with `userId` + quote |
+| List highlights | `GET /api/highlights` filtered by session user |
+| Logged out save | **401** with `unauthenticated` (auth lesson specimen) |
+| Clap | `POST …/reactions` → Postgres `lesson_reaction`; Redis count cache invalidated; `ap_vid` cookie |
+| Pass Check | `POST …/finishes` → at most one `lesson_finish` row per visitor |
+
+Schema source of truth in code: `src/db/schema.ts`. Env vars: `DATABASE_URL` for the app's Postgres pooler connection; `DATABASE_CDC_URL` for a Neon **direct** (non-pooler) URL used only by change-data-capture tooling — see [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc); Upstash keys for Redis cache and rate limits (names listed in `.env.template`). Match the filing-card columns above to the TypeScript fields. If highlights or claps are missing after a server restart and you never set `DATABASE_URL`, you were on PGlite: the classroom demo, not Neon durability. With Neon wired, both survive. A Redis flush alone must not wipe clap totals. Ops logs and Prometheus metrics are instrumented on those API routes but stored for Grafana/Loki, not as product ledgers ([observability](/learn/engineering/observability)).
+
+### Schema and migrations
+
+The **schema** is the map of tables and columns. **Drizzle** is the **ORM** (object-relational mapper): your code talks in objects; Drizzle speaks SQL to Postgres.
+
+Walk the highlight path:
+
+1. Jordan is signed in. The session carries his user id (the subject claim from auth).
+2. `POST /api/highlights` inserts into `highlight` with `userId`, `lessonSlug`, `quote`, optional `headingId` and offsets.
+3. Indexes on `userId` and `lessonSlug` keep "my highlights" and "by lesson" from scanning the whole table as it grows.
+4. `GET /api/highlights` lists Jordan's rows only: authentication (who he is) then authorization (only his rows).
+
+Auth.js also owns `account`, `session`, and `verificationToken` tables for Open Authorization (OAuth) sign-in and magic link. Password users store `passwordHash` on `user` (a bcrypt hash, never the raw password). Comments use the same `userId` foreign-key pattern as highlights: owner (or admin) may delete.
+
+A **migration** is a versioned change to the schema: add a column, add an index, backfill values. Picture remodeling the filing cabinet while people still file folders.
+
+Before you approve "add `note` to highlights" in a review, ask:
+
+- Is the new column **nullable**, or must each old row get a value on deploy?
+- Who runs the **backfill**, and how long does it lock the table?
+- What is the **rollback** if the release is bad?
+- Does any **pipeline** or report use `SELECT *` and break on the new shape?
+
+<TechDepth>
+
+**ORM vs raw SQL.** Drizzle (and Prisma, Django ORM, ActiveRecord) generate SQL and keep schema near code. Raw SQL is fine for tricky reports; an ORM is fine for ordinary create, read, update, delete paths. The PM cares that migrations are reviewed like product changes, not that the team picked Drizzle over Prisma.
+
+**N+1 queries.** For instance, take the account page listing twenty highlights, then asking Postgres for the user once per highlight. That is twenty-one round trips instead of one joined query. Eng fixes with a join or a batch loader. The product symptom is a slow account page under load.
+
+**Indexes.** An **index** is a side structure that makes lookup by a column fast, the way a book index beats flipping each page ([CS fundamentals](/learn/engineering/cs-fundamentals)). Indexes speed some reads and slow some writes. Index the columns you filter on in hot paths.
+
+</TechDepth>
+
+### Product events versus ops signals
+
+For instance, take you-the-author asking two different questions on Monday.
+
+First: "Did tech lessons start working as a wedge?" Jordan opens [APIs](/learn/engineering/apis). The page fires `POST …/starts`. Postgres keeps one `lesson_start` row for that visitor and lesson. When he passes Check, `POST …/finishes` writes one `lesson_finish` row. Those rows are **product events**: they answer activation questions (starts, finishes, later a finish rate). They sit next to claps and views as facts you may copy into a warehouse later. A daily view (`lesson_visit`) answers "did someone look today?"; a start answers "did they open this lesson for the first time?" Do not collapse them.
+
+Wrong answers on Check stay in the browser today. The UI shows "incorrect," but no `lesson_quiz_attempt` (or similar) row lands in Postgres. You can count **successful finishes** and **starts**. You cannot yet count **failed attempts**, "how many people tried the quiz," or which wrong option was popular. If you needed that scoreboard, you would design a new event (who, lesson, correct or incorrect, maybe option id), decide first-attempt versus every submit, add it to the CDC publication, and only then chart it in ClickHouse. Until that event exists, the warehouse cannot invent it.
+
+Second: "Is the clap API sick?" Support pastes an `X-Request-Id`. Eng searches **logs** (Loki) and charts **metrics** (Prometheus) in Grafana. Those are **ops signals**. They do not mean Jordan finished the lesson. A green p95 on `POST …/reactions` can sit next to a flat finish rate. The product scoreboard and the API scoreboard are different desks. How those ops tools fit is [Monitoring and observability](/learn/engineering/observability).
+
+If the waitlist form never writes a database row, it never appears in these tables. Measure what you store.
+
+Ask in the room: which jobs die if Postgres is down for ten minutes? What still works if only Redis is down (hint: rate limits and a slower count GET)? Which store answers "finish rate on tech lessons" versus "p95 on POST clap"?
+
+## Where to read next on this page
+
+If you can retell **three desks**, **ledger vs cache**, and **browser → Next → env → store**, you have the minimum you need to review this site's data choices.
+
+| Keep reading if you need… | Section |
+|---|---|
+| Warehouse, search, and other store types | [Kinds of databases](#kinds-of-databases) |
+| Why "just keep adding rows" fails for reports | [When the product database is not enough](#when-the-product-database-is-not-enough) |
+| ETL, ELT, reverse ETL, batch, stream, CDC | [From a click to a report](#from-a-click-to-a-report) |
+| This site's CDC → ClickHouse path | [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc) |
+| Bus vs Connect vs Debezium, ports, data shapes | Same specimen — cast of parts, doors, shape table; **Tech depth** for YAML/SQL |
+| Postgres, Kafka, ClickHouse, dbt | [Pipeline components in depth](#pipeline-components-in-depth) |
+| raw / staging / marts / fct_ names + lab snapshot | [dbt and transforms on the warehouse](#dbt-and-transforms-on-the-warehouse) |
+| Who runs dbt, Superset, BI tools, chart craft | [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) |
+| Freshness, TTL, backups | [Operating data and pipelines](#operating-data-and-pipelines) |
+
+## Kinds of databases
+
+Stores are tools for different questions. You already saw the same highlight on three desks. Below is the wider menu for design reviews.
+
+<DataStoreKindsDiagram />
+
+### Relational databases
+
+A **relational database** stores data in **tables** (like named spreadsheets), **rows** (one record), and **columns** (named fields). Eng talks to it with **SQL** (Structured Query Language): ask for rows that match a condition, join two tables on a shared key, update one field.
+
+Desk A above is this shape. The highlight points at the user with a **foreign key** (`userId` must match a real `user.id`). That relationship is what "relational" means in the review: tables linked by keys.
+
+**Transactions** mean a group of writes succeed together or not at all. Picture transferring money: debit one account and credit another. Halfway failure is corruption. Product databases like **PostgreSQL** (Postgres) and MySQL are built for that **OLTP** (online transaction processing) job: many small reads and writes that must stay consistent.
+
+Stripe's payment ledger is the same idea at larger stakes: each charge is a row you can audit, join to a customer, and roll back as a unit. A PM who asks "where is the system of record?" is asking which relational table owns the truth after the API returns **201**.
+
+**Product decision**
+
+- **Used in:** accounts, orders, highlights, comments, billing ledgers.
+- **Prefer when:** you need joins, constraints (unique email), and clear transactions.
+- **Avoid as the only store when:** dashboard queries scan years of events and starve the click path; add a warehouse copy instead of indexing forever.
+
+### Document databases
+
+A **document database** (MongoDB is the name people say in reviews) stores **documents**: JSON-shaped records that can nest fields without a fixed column list for each row. Desk B above is that shape.
+
+For instance, take a content management system (CMS) draft where each page has a different block layout. Forcing every shape into relational columns produces a wide sparse table or endless join tables. A document store keeps one page as one document. The cost shows up when you need the same strong cross-document transactions and reporting joins Postgres gives you for free.
+
+**NoSQL** is a loose umbrella for "not only SQL": document, key-value, wide-column, and graph stores. Teams sometimes treat the label as a synonym for "modern." It means you traded some relational guarantees for a different access pattern.
+
+Mongo can look up by `_id`. So can Redis. The difference is the desk: durable nested documents you query and keep, versus a temporary coat-check for hot keys. Putting the only copy of Jordan's highlight in Mongo "as a cache" with a short expiry still loses the history when that key dies. Lookup-by-id is not the same job as "keep forever."
+
+**Product decision**
+
+- **Used in:** content, catalogs with uneven attributes, event payloads you query as documents.
+- **Prefer when:** the document is the natural unit and schema varies by record.
+- **Avoid when:** your real pain is analytics scans or multi-row money moves; Mongo will not fix a warehouse problem.
+
+### Key-value stores
+
+A **key-value store** looks up a value by a string key. Fast. Simple. **Redis** is the common product name: data lives in memory (with optional persistence), so reads are cheap compared with disk-backed SQL for hot paths. Desk C above is this shape.
+
+For instance, take the clap button on [APIs](/learn/engineering/apis). The job is "count this visitor once per lesson" and keep the total after a cache flush. Postgres stores the visitor row. Redis holds `reaction:count:…` for a fast GET. Lose Redis and the next GET rebuilds from Postgres. Lose Postgres and claps and highlights both vanish; that is the ledger severity.
+
+You hand in a key (`reaction:count:engineering/apis`) and get an integer back. That coat-check pattern does not offer rich SQL joins across tickets.
+
+**Product decision**
+
+- **Used in:** caches, rate limits, session blobs, anonymous counters, leaderboards.
+- **Prefer when:** the access pattern is get/set by key and durability can be thinner than the ledger.
+- **Avoid as system of record when:** support must restore a user's legal history from that store alone.
+
+### Warehouses and analytical stores
+
+A **data warehouse** (or **OLAP** store: online analytical processing) is built to **scan and aggregate** large histories: sum revenue by week, count highlights per lesson over a year. Column-oriented engines (**ClickHouse**, BigQuery, Snowflake) read only the columns you need. That is the opposite of "fetch one highlight by id." This site’s warehouse hop is ClickHouse via CDC — see [ClickHouse: the analytics store](#clickhouse-the-analytics-store).
+
+For instance, take you-the-author asking "which lessons get the most saved quotes this month?" Running that scan on the primary Postgres that also serves login will make sign-in slow under load. The warehouse holds a **derived** copy shaped for the question. Freshness is a product promise: hourly is fine for an author email; it is wrong for a fraud check on the payment click.
+
+Netflix-style viewing history is the same split at scale: the product path records a watch; the warehouse answers "what did this cohort finish last quarter?" Mixing those jobs on one OLTP box is how the slow sign-in you hear about in support (the 95th percentile login time, or p95) becomes an analytics mishap.
+
+**Product decision**
+
+- **Used in:** dashboards, finance closes, experiment readouts, executive scoreboards.
+- **Prefer when:** queries are heavy aggregates over history and can lag the click path.
+- **Avoid putting the checkout write here** when the user is waiting on a **201**; write the ledger first, pipeline later.
+
+### Search and wide-column shapes
+
+A **search store** (Elasticsearch, OpenSearch) answers "find lessons whose body mentions cookie flags" with ranked text. It is a derived index. Jordan's password hash still belongs in Postgres; search holds tokens and pointers so full-text find stays fast.
+
+For instance, take Support looking up which lesson mentioned a cookie flag after a reader emails a quote. Postgres `LIKE '%cookie%'` across every lesson body gets slow as the corpus grows. A search index is built for that query shape. Rebuild lag is a freshness promise, the same as a warehouse.
+
+**Wide-column** stores (Cassandra-style) accept many inserts at once across servers when you chose a **partition key** carefully (the field that decides which server owns the row). Sensor and device ingest (internet of things, or IoT) and some messaging backends live here. Most Learn-scale products stay on Postgres until a write ceiling shows up in load tests; [system design](/learn/engineering/system-design) covers the whiteboard version.
+
+Ask in the room: is this query a lookup by id, a join across accounts, a full-text find, or a year-long aggregate? The answer picks the store.
+
+## When the product database is not enough
+
+Postgres can keep **adding** highlight rows forever. That is correct for Jordan's click path. The failure mode is asking the **same** engine to also answer a year-long report while people log in.
+
+Follow the failure in order:
+
+1. Jordan saves a highlight. `INSERT` by primary key. Fast. Login still fine.
+2. A hundred readers do the same. Still fine. Row **lookups** by `userId` stay cheap.
+3. You-the-author run "count highlights per lesson for the last year" on that Postgres during the day. The engine walks months of rows (a **full-table scan**).
+4. While the scan runs, other people try to sign in. Login waits behind the report. Support hears "the site is slow." The SQL matched the question; the store was the wrong place to run it.
+5. A **warehouse** (or a nightly aggregate table) holds a **copy** shaped for the scan. The click path keeps its capacity. The report may lag by hours. That lag is a product promise you write down.
+
+**ETL / ELT** is how that copy gets built and cleaned (details below). You do not stop adding rows to Postgres. You stop asking the login database to also run the year-long report during the day.
+
+Ask in the room: which query must share Jordan's login database, and which query is allowed to be late on another desk?
+
+## From a click to a report
+
+Useful answers often live outside the database that took the click. Dashboards, CRM tools, and search indexes hold **derived data**: copies shaped for a different job. The jobs that copy and reshape those facts are **data pipelines**.
+
+[System design](/learn/engineering/system-design#moving-data) introduced batch, stream, and change data capture. Here you pick a shape for a freshness promise.
+
+<DataPipelineShapesDiagram />
+
+### ETL and ELT
+
+For instance, take a nightly job that builds "highlights per lesson" for you-the-author (the failure in the previous section). Someone has to pull rows out of Postgres, clean them, and land a table the email can read. That whole path must finish by 9:00. It must not run inside Jordan's `POST /api/highlights` while the browser waits for **201**.
+
+**ETL** means **extract, transform, load**. You pull rows from the source (extract), clean or redact them (transform), then write them into the warehouse (load). Analysts never see raw card numbers because the transform stripped them first. For the author email, ETL would redact emails in a worker, then load aggregates.
+
+**ELT** means **extract, load, transform**. You land raw-ish events in the warehouse first, then shape tables with SQL. Analysts can change the question without re-running the extract. For the same email, ELT would load highlight events into a raw table, then a morning SQL model would count by `lessonSlug`.
+
+ELT fits when storage is cheap and the warehouse engine is strong. ETL fits when legal or security demands cleaning before anyone else may read the rows. Either can meet a "ready by 9:00" promise.
+
+**Product decision**
+
+- **Used in:** finance closes, daily emails, warehouse reporting.
+- **Prefer ETL when:** raw rows must not land where analysts browse.
+- **Prefer ELT when:** analysts iterate on definitions and the warehouse can hold raw history safely.
+
+### Reverse ETL
+
+**Reverse ETL** pushes curated warehouse tables **back** into tools people already open: HubSpot, Salesforce, or a `is_power_reader` flag in the product DB.
+
+For instance, take a business-to-business (B2B) product where sales should call accounts that finished three technical lessons. The warehouse defines "finished." Reverse ETL writes that segment into the CRM each night. Sales never learns SQL. The cost is another sync to operate: wrong segment, stale flag, or personal data pushed into a tool with weaker access control.
+
+HubSpot and Salesforce buyers ask for this shape once marketing owns the definition of "qualified" in the warehouse and Sales lives in the CRM. The PM freezes who may edit the segment and what happens when the nightly sync fails.
+
+**Product decision**
+
+- **Used in:** sales scoring, marketing audiences, in-app personalization from analytics definitions.
+- **Prefer when:** the definition of the segment is richer in the warehouse than in the app.
+- **Avoid when:** the flag must be correct within seconds of the click; write it on the click path instead.
+
+### Batch versus streaming
+
+A **batch** pipeline wakes on a schedule, processes a chunk, and sleeps. Nightly revenue. Hourly lesson rankings.
+
+A **streaming** pipeline runs continuously: each event flows through soon after it happens. Fraud checks, live dashboards, "notify when inventory hits zero."
+
+For instance, take clap counts on this site. Postgres records each new clap on POST; Redis may serve the count on GET. That is product state plus a cache, not a warehouse stream. A weekly email of "most clapped lessons" can be a batch SQL job when you want that report. Buying Kafka for that email alone invents operational load. When many consumers need the same change stream (this site’s CDC into ClickHouse), [Kafka: the event bus](#kafka-the-event-bus) owns the depth.
+
+Ride-share or payments fraud teams stream because a late decision is the bug. Author email for this Learn site can wait until morning. Name the maximum lag in minutes before you pick the shape.
+
+**Product decision**
+
+- **Prefer batch when:** a schedule already meets the promise and the team can staff a morning failure.
+- **Prefer streaming when:** acting late is the bug (fraud, inventory, live ops).
+- **Avoid streaming when:** the team cannot name the maximum acceptable lag in minutes.
+
+### Change data capture
+
+For instance, take eng adding a search index for highlights. Without help, every new consumer means changing `POST /api/highlights` again so the handler writes to Postgres and to search. That second write is easy to forget on one path.
+
+**CDC** (change data capture) reads the database's own change log instead. Postgres already records each insert, update, and delete. A CDC tool forwards those changes to search or the warehouse. Postgres stays the source of truth. Downstream systems follow the log.
+
+This Learn product uses that pattern for author analytics: Neon’s write-ahead log → Debezium → Kafka → ClickHouse. The clap and highlight handlers still write **only** Postgres. The full specimen is [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc). Deep hops live under [Pipeline components in depth](#pipeline-components-in-depth).
+
+A schema change can still break consumers you forgot. A near miss: expecting CDC to carry "Jordan intended to save" when no row was written.
+
+**Product decision**
+
+- **Used in:** search sync, warehouse feed, zero-downtime store migrations.
+- **Prefer when:** the app already writes the truth and several consumers need the same facts.
+- **Avoid when:** the event never became a row, or you have no consumer yet.
+
+Ask in the room: who is allowed to be late, and by how much? If the answer is "no one may be late," you do not have a pipeline. You have a second write on the click path.
+
+## Transforms and the tools people name
+
+Moving bytes is half the job. **Transform** means change shape: rename fields, join users to highlights, aggregate counts, redact personal data, test that `lessonSlug` is present.
+
+For instance, take two analysts who each paste a "highlights per lesson" query into a business intelligence (BI) tool. One filters deleted users; the other does not. The exec meeting gets two numbers. A shared SQL model beats tribal desktop queries. On this specimen that habit becomes **dbt** on ClickHouse — full beginner depth under [dbt and transforms on the warehouse](#dbt-and-transforms-on-the-warehouse).
+
+**Apache Spark** is an engine for large batch (and some streaming) transforms across many machines when one warehouse SQL job is not enough: huge joins, machine-learning feature builds, multi-terabyte cleans. For instance, take a marketplace rebuilding recommendation features from a year of events overnight. Jordan saving one highlight does not need Spark. Do not run a multi-machine transform while the browser waits for **201**.
+
+<TechDepth>
+
+**Orchestration (short).** Something must press `dbt run` on a timer. This specimen’s runner is **Airflow** in the `portfolio-data` Compose lab (DAG `portfolio_dbt_hourly`, UI `:8088`, paused by default). The full menu and lab steps live in [Orchestration and BI](/learn/engineering/data-orchestration-and-bi). Manual `run-dbt.sh` still works on the host.
+
+**CI/CD is a different job from data pipelines.** For instance, take eng merging a fix to highlight save. **CI** (continuous integration) is the robot that runs tests on that pull request. **CD** (continuous delivery/deployment) is the robot that ships a release to a host after merge. That craft lives in [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd). A **data** pipeline is "reshape finishes for the author chart." Green CI does not prove the chart is correct.
+
+**Idempotent jobs.** An **idempotent** job can run twice and leave the same correct result. Re-running Tuesday's batch should not double-count finishes. Eng designs replace-by-partition or merge-by-key. The product symptom of a miss is a dashboard that jumps 2× after a retry.
+
+**Exactly-once myths.** Most pipelines are at-least-once with dedupe keys. Ask how duplicates are detected before you promise finance "exactly once."
+
+</TechDepth>
+
+**Product decision**
+
+- **Prefer SQL + dbt on ClickHouse when:** author marts need a reviewed definition of finish rate.
+- **Prefer Spark when:** the batch is too large or too custom for warehouse SQL alone, and you can staff the cluster.
+- **Avoid naming Spark in the MVP** when a ClickHouse mart already answers the only question you have.
+
+## Pipeline shapes PMs actually buy
+
+In a review, someone asks: "Do we need a data pipeline for this?" The question is really two promises you write down:
+
+1. **Who needs the answer**, and on which screen or email.
+2. **How late** that answer may be after the click that created the fact.
+
+Pick the cheapest shape that keeps those promises. Below, each option names the person, the lag you accept, and what breaks if eng skips the failure mode.
+
+**Read the product database.** Jordan opens [/account/highlights](/account/highlights). Postgres returns *his* rows now. There is no second copy and no separate lag. If Postgres is slow or down, the page fails with it. Use this when the user is waiting on their own data.
+
+**Nightly batch (ETL or ELT).** You-the-author want an email: "highlights per lesson yesterday," ready by 9:00. A job copies and aggregates overnight. The email may be hours behind the live product. If the job fails silently, the email still goes out empty or with yesterday's numbers. Use this when a report or mailer can wait until morning.
+
+**Streaming events.** An ops board shows "claps in the last minute." Each clap flows through a continuous pipeline soon after it happens. If the consumer falls behind, the board lies about "now." After an outage you still owe a **backfill** (replay missed events). Use this when "a few minutes late" is already too late — not for a weekly author email.
+
+**Change data capture (CDC) into search or a warehouse.** Support must find a highlight by a phrase Jordan typed. Postgres keeps the source of truth; a connector follows inserts and updates into a search index or warehouse. If someone changes a column name and the connector is not updated, search goes stale while the account page still looks fine. Use this when a second system must track the ledger without a second write on the click path.
+
+**Reverse ETL.** Sales should call accounts that finished three tech lessons. The warehouse defines "finished"; a nightly sync writes that segment into the CRM (customer relationship management tool). If the segment is wrong, Sales calls the wrong people. If the sync pushes emails into a tool with weak access control, you have a privacy incident. Use this when the definition lives in analytics and the work happens in HubSpot or Salesforce.
+
+This Learn specimen already stores highlights, claps, views, starts, and finishes in Postgres, and caches clap counts in Redis for fast GETs. Jordan's account list and the clap button do not need a warehouse on the request path. Ops charts (p95, errors) live in Prometheus and Loki — see [Monitoring and observability](/learn/engineering/observability).
+
+When a **second consumer** needs those facts — for example, you-the-author asking "finish rate by lesson" without scanning Neon during login — this product’s answer is the CDC path below, not a second `produce()` inside `POST …/reactions`. Spark still does not run while the browser waits for a **201** on save.
+
+## Specimen: author analytics via CDC
+
+For instance, take you-the-author wanting a Superset chart: finishes and finish rate by lesson over the last month. Running that scan on the same Neon database that serves [/login](/login) and [/account/highlights](/account/highlights) is the failure from [When the product database is not enough](#when-the-product-database-is-not-enough). You need a **copy** shaped for scans. You also refuse a **double-write** on clap: the API must not insert into Postgres *and* call Kafka in the same request (one can succeed while the other fails).
+
+<DataCdcPipelineDiagram />
+
+| Hop | Job | Freshness / failure to freeze |
+|---|---|---|
+| Neon Postgres | System of record for starts, finishes, claps, visits, highlights | Click path stays one write |
+| WAL + Debezium | Read committed changes; no change to the clap handler | Slot idle too long (~40h on Neon) → slot dropped; reconnect and resnapshot |
+| Kafka | Durable bus so more than one consumer can follow the same changes | Consumer lag; topic retention |
+| ClickHouse | Column store for year-long aggregates | Wrong table design → slow charts, not slow login |
+| dbt | Versioned SQL that defines "finish rate" once | Three disagreeing numbers in a meeting if skipped |
+| Apache Superset | BI charts on the transformed tables | Not Grafana — Grafana here is ops ([observability](/learn/engineering/observability)) |
+
+Kafka, Debezium, ClickHouse, dbt, and Superset live in a **separate analytics repo** (`portfolio-data`), not inside this Next.js app. The Portfolio repo keeps writing the ledger. The analytics repo only **reads** the change stream. The sections below teach each hop in beginner depth so you can review the design without a separate Kafka or ClickHouse lesson.
+
+**What Neon must have (this specimen)**
+
+1. **Logical replication** enabled on the Neon project (`SHOW wal_level;` → `logical`). That setting is permanent for the project and restarts computes once.
+2. A **publication** `portfolio_cdc` that includes `lesson_start`, `lesson_finish`, `lesson_reaction`, `lesson_visit`, and `highlight` (not password hashes or OAuth `account` / `session` tables).
+3. Two connection strings:
+   - `DATABASE_URL`: pooler host for the Next app (short requests).
+   - `DATABASE_CDC_URL`: **direct** host (no `-pooler` in the hostname) for Debezium. Logical replication needs a long-lived connection; a pooler breaks that.
+4. A role with the **REPLICATION** privilege. Prefer a dedicated CDC role over pasting the app password into Compose files shared widely.
+5. Expectation on cost and slots: while Debezium is connected, Neon compute tends to stay warm (scale-to-zero does not fire). Pause or delete the connector when the lab is idle. Inactive replication slots may be dropped after roughly forty hours on Neon; recreate the slot and allow a resnapshot if that happens.
+
+**What the clap path must not do**
+
+Jordan taps Clap → `POST …/reactions` → one `lesson_reaction` row. That is the whole product write. Debezium notices the insert from the WAL and publishes to Kafka. ClickHouse and Superset may be seconds or minutes behind. That lag is the product promise for author analytics, not for the clap button UI (the button still reads Postgres/Redis).
+
+Ask in the room: which env var may Debezium use, which may the browser never see, and what breaks for Jordan if ClickHouse is down for an hour?
+
+**Runnable specimen (`portfolio-data`).** The hops above are not only a diagram. A sibling repo starts Redpanda (Kafka-compatible bus), Kafka Connect (worker), and ClickHouse with Compose; registers a Debezium Postgres **connector** against Neon; and lands **raw** tables from Kafka. The Next app never imports that repo. Clap still writes only Postgres.
+
+What you freeze as the contract between eng and analytics:
+
+| Contract piece | Specimen choice | Breakage if wrong |
+|---|---|---|
+| Publication tables | `portfolio_cdc` on start / finish / reaction / visit / highlight | Finish rate chart empty while product works |
+| Topic naming | prefix `portfolio` → `portfolio.public.lesson_finish` | ClickHouse listens to a topic nobody writes |
+| Warehouse land | database `raw`, MergeTree keyed like Postgres PKs | Double-count after Kafka retry |
+| Freshness | seconds–minutes OK for author charts | Support treats Superset as live clap UI |
+
+**Cast of parts (same clap, different jobs).** Names collide in hallway talk. Freeze these four:
+
+| Name | Plain job on this specimen |
+|---|---|
+| **Bus** (Kafka idea; **Redpanda** here) | Ordered notebooks called **topics**. Holds **messages** until consumers read them. |
+| **Worker** (**Kafka Connect** on port `8083`) | Long-running process that can run connectors. REST API to create, pause, resume them. |
+| **Connector** (`portfolio-neon`) | One configured job on the worker: which plugin, which Neon host, which tables. |
+| **Debezium** | The **plugin** inside Connect that reads Neon’s WAL and **produces** messages onto topics. |
+
+Redpanda is not Connect. Connect is not Debezium. Debezium runs *inside* Connect after you register JSON that sets `connector.class` to the Postgres connector. Compose starts Redpanda + an empty Connect worker + ClickHouse. A script then POSTs the connector config to Connect; only then does Neon get a live replication reader.
+
+A **message** is one change event on the bus (for us, a JSON object). A **topic** is a named ordered log of messages, for example `portfolio.public.lesson_reaction`. Debezium is the **producer** (writes the topic). ClickHouse’s Kafka engine is a **consumer** (reads the topic into `raw.*`).
+
+**Doors (`host:port`).** A **port** is a numbered door on a machine so traffic finds the right program. Syntax `name:9092` means “that host, door 9092.”
+
+| You call | Door | Who answers |
+|---|---|---|
+| `localhost:19092` | Kafka API from your laptop | Redpanda (bus) |
+| `redpanda:9092` | Same Kafka API **inside** Docker | Redpanda (what Connect and ClickHouse use) |
+| `localhost:8083` | Connect REST | Worker (register / pause / status) |
+| `localhost:8123` | ClickHouse HTTP | Warehouse ping and SQL |
+
+Industry habit often puts Kafka on **9092**, Connect REST on **8083**, ClickHouse HTTP on **8123**. This specimen pins those in `compose/docker-compose.yml` (`"8083:8083"` means Mac door → container door). You could remap the left side; then your curl URL would change.
+
+**How the data shape changes (one clap).** Follow the same visit down the pipe:
+
+| Hop | Shape | What you would see |
+|---|---|---|
+| Neon | Product **row** | `lessonSlug`, `visitorId`, `createdAt` as Postgres columns |
+| WAL | Internal log | “An insert committed” — Debezium decodes this; you do not query it like a table |
+| Kafka message | **Envelope** JSON | `before` / `after` / `op` / `source`; `createdAt` often epoch **millis** |
+| `raw.kafka_*` | One **string** column | Whole JSON parked for the view to parse |
+| `raw.lesson_reaction` | Flat warehouse **row** | Columns again, plus `op` and `_ingested_at` (when ClickHouse saw it) |
+
+Neon stays the ledger shape. The bus carries a **change event** so many consumers can follow. ClickHouse flattens again for scans. dbt marts reshape once more into finish rate — see [dbt and transforms on the warehouse](#dbt-and-transforms-on-the-warehouse).
+
+Ask in the room: after a successful clap, which three names must match for the row to land in `raw.lesson_reaction`: the Neon publication table list, the Debezium topic name (`topic.prefix` + table), and the ClickHouse `kafka_topic_list`?
+
+**How `portfolio-data` folders link (stages 3–6)**
+
+```text
+Neon checklist (above)     ← publication + direct CDC URL before anything runs
+     ↓
+compose/                   ← Redpanda + Connect + ClickHouse + Airflow + Superset
+     ↓
+debezium/ + register-connector.sh   ← attach WAL reader → Kafka topics
+     ↓
+clickhouse/init/           ← raw MergeTree + Kafka engine + materialized views
+     ↓
+dbt/ + scripts/run-dbt.sh  ← stg_* → fct_* (finish_rate)
+     ↓
+airflow/dags/portfolio_dbt_hourly.py   ← hourly dbt (paused by default); UI :8088; stop when idle
+     ↓
+superset/ + :8089          ← BI charts on marts.fct_lesson_engagement
+
+Portfolio Next app         ← only writes Neon; never imports portfolio-data at runtime
+```
+
+| Stage | Prove in the lab |
+|---|---|
+| 3 Compose | `scripts/smoke-compose.sh` (processes up) |
+| 4 Connector → raw | `apply-clickhouse-ddl.sh` + `register-connector.sh` + `smoke-cdc.sh` |
+| 5 dbt marts | `scripts/run-dbt.sh run` and `test`, or Airflow `dbt_run` / `dbt_test` |
+| 6 Airflow runner | http://localhost:8088: Unpause → Trigger → four green boxes → Pause ([Orchestration and BI](/learn/engineering/data-orchestration-and-bi)). Stop Airflow when idle to free RAM. |
+| 7 Superset BI | http://localhost:8089 + `bootstrap-superset.sh` → chart `marts.fct_lesson_engagement` ([Orchestration and BI](/learn/engineering/data-orchestration-and-bi)) |
+
+**Lab command order (CDC to raw)**
+
+```bash
+cd portfolio-data
+cp -n .env.example .env   # set DATABASE_CDC_URL (direct, no -pooler)
+cd compose
+docker compose --env-file ../.env up -d
+../scripts/smoke-compose.sh
+../scripts/apply-clickhouse-ddl.sh
+../scripts/register-connector.sh
+../scripts/smoke-cdc.sh
+# when idle (Neon cost):
+curl -X PUT http://localhost:8083/connectors/portfolio-neon/pause
+```
+
+**When something is red (CDC)**
+
+| Symptom | Likely cause |
+|---|---|
+| Connector `FAILED`, SSL / connection refused | Wrong host, or used a `-pooler` URL |
+| `publication does not exist` | Neon checklist above not done |
+| Topics empty forever | Connector not `RUNNING`, or `table.include.list` mismatch |
+| Topics have data, `raw.*` stays empty | DDL not applied; Kafka broker list used `localhost` inside ClickHouse; or MV `op` filter |
+| Duplicate finishes after retry | At-least-once delivery; `ReplacingMergeTree` + `FINAL` when counting in the lab |
+| Neon bill / always-on compute | Pause or delete the connector when not learning |
+
+If ClickHouse is down for ten minutes, Redpanda keeps the messages until retention. When ClickHouse returns, its Kafka consumer group catches up from its offset.
+
+<TechDepth>
+
+**Where the files live.** Sibling repo `portfolio-data`:
+
+| Path | Job |
+|---|---|
+| `compose/docker-compose.yml` | Starts Redpanda + Connect worker + ClickHouse on one Docker network |
+| `debezium/postgres-connector.json` | Connector config template (secrets filled at register time) |
+| `clickhouse/init/01_databases.sql` | `CREATE DATABASE raw` |
+| `clickhouse/init/02_raw_tables.sql` | Durable `ReplacingMergeTree` tables you `SELECT` |
+| `clickhouse/init/03_kafka_ingest.sql` | Kafka engine tables + materialized views |
+| `scripts/smoke-compose.sh` | Processes healthy; connector list may still be empty |
+| `scripts/apply-clickhouse-ddl.sh` | Apply init SQL when the CH volume already existed |
+| `scripts/register-connector.sh` | Parse `DATABASE_CDC_URL`, POST/PUT connector to `:8083` |
+| `scripts/smoke-cdc.sh` | Connector RUNNING, topics present, raw counts |
+| `dbt/` | Staging and mart SQL (`fct_lesson_engagement`) |
+| `airflow/Dockerfile` + `airflow/dags/` | Airflow image and `portfolio_dbt_hourly` |
+| `superset/` + Compose `superset*` | BI on marts (`:8089`); `bootstrap-superset.sh` seeds the dataset |
+| `scripts/run-dbt.sh` | Host-side dbt against `localhost:8123` |
+
+**Compose network and mounts.** Services join network `lab` (Docker name `portfolio-data-lab`) so DNS names like `redpanda` resolve. ClickHouse mounts SQL with:
+
+```yaml
+volumes:
+  - ../clickhouse/init:/docker-entrypoint-initdb.d:ro
+```
+
+Left path = folder on the host (`portfolio-data/clickhouse/init`). Right path = where the image looks for first-boot scripts. `ro` = read-only. Those scripts run **once** on an empty data volume; otherwise run `apply-clickhouse-ddl.sh`.
+
+**Compose: three processes.** Compose alone does **not** open a Neon replication slot. An empty Connect worker with `connectors=[]` is a valid stop before register.
+
+Redpanda listeners (lab shape):
+
+```yaml
+command:
+  - redpanda
+  - start
+  - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+  - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+  - --mode dev-container
+  - --smp 1
+```
+
+`advertise-*` is what clients are told to reconnect to. Wrong advertise breaks clients even when the process is up. `--mode dev-container` is single-node lab mode, not HA production.
+
+Connect worker env (still no Neon until you register a connector):
+
+```yaml
+environment:
+  BOOTSTRAP_SERVERS: redpanda:9092
+  GROUP_ID: portfolio-connect
+  CONFIG_STORAGE_TOPIC: _connect-configs
+  OFFSET_STORAGE_TOPIC: _connect-offsets
+  STATUS_STORAGE_TOPIC: _connect-status
+  CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+  OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+  STATUS_STORAGE_REPLICATION_FACTOR: "1"
+  KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+  VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+  CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+  CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+```
+
+| Key | Plain language |
+|---|---|
+| `BOOTSTRAP_SERVERS` | Where the worker finds the bus |
+| `*_STORAGE_TOPIC` | Connect stores its own config/offsets/status in Kafka topics |
+| `*_REPLICATION_FACTOR: 1` | One broker cannot satisfy the usual RF=3 default |
+| `SCHEMAS_ENABLE=false` | Values are plain JSON — matches ClickHouse `JSONExtract*` |
+
+Image `quay.io/debezium/connect:…` is Connect **with Debezium plugins baked in**. The script does not POST “to Debezium”; it POSTs to **Connect**, and Connect loads the class named in JSON.
+
+**Worker vs connector.** Registering `portfolio-neon` attaches the Neon WAL reader. Pause/resume targets that connector:
+
+```bash
+curl -X PUT http://localhost:8083/connectors/portfolio-neon/pause
+curl -X PUT http://localhost:8083/connectors/portfolio-neon/resume
+```
+
+Pause stops WAL follow; Neon product writes still succeed. New Neon rows do **not** auto-unpause. Resume catches up from the replication slot (unless Neon dropped a long-idle slot ~40h).
+
+**Connector JSON.** File `debezium/postgres-connector.json`; `register-connector.sh` fills host/user/password from `DATABASE_CDC_URL` and POSTs to Connect. Quote that URL in `.env` — unquoted `&` breaks bash `source`.
+
+```json
+{
+  "name": "portfolio-neon",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "<Neon direct host — no -pooler>",
+    "database.port": "5432",
+    "database.user": "<role with REPLICATION>",
+    "database.password": "<secret>",
+    "database.dbname": "neondb",
+    "database.sslmode": "require",
+    "plugin.name": "pgoutput",
+    "publication.name": "portfolio_cdc",
+    "publication.autocreate.mode": "disabled",
+    "slot.name": "debezium_portfolio",
+    "topic.prefix": "portfolio",
+    "table.include.list": "public.lesson_start,public.lesson_finish,public.lesson_reaction,public.lesson_visit,public.highlight",
+    "snapshot.mode": "initial",
+    "tombstones.on.delete": "false",
+    "time.precision.mode": "connect",
+    "heartbeat.interval.ms": "10000",
+    "slot.drop.on.stop": "false"
+  }
+}
+```
+
+| Key | Plain language |
+|---|---|
+| `connector.class` | Which plugin (this line is where “Debezium” is selected) |
+| `plugin.name=pgoutput` | Postgres built-in logical decoding (Neon’s path) |
+| `publication.autocreate.mode=disabled` | Do not invent a publication; Neon already has `portfolio_cdc` |
+| `slot.name` | Bookmark so Postgres retains WAL until Debezium confirms |
+| `topic.prefix` | Topics become `portfolio.public.<table>` |
+| `table.include.list` | Allow-list; password hashes and OAuth tables stay out |
+| `snapshot.mode=initial` | First start copies existing rows, then tails the WAL |
+| `time.precision.mode=connect` | Timestamps in JSON as epoch millis |
+| `heartbeat.interval.ms` | Keeps the replication slot from looking idle in quiet periods |
+| `slot.drop.on.stop=false` | Stopping Connect does not delete the slot (avoids an accidental full resnapshot) |
+| `tombstones.on.delete=false` | Skip Kafka tombstone keys; deletes need an explicit ClickHouse strategy later |
+
+**Envelope on the bus (schemas off).**
+
+```json
+{
+  "before": null,
+  "after": {
+    "lessonSlug": "engineering/data-and-databases",
+    "visitorId": "v_example",
+    "createdAt": 1728144000000
+  },
+  "op": "c",
+  "ts_ms": 1728144000456
+}
+```
+
+`op`: `c` create, `u` update, `d` delete, `r` snapshot read. Deletes put the old row in `before` and leave `after` null. This specimen’s materialized views keep `c` / `r` / `u` and skip empty `after`.
+
+**ClickHouse raw land.** Pattern per table under `clickhouse/init/`:
+
+1. Durable `ReplacingMergeTree` ordered by the Postgres primary key  
+2. Kafka engine table pulling `portfolio.public.<table>` from `redpanda:9092`  
+3. Materialized view: `JSONExtract*` → insert into the durable table  
+
+```sql
+CREATE TABLE raw.lesson_reaction (
+  lessonSlug String,
+  visitorId String,
+  createdAt DateTime64(3, 'UTC'),
+  op LowCardinality(String),
+  _ingested_at DateTime64(3, 'UTC') DEFAULT now64(3)
+) ENGINE = ReplacingMergeTree(_ingested_at)
+ORDER BY (lessonSlug, visitorId);
+
+CREATE TABLE raw.kafka_lesson_reaction (raw String)
+ENGINE = Kafka
+SETTINGS
+  kafka_broker_list = 'redpanda:9092',
+  kafka_topic_list = 'portfolio.public.lesson_reaction',
+  kafka_group_name = 'ch_raw_lesson_reaction',
+  kafka_format = 'JSONAsString';
+
+CREATE MATERIALIZED VIEW raw.mv_lesson_reaction TO raw.lesson_reaction AS
+SELECT
+  JSONExtractString(after, 'lessonSlug') AS lessonSlug,
+  JSONExtractString(after, 'visitorId') AS visitorId,
+  fromUnixTimestamp64Milli(JSONExtractInt(after, 'createdAt')) AS createdAt,
+  JSONExtractString(raw, 'op') AS op,
+  now64(3) AS _ingested_at
+FROM (
+  SELECT raw, JSONExtractRaw(raw, 'after') AS after
+  FROM raw.kafka_lesson_reaction
+)
+WHERE JSONExtractString(raw, 'op') IN ('c', 'r', 'u')
+  AND after != '' AND after != 'null';
+```
+
+| Piece | Why |
+|---|---|
+| `ReplacingMergeTree(_ingested_at)` | Replay-safe soft dedupe after merges |
+| `ORDER BY` = Postgres PK | Same uniqueness as the ledger |
+| `ENGINE = Kafka` | CH is the consumer; clap handler stays free of Kafka |
+| `kafka_broker_list = 'redpanda:9092'` | Compose DNS, not `localhost` |
+| `JSONAsString` + MV | Parse Debezium JSON next to warehouse DDL |
+
+A Kafka Connect **ClickHouse sink** plugin is another valid consumer. This specimen uses the ClickHouse Kafka engine so the transform SQL lives next to the warehouse DDL (easier to teach in one analytics repo).
+
+dbt marts after CDC: `scripts/run-dbt.sh run` on the host (Airflow and Superset in [Orchestration and BI](/learn/engineering/data-orchestration-and-bi)). Helm / Argo CD wait for later stages. Lab command order for CDC→raw is in the main specimen section above (same five scripts).
+
+</TechDepth>
+
+## Pipeline components in depth
+
+Each hop below uses the beginner teach order: what it is, where it lives, what changes, contrast, mental model, then a product decision. Skim the specimen diagram first if you lost the plot.
+
+### Postgres: the product ledger
+
+Postgres is the **relational** database on Desk A. Think of numbered shelves for each table, and a clerk who refuses to put two folders in the same unique slot when you asked for unique email.
+
+**What it is**
+
+A **relational** store keeps data in **tables** (rows and columns) with rules: unique keys, foreign keys ("this highlight’s `userId` must exist on `user`"), and **transactions** (a group of writes that all succeed or all fail together). **SQL** is the language you use to ask and change those tables.
+
+On this site, Neon hosts Postgres in the cloud. Local demos may use **PGlite** (Postgres-shaped, embedded) when `DATABASE_URL` is unset. The schema in `src/db/schema.ts` is the map: `user`, `highlight`, `lesson_reaction`, `lesson_start`, `lesson_finish`, and friends.
+
+**Where it lives on the path**
+
+Browser → Next route → driver opens a pooled connection using `DATABASE_URL` → SQL `INSERT` / `SELECT` → response. Secrets stay on the server. The browser never sees the connection string.
+
+**What changes when you choose it**
+
+Jordan’s highlight is durable after commit. A unique email constraint fails a duplicate signup instead of creating two accounts. A foreign key stops an orphan highlight with a fake `userId`. Indexes on `userId` and `lessonSlug` keep "my highlights" and "by lesson" from walking every row as the table grows ([CS fundamentals](/learn/engineering/cs-fundamentals) for lookup vs scan).
+
+**Contrast**
+
+- **Redis** answers "what is the clap count fast?" and may forget; Postgres answers "which visitors clapped?" and must keep.
+- **ClickHouse** answers "how many finishes per lesson last year?" by scanning columns; Postgres answers "Jordan’s ten highlights" by lookup.
+- **MongoDB** stores flexible documents; you still need a plan for unique email and multi-row money moves — relations are not automatic.
+
+**Mental model**
+
+Ledger for the click. Not the warehouse for the year-long chart.
+
+**Product decision**
+
+- **Used in:** accounts, orders, entitlements, this site’s highlights and activation events.
+- **Prefer when:** you need durable rows, constraints, and joins on the request path.
+- **Avoid as the only store when:** dashboard queries scan years of events and starve login; add ClickHouse (or another warehouse) via CDC instead of indexing forever.
+
+<TechDepth>
+
+**WAL (write-ahead log).** Before Postgres finishes a commit, it appends the change to a log on disk. That log is how the database recovers after a crash. CDC tools such as Debezium read a **logical** decoding of that log so analytics can follow commits without a second write in the API.
+
+**Connection pooling.** Handshaking a new TCP connection to Neon on every API call is slow. A pool keeps a few warm connections. Neon’s **-pooler** hostname is for many short app requests. Debezium needs the **direct** hostname (`DATABASE_CDC_URL`) because replication is a long-lived stream.
+
+**Migrations.** A migration changes the schema in a reviewed step: add nullable column, deploy dual-write code, backfill, then drop the old column. Treat it like a product change: rollback plan, who pages if the backfill locks the table.
+
+</TechDepth>
+
+### Kafka: the event bus
+
+For instance, take Debezium watching Neon for new `lesson_finish` rows. ClickHouse wants those events. Next year a search index might want them too. If each consumer asked the API team to "also call us on finish," every new dashboard becomes a product release. A **bus** lets many readers follow one ordered stream of changes.
+
+**What it is**
+
+**Apache Kafka** (and Kafka-compatible systems such as **Redpanda**) is software that stores **topics**: named, ordered logs of **messages**. A **producer** appends messages to a topic. A **consumer** reads from a position called an **offset**. Several consumers can read the same topic at different speeds.
+
+Picture a numbered ticket tape at a deli. Producers staple new tickets at the end. Each consumer keeps a finger on the last ticket they handled. **Lag** is how many tickets sit between their finger and the tip of the tape.
+
+On this specimen the bus process is Redpanda. **Kafka Connect** is a separate worker that runs the Debezium connector. Do not merge “Kafka,” “Connect,” and “Debezium” into one box — the cast table under [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc) freezes the jobs.
+
+<DataKafkaConceptsDiagram />
+
+**Where it lives on this specimen**
+
+Debezium is the producer (it turns WAL changes into Kafka messages). A ClickHouse sink (or Kafka Connect connector) is a consumer. Both run in `portfolio-data`, not in the Next clap handler.
+
+**What happens on one finish**
+
+1. Jordan passes Check. Next inserts `lesson_finish` in Neon and returns **200**.
+2. Postgres appends that commit to the WAL.
+3. Debezium reads the WAL, builds a change event, and produces to a topic (for example a topic for `lesson_finish` changes).
+4. The ClickHouse consumer reads the next offset and inserts into a raw table.
+5. If ClickHouse is down for ten minutes, Kafka keeps the messages (until **retention** expires). When ClickHouse returns, it catches up. That catch-up is why you freeze retention and lag alerts.
+
+**Streaming versus this CDC bus**
+
+**Streaming** in product talk often means "react within seconds." Kafka can carry that. This specimen uses Kafka as the **CDC bus** into a warehouse: author charts may lag by seconds or minutes. You are not building a "claps in the last second" game UI on Kafka. If you later need a live ops board, you freeze a tighter lag promise and staff the on-call for consumer lag.
+
+**Contrast**
+
+- **Synchronous API call** to ClickHouse from the clap handler: doubles failure modes; slows **201**.
+- **Cron batch** from Neon to ClickHouse: fine for a weekly email; weaker when many consumers need near-continuous feed.
+- **Kafka**: append once (from CDC), many consumers, replay from an offset after an outage (within retention).
+
+**Mental model**
+
+Durable ordered log between the ledger and every analytics (or search) consumer.
+
+**Product decision**
+
+- **Used in:** CDC into warehouses, event-driven services, activity feeds at scale.
+- **Prefer when:** more than one consumer needs the same change stream, or you must survive consumer downtime without losing events (within retention).
+- **Avoid when:** a nightly SQL job already meets the freshness promise and nobody else will subscribe.
+
+<TechDepth>
+
+**Partition.** A topic can split into partitions so producers write in parallel. Ordering is guaranteed **per partition**, not always across the whole topic. For CDC of a single table, design keys so related rows stay ordered the way the warehouse needs.
+
+**Consumer group.** Several consumer processes can share work by joining a group: each partition goes to one member. Scaling ClickHouse ingest often means more group members, not a second write in Next.
+
+**At-least-once.** Most pipelines deliver each message at least once. Consumers must **dedupe** (for example by primary key upsert into ClickHouse) or you double-count finishes after a retry. This specimen's raw tables use `ReplacingMergeTree` keyed like Postgres so a replayed clap does not become two forever after merges.
+
+**Schema changes.** If eng renames a column in Postgres and the consumer still expects the old name, the bus is healthy and the warehouse is wrong. Freeze a contract for change events the same way you freeze an HTTP OpenAPI. On this specimen that contract is three names that must stay aligned: publication table list, `topic.prefix` + table → topic, and ClickHouse `kafka_topic_list`.
+
+**Redpanda vs Apache Kafka.** Redpanda speaks the Kafka protocol. Producers and consumers (Debezium, ClickHouse Kafka engine) use the same mental model: topics, offsets, consumer groups. The lab uses Redpanda so you are not also operating ZooKeeper/KRaft while learning CDC. Production may run either; the product decision is the bus contract, not the logo on the broker.
+
+</TechDepth>
+
+Ask in the room: what is the maximum consumer lag before the author chart is a lie, and who pages when lag crosses that line?
+
+### ClickHouse: the analytics store
+
+For instance, take you-the-author asking "finish rate by lesson for the last ninety days." Postgres can answer with a scan, but that scan competes with login. **ClickHouse** is a **column-oriented** analytics database (an **OLAP** store: online analytical processing). It stores each column together on disk so "sum finishes by `lessonSlug`" reads mostly the columns you need.
+
+**What it is**
+
+Imagine three finish events written as full rows in a notebook (visitor, lesson, time on every line). That is Postgres. Now imagine three strips of paper: all lessons in one strip, all times in another. To count by lesson you mostly read the lesson strip. That is a **column store**.
+
+<DataPostgresVsClickHouseDiagram />
+
+**Where it lives on this specimen**
+
+ClickHouse sits in `portfolio-data`. Raw tables land from Kafka. Transformed **mart** tables (from dbt or materialized views) feed Apache Superset. The Next app does not query ClickHouse on the clap path.
+
+**What changes when you choose it**
+
+Year-long aggregates stay off Neon. Login keeps capacity. Charts may be minutes behind the live product — write that sentence in the ticket. Cost shifts to storage and bytes scanned in ClickHouse (and to keeping CDC healthy).
+
+**Contrast**
+
+- **Postgres:** one Jordan, few rows, strict constraints, transactions.
+- **ClickHouse:** many rows, few columns per query, append-heavy analytics.
+- **Redis:** hot keys and short TTL — not ninety days of finishes.
+- **Grafana/Prometheus:** ops rates and errors — not "finish rate by lesson" product analytics.
+
+**Mental model**
+
+Warehouse copy for scans. Never the system of record for "did Jordan clap?"
+
+**Product decision**
+
+- **Used in:** product analytics, funnels, large event history.
+- **Prefer when:** PMs and analysts run scan-shaped questions and the OLTP database is already busy.
+- **Avoid when:** you only need this week’s count and a nightly Postgres aggregate already works — earn ClickHouse when the scan job is real.
+
+<TechDepth>
+
+**Engine and MergeTree.** ClickHouse tables are often MergeTree-family: data lands in parts and merges in the background. Sorting keys (`ORDER BY`) matter for read speed the way indexes matter in Postgres, but the craft is different — pick keys that match how you filter (lesson, day).
+
+**Materialized views.** ClickHouse can maintain incremental aggregates as data arrives. Useful for a first mart before dbt. Still write down who owns the definition of "finish rate."
+
+**Idempotent loads.** Prefer upserts or ReplacingMergeTree patterns keyed by the Postgres primary key so at-least-once Kafka delivery does not invent extra finishes.
+
+**Kafka engine vs a sink connector.** Two common ways to land CDC in ClickHouse: (1) a Kafka Connect sink plugin that writes CH, or (2) ClickHouse **Kafka engine** tables plus materialized views (this specimen). Option 2 keeps parse SQL next to warehouse DDL in `portfolio-data/clickhouse/init/`, which is easier to review in one pull request. Option 1 can be better when ops already standardizes on Connect sinks for every warehouse. Either way the clap handler stays out of it.
+
+**`raw` vs marts.** Stage 4 of the specimen stops at `raw.*` — what the bus delivered. Finish rate as a reviewed metric waits for dbt (`stg_` / `fct_`) in a later stage. Do not point Superset at raw forever if three analysts will redefine "finish" differently.
+
+</TechDepth>
+
+### dbt and transforms on the warehouse
+
+Moving bytes into ClickHouse is half the job. **Transform** means change shape: rename fields, join dimensions, aggregate counts, redact personal data, test that `lessonSlug` is present.
+
+Most teams’ first transform language is SQL inside the warehouse. **dbt** (data build tool) turns those SQL files into a git-reviewed project: models, tests ("this column unique"), and docs that say what `fct_lesson_engagement` means.
+
+<DataDbtLayersDiagram />
+
+For instance, take three analysts each pasting a slightly different "active reader" definition into a BI tool. Numbers disagree in the exec meeting. dbt makes one model the source of truth, reviewed in a pull request. The PM can read the model description without running Spark.
+
+**Layers and names (what to use when)**
+
+ClickHouse holds more than one database on this lab. The names are a contract so eng, analytics, and the BI tool do not fight over which table is “truth.”
+
+| Name | Who writes it | What it holds | Use when |
+|---|---|---|---|
+| **`raw`** database / `raw.lesson_*` | CDC (Debezium → Kafka → ClickHouse) | Near-copy of Neon events; often camelCase; includes `op` and `_ingested_at` | Debug the pipe; never as the only definition of finish rate in an exec meeting |
+| **`raw.kafka_*`** / **`raw.mv_*`** | ClickHouse Kafka engine + materialized views | Ingest plumbing (queue + parse into durable raw) | Ops only; do not chart |
+| **`staging`** / **`stg_*`** | dbt (usually views) | Clean events: snake_case, `FINAL` dedupe, drop junk ops | Building blocks for marts; rarely shown to PMs |
+| **`int_*`** (optional; not on this lab yet) | dbt | Intermediate joins between staging and marts | When mart SQL gets too thick |
+| **`marts`** / **`fct_*`** | dbt (tables) | **Facts**: measurable counts and rates at a grain (here: per `lesson_slug`) | Superset / author scoreboard |
+| **`dim_*`** (optional; not on this lab yet) | dbt | **Dimensions**: slow-changing labels (lesson title, track) to join onto facts | When charts need names, not only slugs |
+| **`source('raw', …)`** in dbt | (pointer only) | Declares which raw tables staging may read | Keeps lineage honest in `dbt docs` |
+
+**fct vs dim (one line).** Facts answer “how many / what rate?” Dimensions answer “which entity / what label?” This specimen ships one fact table first. Fuller grain / measure language for BI lives in [Orchestration and BI](/learn/engineering/data-orchestration-and-bi).
+
+**Worked snapshot (lab after CDC + `dbt run`).** Counts move; the shape stays.
+
+Raw event counts (example lab day): starts 4, finishes 1, reactions 3, visits 12, highlights 3.
+
+One staging finish row still looks like an event (snake_case):
+
+| lesson_slug | visitor_id | op |
+|---|---|---|
+| `engineering/data-and-databases` | `f418e5e9-…` | `r` |
+
+The mart answers the product question (one row per lesson):
+
+| lesson_slug | starts | finishes | finish_rate | claps | highlights |
+|---|---|---|---|---|---|
+| `engineering/data-and-databases` | 1 | 1 | 1 | 1 | 0 |
+| `engineering/auth-identity` | 1 | 0 | 0 | 1 | 3 |
+| `engineering/engineering-with-ai` | 1 | 0 | 0 | 0 | 0 |
+| `product/how-pm-begins` | 1 | 0 | 0 | 0 | 0 |
+
+Point Apache Superset at **`marts.fct_lesson_engagement`**, not at `raw.*`.
+
+**Where dbt runs on this specimen (now).** On your laptop: `portfolio-data/scripts/run-dbt.sh run` talks to ClickHouse at `localhost:8123` and builds views/tables in databases `staging` and `marts`. That is a **manual** press of the button. CDC into `raw.*` can stay near-continuous while the Debezium connector is RUNNING; dbt is still a **batch reshape** of whatever is in `raw` at run time.
+
+**Interval runners are a separate choice.** The SQL models stay the same; only *who* invokes `dbt run` changes. This lab’s timer is Airflow (hourly when unpaused) — see [Orchestration and BI](/learn/engineering/data-orchestration-and-bi). Helm / Argo and in-cluster CronJobs wait for the deploy classroom. GitHub Actions for hourly dbt waits until ClickHouse is reachable from the cloud.
+
+**Runnable mart.** `dbt/models/marts/fct_lesson_engagement.sql` defines:
+
+`finish_rate = finishes / starts` per `lesson_slug` (null if no starts), plus clap and highlight counts. Staging models read `source('raw', …)`. After `dbt run`, query `marts.fct_lesson_engagement`.
+
+**ELT** fits this path: extract/load via CDC into raw, then transform with dbt. Prefer **ETL** (clean before load) when raw rows must never land where analysts browse — for example, strip emails before raw if legal requires it.
+
+**Apache Superset, runners, and chart craft** live in the next lab page so this MDX stays compilable: [Orchestration and BI](/learn/engineering/data-orchestration-and-bi). There you stand up Superset on `marts.fct_lesson_engagement`, run Airflow’s `portfolio_dbt_hourly`, compare Looker/Hex/Metabase, and practice visualization craft.
+
+## Operating data and pipelines
+
+**Freshness.** Write the lag in the ticket: "Dashboard may be up to 24 hours behind product." Support and Sales need that sentence.
+
+**Cost.** Warehouses bill for bytes scanned. A bad `SELECT *` over three years is a finance meeting. Postgres bills for size and disk operations; a missing index is a latency meeting.
+
+**Personal data in the pipe.** Email columns in raw ELT land need access control and retention (personally identifiable information, or PII). Auth already hashed passwords; pipelines must not reintroduce clear text into Slack exports.
+
+**Migrations in production.** Prefer a safe sequence: add a nullable column, deploy code that can write both old and new fields, backfill old rows, then remove the old column. Big-bang renames on Friday are how you cancel weekends.
+
+**When Postgres and Redis disagree.** Redis holds a cached count; Postgres holds the rows. After a flush, trust Postgres and refill Redis. Do not expect clap counts to reconcile to highlight rows. If you later bind claps to users, define the join explicitly.
+
+**Why Redis can forget a key (and why that is fine here).** Redis often lives in memory. RAM fills up. Teams set **TTL** (time to live: this key dies after N hours) or flush the box. For instance, take a cached clap count key that disappears: the next GET counts `lesson_reaction` rows and writes the number back. Rate-limit windows also live in Redis; a flush resets "how many POSTs this IP made this minute," which is acceptable. Highlights and clap rows stay in Postgres on disk.
+
+**Backups and retention.** Hosted Postgres (Neon) offers point-in-time recovery and snapshots; the PM freezes how long you keep deleted-user data and who may restore. Redis backups are optional for this specimen because Redis is not the clap ledger. Warehouses need their own retention so old PII does not live forever in raw ELT tables.
+
+**PGlite versus Neon.** Local PGlite is a classroom convenience. Production-shaped work uses hosted Postgres. Do not demo "data survived" on a mode that resets with the process and call it durable.
+
+Ask in the room: who pages when the 9:00 job is red, and what does the user see while it is red?
+
+## Common mistakes
+
+| Mistake | What goes wrong |
+|---|---|
+| One database for clicks and year-long scans | Login latency becomes the analytics bill |
+| Mongo because "NoSQL is web scale" | You still needed transactions and unique email |
+| Mongo (or Postgres) used only as a cache with no ledger | Flush or TTL erases the only copy |
+| Redis as the only copy of claps or paid entitlements | A flush becomes a product or finance incident |
+| Treating API p95 as finish rate | Ops looks green while activation is flat ([observability](/learn/engineering/observability) owns that desk) |
+| Counting daily views as first starts | Inflates "people began the lesson" |
+| Expecting wrong Check answers in the warehouse | Incorrect stays in the browser; no attempt row exists yet |
+| Streaming default | On-call for a pipeline a nightly batch already satisfied |
+| Pipeline without a lag promise | Sales and Support invent their own truth |
+| Double-write clap to Postgres and Kafka | One succeeds, the other fails; ledger and board disagree |
+| CDC on the pooler URL | Replication connection fails or flaps; use `DATABASE_CDC_URL` direct |
+| Warehouse PII with no retention | Old emails live forever in raw ELT tables |
+| `DATABASE_URL` or Upstash token in client JS or git | Attacker gets the whole database; rotate and treat as breach |
+| Schema change without backfill plan | Deploy green, reads null, users see empty notes |
+| Pointing ClickHouse Kafka engine at `localhost` inside Compose | Inside the lab network the broker is `redpanda:9092` |
+| Charting finish rate before a reviewed mart exists | Promote the definition into `fct_*.sql` first; BI craft is [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) |
+
+## Exercise
+
+1. Put Jordan's highlight on three desks (Postgres row, Mongo document, Redis key). Say which desk is the ledger on this site.
+2. Rewrite "Mongo can look up by id, so it is a cache" as a sentence about promise (keep vs lose), not about keys.
+3. Pick one job on a product you know (refund, saved item, partner sync). Name the system-of-record store and why.
+4. Sketch Jordan's highlight save in five hops: browser → API → which store → what a retry must not duplicate.
+5. Retell the five-step "report on the login database" failure without looking. Circle where a warehouse would sit.
+6. For "highlights per lesson this month," say batch or stream, and maximum acceptable lag.
+7. Draw ETL vs ELT for that report. Circle where PII is allowed to land.
+8. Name one reverse ETL use case for a business-to-business product you know, and the risk if the segment is wrong.
+9. On this site: save a highlight, then find which env var chooses Neon vs PGlite.
+10. Sketch the clap path in four hops: browser → Next route → which env secrets → Upstash. Circle what must never ship to the browser.
+11. Tap Clap and say in one sentence what Postgres stores vs what Redis stores on that path.
+12. Name the table for first lesson open vs first correct Check, and why daily views are a different question.
+13. Say which desk answers "are tech finishes rising?" versus "is POST clap slow?" (and which lesson owns the second).
+14. Write three PM questions for a migration that adds `note` to `highlight`.
+15. Say what dbt improves in a meeting where three "active user" numbers disagree.
+16. When would you put Spark on the roadmap for this Learn product, if ever?
+17. Write a one-line freshness promise for an author weekly email of finishes by lesson.
+18. Retell the CDC specimen hops without looking: Neon → Debezium → Kafka → ClickHouse → dbt → Superset. Circle where the clap handler stops.
+19. Say why `DATABASE_CDC_URL` must not use the Neon `-pooler` host, and which repo should hold Kafka/Debezium (not this Next app).
+20. Name one failure if logical replication is on but the publication omits `lesson_finish`.
+21. Draw a Kafka topic as a numbered log. Mark producer, two consumers, and lag.
+22. Contrast Postgres and ClickHouse for "Jordan’s highlights" versus "finishes per lesson last year."
+23. Name raw → staging → mart in one sentence each. Say which lesson owns runners and the Superset chart ([Orchestration and BI](/learn/engineering/data-orchestration-and-bi)).
+24. Design a `lesson_quiz_attempt` event for Check: which columns, first attempt only or every submit, and what the warehouse lacks if you only keep `lesson_finish` today.
+25. Retell bus vs Connect worker vs connector vs Debezium in one sentence each for this specimen.
+26. For one clap, name the data shape at Neon, on the Kafka message, and in `raw.lesson_reaction` (row vs envelope vs flat raw).
+27. Say which port you curl to pause the connector, and which hostname:port ClickHouse uses inside Compose to read topics.
+28. Open `fct_lesson_engagement.sql` and write the finish_rate formula in one line.
+29. Run `scripts/run-dbt.sh run` (or retell the steps) and say which ClickHouse host the script uses from your Mac.
+
+## Check
+
+> Three desks for one highlight ___. Ledger vs cache ___. System of record ___. CDC reads ___. Kafka stores ___. Connect worker vs Debezium ___. Message vs topic ___. Lag means ___. Shape on the bus ___. ClickHouse is for ___. dbt layers (raw / stg / fct) ___. Clap handler writes Kafka? ___. Direct CDC URL env ___. Secrets live ___.
+
+<InlineLessonQuiz slug="engineering/data-and-databases" />
+
+## References
+
+| Learning goal | Start here | What it adds beyond this lesson |
+|---|---|---|
+| Data systems map | Martin Kleppmann, *Designing Data-Intensive Applications* | Storage, replication, batch/stream, derived data. |
+| Pipelines in product words | [System design · Moving data](/learn/engineering/system-design#moving-data) | Freshness promise and when not to stream. |
+| Clap API specimen | [APIs](/learn/engineering/apis) | Redis contract, rate limits, Network tab. |
+| Ops logs and metrics | [Monitoring and observability](/learn/engineering/observability) | Loki, Prometheus, Grafana, Sentry — not product tables. |
+| Identity rows and cookies | [Auth and identity](/learn/engineering/auth-identity) | Session vs user table; PGlite vs Postgres callout. |
+| Indexes and lookup vs scan | [CS fundamentals](/learn/engineering/cs-fundamentals) | Why indexes exist in product words. |
+| Analytics store depth | [ClickHouse: the analytics store](#clickhouse-the-analytics-store) | Column scans on this specimen’s warehouse hop. |
+| Event streams | [Kafka: the event bus](#kafka-the-event-bus) | Topics, offsets, lag, consumers. |
+| Ship robots | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | CI vs data cron. |
+| Neon logical replication | [Logical replication in Neon](https://neon.com/docs/guides/logical-replication-neon) | Direct vs pooler, slots, scale-to-zero while CDC is connected. |
+| Neon → Kafka (Debezium) | [Neon + Confluent CDC guide](https://neon.com/docs/guides/logical-replication-kafka-confluent) | Publisher setup that matches this specimen's bus hop. |
+| dbt | [dbt docs](https://docs.getdbt.com/) | Models, tests, and analytics engineering workflow. |
+| Runners, Superset, chart craft | [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) | Airflow vs Actions, BI menu, grain/fact/dim, viz craft. |
+| Spark overview | [Apache Spark](https://spark.apache.org/docs/latest/) | When heavy batch compute appears in reviews. |
+| Postgres | [PostgreSQL documentation](https://www.postgresql.org/docs/) | Relational engine this specimen speaks. |
+| ClickHouse | [ClickHouse docs](https://clickhouse.com/docs) | Column store engines and SQL dialect. |
+| Kafka | [Apache Kafka documentation](https://kafka.apache.org/documentation/) | Topics, partitions, consumers. |
+
+Previous: [Auth, SSL/TLS, and identity](/learn/engineering/auth-identity). Next: [Orchestration and BI](/learn/engineering/data-orchestration-and-bi).

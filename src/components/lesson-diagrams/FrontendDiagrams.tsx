@@ -38,3 +38,16 @@ export function MotionPipelineDiagram() {
     />
   );
 }
+
+/** Live `/` specimen: procedural Canvas 2D shore when the brief never named the medium. */
+export function ShoreCanvasPromptFailDiagram() {
+  return (
+    <LessonFigure
+      src="/learn/diagrams/shore-canvas-prompt-fail.png"
+      alt="Home hero with a flat geometric lighthouse on a cliff, soft glow, and Build with intent headline"
+      width={757}
+      height={1021}
+      caption="Live `/` after a vision-only brief: Canvas 2D shapes read as a toy silhouette, not a film shore."
+    />
+  );
+}

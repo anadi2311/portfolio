@@ -1,0 +1,178 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Auth specimen · DevTools panels</title>
+<style>
+  :root { --bg:#1e1e1e; --panel:#252526; --border:#3c3c3c; --text:#d4d4d4; --muted:#9d9d9d; --accent:#569cd6; --green:#6a9955; --str:#ce9178; --key:#9cdcfe; --num:#b5cea8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:13px/1.45 ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif; background:#0f0f0f; color:var(--text); }
+  .wrap { padding:24px; display:grid; gap:20px; max-width:980px; margin:0 auto; }
+  h1 { font-size:15px; font-weight:600; color:#fff; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:12px; margin-bottom:12px; }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; overflow:hidden; page-break-inside:avoid; }
+  .tabs { display:flex; gap:0; background:#2d2d2d; border-bottom:1px solid var(--border); font-size:12px; }
+  .tab { padding:8px 14px; color:var(--muted); }
+  .tab.active { color:#fff; border-bottom:2px solid #007acc; }
+  .body { padding:14px 16px; }
+  table { width:100%; border-collapse:collapse; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; width:150px; }
+  .val { word-break:break-all; color:var(--str); }
+  .flag { color:var(--green); }
+  pre { margin:0; font:12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space:pre-wrap; word-break:break-word; }
+  .k { color:var(--key); } .s { color:var(--str); } .n { color:var(--num); } .c { color:var(--green); }
+  .badge { display:inline-block; background:#094771; color:#9cdcfe; padding:2px 8px; border-radius:4px; font-size:11px; margin-left:8px; }
+  .net-row { display:grid; grid-template-columns:70px 1fr 70px 70px; gap:8px; padding:6px 0; border-bottom:1px solid var(--border); font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+  .status { color:#89d185; } .method { color:var(--accent); }
+</style></head><body>
+<div class="wrap">
+  <div>
+    <h1>Specimen user · password sign-in <span class="badge">captured localhost</span></h1>
+    <p class="sub">Jordan Spec · jordan.spec@example.com · password ShoreCanvas-Spec-2026! · user id e53096c4-2aa7-4746-85e4-9a31d3e2d231</p>
+  </div>
+
+  <div class="panel" id="cookies">
+    <div class="tabs"><div class="tab active">Application</div><div class="tab">Cookies</div><div class="tab">localhost:3000</div></div>
+    <div class="body">
+      <table>
+        <tr><th>Name</th><td class="val">authjs.session-token</td></tr>
+        <tr><th>Value</th><td class="val">eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2Q0JDLUhTNTEyIiwia2lkIjoiaXNVUFRYMWdOVl8yOGpIWTkzdEMwZll4SW5vX3Rp…5b7m.UiXXXAdLWLbNHNk6lSnR62138q2nhfV6RlUTFa3glQ0</td></tr>
+        <tr><th>Domain</th><td>localhost</td></tr>
+        <tr><th>Path</th><td>/</td></tr>
+        <tr><th>Expires</th><td>2026-10-15T00:40:40.000Z</td></tr>
+        <tr><th>Size</th><td>563 bytes (value)</td></tr>
+        <tr><th>HttpOnly</th><td class="flag">✓ true</td></tr>
+        <tr><th>Secure</th><td>false <span style="color:var(--muted)">(localhost HTTP; production sets Secure)</span></td></tr>
+        <tr><th>SameSite</th><td>Lax</td></tr>
+        <tr><th>document.cookie</th><td class="flag">"" <span style="color:var(--muted)">(empty — JS cannot read HttpOnly)</span></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" id="jwt">
+    <div class="tabs"><div class="tab active">JWT / JWE</div><div class="tab">Decrypted payload</div></div>
+    <div class="body">
+      <p class="sub">Wire format is an encrypted JWT (JWE). Header is readable; claims require AUTH_SECRET.</p>
+      <pre><span class="c">// protected header (Base64url, unencrypted)</span>
+{
+  <span class="k">"alg"</span>: <span class="s">"dir"</span>,
+  <span class="k">"enc"</span>: <span class="s">"A256CBC-HS512"</span>,
+  <span class="k">"kid"</span>: <span class="s">"isUPTX1gNV_28jHY93tC0fYxIno_tiyBNxK2-bylqLvpGIki…"</span>
+}
+
+<span class="c">// payload after decrypt (teaching only — not visible in DevTools)</span>
+{
+  <span class="k">"name"</span>: <span class="s">"Jordan Spec"</span>,
+  <span class="k">"email"</span>: <span class="s">"jordan.spec@example.com"</span>,
+  <span class="k">"picture"</span>: null,
+  <span class="k">"sub"</span>: <span class="s">"e53096c4-2aa7-4746-85e4-9a31d3e2d231"</span>,
+  <span class="k">"role"</span>: <span class="s">"user"</span>,
+  <span class="k">"sessionVersion"</span>: <span class="n">0</span>,
+  <span class="k">"iat"</span>: <span class="n">1790815240</span>,  <span class="c">// 2026-10-01T00:40:40Z</span>
+  <span class="k">"exp"</span>: <span class="n">1792024840</span>,  <span class="c">// 2026-10-15T00:40:40Z (14 days)</span>
+  <span class="k">"jti"</span>: <span class="s">"fbadec7c-bd0e-4e3a-88ac-b7bd6d497ddf"</span>
+}</pre>
+    </div>
+  </div>
+
+  <div class="panel" id="session">
+    <div class="tabs"><div class="tab active">Network</div><div class="tab">GET /api/auth/session</div></div>
+    <div class="body">
+      <div class="net-row"><span class="method">GET</span><span>/api/auth/session</span><span class="status">200</span><span>json</span></div>
+      <pre style="margin-top:12px">{
+  <span class="k">"user"</span>: {
+    <span class="k">"name"</span>: <span class="s">"Jordan Spec"</span>,
+    <span class="k">"email"</span>: <span class="s">"jordan.spec@example.com"</span>,
+    <span class="k">"image"</span>: null,
+    <span class="k">"id"</span>: <span class="s">"e53096c4-2aa7-4746-85e4-9a31d3e2d231"</span>,
+    <span class="k">"role"</span>: <span class="s">"user"</span>
+  },
+  <span class="k">"expires"</span>: <span class="s">"2026-10-15T00:40:40.935Z"</span>
+}</pre>
+      <p class="sub" style="margin-top:12px">Server decrypted the cookie and returned safe fields via the session callback. The browser never sees sessionVersion or the raw JWE payload in this JSON.</p>
+    </div>
+  </div>
+
+  <div class="panel" id="network-flow">
+    <div class="tabs"><div class="tab active">Network</div><div class="tab">Password sign-in → highlight</div></div>
+    <div class="body">
+      <div class="net-row"><span class="method">GET</span><span>/api/auth/csrf</span><span class="status">200</span><span>~80B</span></div>
+      <div class="net-row"><span class="method">POST</span><span>/api/auth/callback/credentials</span><span class="status">302</span><span>→ /account</span></div>
+      <div class="net-row"><span class="method">SET</span><span>authjs.session-token=eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2Q0JDLUhTNTEy…</span><span class="status">HttpOnly</span><span>Lax</span></div>
+      <div class="net-row"><span class="method">GET</span><span>/api/auth/session</span><span class="status">200</span><span>user</span></div>
+      <div class="net-row"><span class="method">POST</span><span>/api/highlights</span><span class="status">201</span><span>+cookie</span></div>
+      <div class="net-row"><span class="method">POST</span><span>/api/highlights</span><span style="color:#f48771">401</span><span>no cookie</span></div>
+      <pre style="margin-top:12px"><span class="c">// 201 body (with cookie)</span>
+{
+  <span class="k">"highlight"</span>: {
+    <span class="k">"id"</span>: <span class="s">"c0a6d3af-86dd-4fa6-9ded-9f6fa760bb30"</span>,
+    <span class="k">"userId"</span>: <span class="s">"e53096c4-2aa7-4746-85e4-9a31d3e2d231"</span>,
+    <span class="k">"lessonSlug"</span>: <span class="s">"engineering/auth-identity"</span>,
+    <span class="k">"quote"</span>: <span class="s">"TLS seals the envelope on the truck"</span>
+  },
+  <span class="k">"request_id"</span>: <span class="s">"req_6a3c8f94b39a"</span>
+}
+
+<span class="c">// 401 body (no cookie)</span>
+{
+  <span class="k">"error"</span>: {
+    <span class="k">"code"</span>: <span class="s">"unauthenticated"</span>,
+    <span class="k">"message"</span>: <span class="s">"Sign in to save a highlight."</span>
+  },
+  <span class="k">"request_id"</span>: <span class="s">"req_7dff1c74dd00"</span>
+}</pre>
+    </div>
+  </div>
+
+  <div class="panel" id="methods">
+    <div class="tabs"><div class="tab active">Method diffs</div><div class="tab">Same ending</div></div>
+    <div class="body">
+      <pre><span class="c">// Password (always on) — captured above</span>
+POST /api/auth/callback/credentials
+  body: email=jordan.spec@example.com&amp;password=***&amp;csrfToken=…
+  → bcrypt.compare → user row e53096c4-…
+  → Set-Cookie: authjs.session-token (JWE)
+  → 302 /account
+
+<span class="c">// Magic link (needs AUTH_RESEND_KEY)</span>
+POST /api/auth/signin/resend
+  → INSERT verificationToken (identifier=email, token=hash, expires=+24h)
+  → Resend email with link:
+     http://localhost:3000/api/auth/callback/resend?token=…&amp;email=…
+  → GET that link consumes token (single use)
+  → same Set-Cookie authjs.session-token
+  UI park: /login/check-email
+
+<span class="c">// Google OAuth (needs AUTH_GOOGLE_ID/SECRET)</span>
+GET /api/auth/signin/google → 302
+  https://accounts.google.com/o/oauth2/v2/auth
+    ?client_id=AUTH_GOOGLE_ID
+    &amp;redirect_uri=http://localhost:3000/api/auth/callback/google
+    &amp;response_type=code&amp;scope=openid email profile&amp;state=…
+User consents → GET /api/auth/callback/google?code=4/0A…&amp;state=…
+  → server exchanges code (client secret never in browser)
+  → upsert account + user
+  → same Set-Cookie authjs.session-token
+
+<span class="c">// GitHub — same pattern, /api/auth/callback/github</span></pre>
+    </div>
+  </div>
+
+  <div class="panel" id="google-network">
+    <div class="tabs"><div class="tab active">Network</div><div class="tab">Google OAuth (redacted)</div></div>
+    <div class="body">
+      <p class="sub">Browser-visible hops only. Token exchange with client_secret is server→Google and does not appear here.</p>
+      <div class="net-row"><span class="method">GET</span><span>/api/auth/signin/google</span><span class="status">302</span><span>→ Google</span></div>
+      <div class="net-row"><span class="method">GET</span><span>accounts.google.com/o/oauth2/v2/auth?client_id=…&amp;state=…</span><span class="status">200</span><span>consent</span></div>
+      <div class="net-row"><span class="method">GET</span><span>/api/auth/callback/google?code=4/0AXxxREDACTED&amp;state=…</span><span class="status">302</span><span>→ /account</span></div>
+      <div class="net-row"><span class="method">SET</span><span>authjs.session-token=eyJhbGciOiJkaXIiLCJlbmMiOi…</span><span class="status">HttpOnly</span><span>Lax</span></div>
+      <div class="net-row"><span class="method">GET</span><span>/api/auth/session</span><span class="status">200</span><span>user</span></div>
+      <pre style="margin-top:12px"><span class="c">// Server-only (not in browser Network)</span>
+POST https://oauth2.googleapis.com/token
+  code=…&amp;client_id=…&amp;client_secret=GOCSPX-REDACTED
+  &amp;redirect_uri=http://localhost:3000/api/auth/callback/google
+  &amp;grant_type=authorization_code
+
+<span class="c">// Classroom rule: throwaway Google account; never paste real code or secret</span></pre>
+    </div>
+  </div>
+</div>
+</body></html>

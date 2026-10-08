@@ -44,3 +44,6 @@ next-env.d.ts
 
 # Cursor — local agent setup (skills, rules, MCP, settings); not published
 .cursor/
+
+# Embedded PGlite (local auth specimen)
+.data/

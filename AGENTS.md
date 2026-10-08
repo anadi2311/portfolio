@@ -11,7 +11,7 @@ Spec: [docs/PRODUCT.md](docs/PRODUCT.md). Later work: [docs/LATER.md](docs/LATER
 
 ## Stack (v1)
 
-Next.js (App Router), TypeScript, Tailwind. Learn is Fumadocs (MDX in `content/lessons/`). No auth, no Stripe, no Kubernetes.
+Next.js (App Router), TypeScript, Tailwind. Learn is Fumadocs (MDX in `content/lessons/`). Auth.js multi-method login (password, magic link, Google) with highlights and comments. Postgres for highlights, comments, anonymous claps/views, and start/finish events; Redis for rate limits and clap/view count cache. Author analytics (separate `portfolio-data` repo): Neon logical replication / CDC → Kafka → ClickHouse → dbt → Apache Superset; clap path stays single-write to Postgres (`DATABASE_CDC_URL` is direct/non-pooler for Debezium only). Ops: JSON logs (+ optional Loki), Prometheus at `/api/metrics`, optional Sentry. No Stripe, no Kubernetes in v1.
 
 ## Agent
 

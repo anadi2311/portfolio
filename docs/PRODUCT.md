@@ -40,9 +40,9 @@ Order matters: demand signal before the free tech curriculum.
 2. **About author** (`/about`) early — work, education, misc (music, posts) — portfolio trust
 3. Free PM spine (enough published to prove craft)
 4. **Tech-track entry + honest waitlist** (before first tech lesson exists)
-5. Analytics: lesson start/finish, waitlist; tech starts once lessons ship
+5. Analytics: lesson start/finish in Postgres (wired); waitlist when the form writes a durable row; ops charts via Grafana Cloud (observability lesson)
 6. Outreach-ready URLs
-7. **No auth, no Stripe**
+7. **Auth for highlights/comments** (multi-method specimen; reading stays free)
 
 **Not in MVP yet (enters when waitlist earns it):** first free tech lessons (1–3). Still MVP-scoped after demand — not a V1 dump.
 
@@ -54,14 +54,14 @@ Order matters: demand signal before the free tech curriculum.
 - More PM spine + more free tech lessons
 - Better instrumentation; waitlist follow-up / one-question WTP probe
 - PLG loops measured (activation into free tech)
-- **Candidate, not this week:** accounts plus lesson highlights so notes persist across devices. Reading stays free without login. Spec in [LATER.md](LATER.md).
+- **Candidate later:** Stripe paid packaging. Auth + highlights + comments already shipping as the identity specimen.
 
 **Later (demand-gated):** paid tech packaging, certificates/cohorts.
 
 ## Home (v1 IA)
 
-1. **Hero** — “Everything I know, you know now.” One supporting line.
-2. **Tracks** — two columns (PM free → lesson 1; eng → waitlist until free tech ships).
+1. **Hero** — “Light the problem. Ship what lasts.” Kicker: from discovery to systems that scale. Support: free PM and tech lessons on one live product; beyond vibe coding, from a PoC to products that scale. Sticky shore scroll: lighthouse exits, moon rises, then the two tracks.
+2. **Tracks** — two columns (PM free → lesson 1; eng → first tech lesson).
 
 About lives only at `/about` (header/footer). No home teaser, no “All lessons” link on home — Learn is in the nav.
 
@@ -127,16 +127,16 @@ PM spine totals ~10+ hours (planned). Lessons live under `content/lessons/produc
 | 3 | `engineering/system-design` | System design: reliability, scale, and how pieces fit |
 | 4 | `engineering/why-this-stack` | The stack for the app |
 | 5 | `engineering/frontend` | Frontend: how apps are built |
-| 6 | `engineering/apis` | APIs and how services talk |
+| 6 | `engineering/apis` | APIs and how services talk (contract, Network tab, cache, rate limits, monitoring, testing, styles) |
 | 7 | `engineering/auth-identity` | Auth, SSL/TLS, and identity |
-| 8 | `engineering/data-and-databases` | Data and databases |
-| 9 | `engineering/platform-gcp` | Platform engineering: deploy on GCP |
+| 8 | `engineering/data-and-databases` | Data, databases, and pipelines (Postgres, CDC, Kafka, ClickHouse, dbt, Superset) |
+| 9 | `engineering/data-orchestration-and-bi` | Orchestration and BI (Airflow, Superset, chart craft) |
 | 10 | `engineering/docker` | Docker and containers |
 | 11 | `engineering/kubernetes-networking` | Kubernetes and VPC networking |
-| 12 | `engineering/kafka` | Kafka for event streams |
-| 13 | `engineering/clickhouse-analytics` | ClickHouse for product analytics |
-| 14 | `engineering/terraform` | Terraform and infrastructure as code |
-| 15 | `engineering/helm-git-cicd` | Helm, Git, and CI/CD |
+| 12 | `engineering/terraform` | Terraform and infrastructure as code |
+| 13 | `engineering/platform-gcp` | Platform engineering: deploy on GCP |
+| 14 | `engineering/helm-git-cicd` | Helm, Git, and CI/CD |
+| 15 | `engineering/observability` | Monitoring and observability (Grafana, Prometheus, Loki, Sentry, alerts) |
 
 **MVP curriculum boundary:** The tech rail builds enough technical judgment to make product decisions and work with engineers. The data structures and algorithms lesson teaches readers to recognize problem shapes, understand engineering choices, and connect those choices to product outcomes. Optional panels use language-neutral pseudocode and hand-worked traces to explain each mechanism without blocking the product narrative. A dedicated coding course would teach language-specific syntax, production implementation, coding-problem strategies, and repeated practice. Demand must earn that later expansion.
 
@@ -157,7 +157,7 @@ PMs do not pick hex codes first. They write the vision designers execute.
 3. **Readable first** — type and spacing over illustration
 4. **Open pieces, then tweak** — how real product design often starts (Fumadocs, a typeface); Lesson 11 covers how that shows up in Figma
 
-Type on Learn and site chrome is **Inter**. The cinematic home still uses **Instrument Serif** for display accents on that page only.
+Type: **Instrument Serif** for room titles and the wordmark on every public page; **Inter** for UI and all lesson reading; **Geist Mono** for small labels. One palette (fog-lit paper / night sea, lamp amber as the only accent) drives the site and Learn. The lamp glyph is the theme control everywhere.
 
 ## Open
 
@@ -167,4 +167,4 @@ Decisions still unset. Scheduled work is in [LATER.md](LATER.md).
 - Price (business case, not a guess)
 - Exact reading list order for lesson 2
 - Visual system in Figma
-- Lesson reactions (like / clap / heart) — see [LATER.md](LATER.md)
+- Lesson reactions (clap) — see [LATER.md](LATER.md)

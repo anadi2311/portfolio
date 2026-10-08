@@ -9,7 +9,7 @@ export function InlineLessonQuiz({ slug }: { slug: string }) {
   return (
     <div className="my-8 not-prose flex flex-col items-center gap-2 border-t border-zinc-200 pt-8">
       <p className="text-sm text-zinc-500">{quiz.lessonHeading}</p>
-      <LessonQuiz quiz={quiz} variant="inline" />
+      <LessonQuiz quiz={quiz} slug={slug} variant="inline" />
     </div>
   );
 }

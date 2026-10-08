@@ -10,7 +10,7 @@ Engineers who measure themselves only by how fast they type syntax feel behind. 
 
 Andrej Karpathy (OpenAI co-founder, former Tesla AI director) said he had never felt more behind as a programmer after agents got good enough to take **macro** work: implement a feature, refactor a subsystem, write and fix tests. The unit of work moved. The person who still only ships by hand-typing every line fights the new default.
 
-This lesson is how to engineer **with** AI tools (Claude Code, Cursor, Codex, and peers) without abandoning the craft. PMs need the same map: you will brief agents the way you brief engineers.
+The craft now is engineering **with** AI tools (Claude Code, Cursor, Codex, and peers) without abandoning judgment. PMs need the same map: you will brief agents the way you brief engineers.
 
 ## Vibe coding vs agentic engineering
 
@@ -30,19 +30,19 @@ Addy Osmani draws the same line ([Vibe coding is not the same as AI-assisted eng
 
 ## Where your value moves
 
-When models write most of the boilerplate, relevance moves up the stack:
+Models now write most of the boilerplate. Relevance moves up the stack:
 
 1. **Problem framing:** what to build, what to refuse (same muscle as the PM spine)
 2. **Spec design:** requirements, invariants, failure modes, non-goals
 3. **Architecture:** boundaries, data ownership, where state lives
 4. **Diff review:** correctness, security, fit with the rest of the system
-5. **Eval / verification:** tests, builds, checks the agent can run without you
+5. **Evals and verification:** An **eval** is a check that scores whether the model (or the agent-written change) did the right thing: a test suite, a rubric against golden output, or a benchmark number. It lives in your repo or CI pipeline, not inside the chat transcript. With a real eval, the agent can retry until the check passes without you staring at every line. "Looks good" in the chat is not an eval. Picture a grading key the student can run alone. On a shipping team that key is tests, the build, and the linter.
 6. **Taste:** API shape, UX, performance, maintainability
 7. **Security oversight:** agents with broad repo access can introduce bugs at scale
 
 Syntax fluency still helps you **read** and **redirect**. It is no longer the scoreboard by itself.
 
-Junior engineers who only autocomplete without learning concepts dig a hole. Use the agent as a tutor: ask why, change one line by hand, break the test on purpose. Seniors who refuse agents dig a different hole: they lose the new leverage while still owning the same accountability.
+Junior engineers who only autocomplete without learning concepts dig a hole. Use the agent as a tutor: ask why, change one line by hand, break the test on purpose. Seniors who refuse agents dig a different hole: they lose the speed agents buy while still owning the same accountability.
 
 Day to day, the difference between the two holes looks like this:
 
@@ -50,7 +50,7 @@ Day to day, the difference between the two holes looks like this:
 |---|---|
 | Write specs and acceptance checks before prompting | Prompt-and-pray into `main` |
 | Read every production diff | Merge because the agent sounded confident |
-| Invest in tests and CI the agent can run | “We’ll add tests later” while agents multiply code |
+| Invest in tests and a continuous integration pipeline the agent can run (`CI`: every pull request runs the same checks) | “We’ll add tests later” while agents multiply code |
 | Learn one agent tool deeply (Claude Code, Cursor, Codex, …) | Collecting five tools and mastering none |
 | Use AI to explain and challenge your design | Using AI only to skip learning |
 | Keep system understanding (data flow, failure modes) | Becoming a prompt paste operator |
@@ -59,23 +59,31 @@ The scarce skill is **judgment under acceleration**. Agents multiply both good b
 
 ## Three generations of software
 
-Karpathy’s sequence:
+Karpathy's sequence names how the *program* gets written:
 
-- **Software 1.0:** humans write explicit code
-- **Software 2.0:** humans shape data and objectives; weights learn the program
-- **Software 3.0:** humans program models through context: prompts, files, tools, examples, project instructions
+**Software 1.0** is classic code. Humans type the rules in a language. The program lives in source files in the repo. Change a line, redeploy, and behavior changes.
 
-The **context window** is the lever. Fill it with the right repo map, rules, and checks. Flood it with noise and the agent degrades. Anthropic’s Claude Code docs say the same thing: context fills fast; performance drops as it fills.
+**Software 2.0** is learned models. Humans shape data and objectives. Training adjusts **weights** (numbers inside the model file). The "program" is those weights, not an `if` you wrote by hand. Change behavior by changing data or fine-tuning, not by editing every branch.
 
-Implication for you: writing a short `CLAUDE.md` / `AGENTS.md` / Cursor rules file is part of engineering now, not documentation theater.
+In **Software 3.0**, you steer a large language model through context: prompts, files, tools, examples, and project instructions. A **large language model (LLM)** is a model trained to predict and generate text (and, in coding tools, to edit files and call commands). It lives in the vendor's API or a local runtime. Your repo holds the instructions and files you feed it. You are not rewriting the weights for every feature. You are filling the model's working memory for this session. Product data still lives in your database; the model only sees what you put in context.
+
+### Context window and tokens
+
+The **context window** is the model's short-term working memory for one session: how much text it can see at once (your prompt, attached files, tool output, and prior turns). It is not infinite disk and not Postgres. It lives inside each model call. A full window drops older content out of view or fails the call.
+
+That budget is counted in **tokens**: chunks of text the model measures and bills (pieces of words, not always whole words). Fill the window with the right repo map, rules, and checks, and the agent stays on house style. Flood it with noise and the agent degrades. Anthropic's Claude Code docs say the same: context fills fast; performance drops as it fills.
+
+A huge repo on disk can stay invisible to the agent until you point at the right files. Picture a desk that holds one stack of papers; the filing cabinet downstairs is the repo.
+
+Writing a short `CLAUDE.md` / `AGENTS.md` / Cursor rules file is part of engineering now, not documentation theater.
 
 ## How strong teams run agents
 
-Six habits separate teams who get leverage from agents from teams who get mess. They come from [Claude Code best practices](https://code.claude.com/docs/en/best-practices), Karpathy’s agentic framing, and Osmani’s production bar. Tools differ; the loop does not.
+Six habits separate teams who get clean speed from agents from teams who get mess. They come from [Claude Code best practices](https://code.claude.com/docs/en/best-practices), Karpathy’s agentic framing, and Osmani’s production bar. Tools differ; the working loop stays the same.
 
 1. **Explore, then plan, then code.** Do not let the agent invent the problem. Read the relevant modules first, or force plan mode. Ask for a plan with the files it intends to touch, approve that plan, and only then let it implement.
-2. **Put standing rules in the repo.** Keep a root instruction file the agent loads every session: how to build, test, and lint, the monorepo map, “never commit secrets,” and house style. Keep it short and always true. Long procedures belong in skills or linked docs so they do not crowd out the context window.
-3. **Give a verification loop.** Tests, `tsc`, lint, a script, a screenshot compare. “Looks good” is not a signal the agent can act on. Give it a check it can run itself, or you become the only feedback loop in the system.
+2. **Put standing rules in the repo.** Keep a root instruction file the agent loads every session: how to build, test, and lint, the map of packages in the repo, "never commit secrets," and house style. Keep it short and always true. Long procedures belong in skills or linked docs so they do not crowd the context window.
+3. **Give a verification loop.** Tests, the TypeScript compiler (`tsc`), lint, a script, a screenshot compare. Those are the evals from earlier: checks outside the chat that the agent can run. "Looks good" is not a signal the agent can act on. Give it a check it can run itself, or you become the only feedback loop in the system.
 4. **Review the diff like a tech lead.** You are merging a fast junior’s pull request. Check security, edge cases, and whether the change matches the spec. Reject clever mismatches: wrong ID matching, silently swallowed errors, dependencies you never asked for.
 5. **Scope the blast radius.** Permissions, hooks, and small pull requests beat “fix the codebase.” Parallel agents on independent tasks work fine. One agent with unbounded write access is how silent damage happens.
 6. **Prefer verifiable work for agents.** Models improve fastest where success is checkable: tests pass, build goes green, a benchmark moves. Ambiguous product taste stays with you longer, so pair agent speed with automated checks.
@@ -91,7 +99,7 @@ The better your spec and kill rule, the less the agent (or the sprint) invents p
 
 ## Specimen: this site
 
-This Portfolio Learn app is built with Cursor-style agents under human direction: Next.js, Fumadocs, TypeScript, lessons in git. Standing rules live in local Cursor skills and repo conventions. Diagrams export to PNG; quizzes and MDX are reviewed before ship. [The stack for the app](/learn/engineering/why-this-stack) covers what those choices bought. This lesson covers the **workflow** that produces them.
+This Portfolio Learn app is built with Cursor-style agents under human direction: Next.js, Fumadocs, TypeScript, lessons in git. Standing rules live in local Cursor skills and repo conventions. Diagrams export to PNG; quizzes and MDX are reviewed before ship. [The stack for the app](/learn/engineering/why-this-stack) covers what those choices bought. Here the topic is the **workflow** that produces them.
 
 ## Exercise
 

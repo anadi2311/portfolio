@@ -8,15 +8,14 @@ order: 2
 
 Engineers reach for data structures and algorithms when a feature has a speed, memory, cost, or correctness problem. If all you hear is "we need to optimize," you cannot choose between shipping the slow version now and paying for the fast one.
 
-Every term below is defined the first time it appears, and every idea carries the product decision it belongs to. A PM leaves able to name `n`, the metric at risk, and the appetite. **Optional details** panels use language-neutral pseudocode and worked traces to show how each mechanism operates. They remain closed by default.
+Every term is defined the first time it appears, and every idea carries the product decision it belongs to. By the end you can:
 
-This lesson builds technical judgment for product work:
-
+- name `n`, the metric at risk, and the appetite
 - recognize the problem shape behind an engineering proposal
 - understand why an engineer chooses one structure or algorithm
 - connect that choice to speed, cost, correctness, and customer experience
 
-Open **Optional details** when you want the implementation model. **Pseudocode** describes the steps without the punctuation and library rules of a programming language. It exposes pointer movement and array state, including the condition that stops each loop. Pseudocode does not compile into a working application.
+Open **Optional details** when you want the implementation model. **Optional details** panels use language-neutral pseudocode and worked traces to show how each mechanism operates. They remain closed by default. **Pseudocode** describes the steps without the punctuation and library rules of a programming language. It exposes pointer movement and array state, including the condition that stops each loop. Pseudocode does not compile into a working application.
 
 Coding fluency needs a separate practice loop:
 
@@ -42,9 +41,9 @@ Systems that span many machines (copying data for safety, keeping temporary copi
 | Product area | What the user experiences | Business consequence |
 |---|---|---|
 | Checkout or paywall | The payment page takes too long, fails, or charges twice. | More buyers abandon the purchase, so conversion and revenue fall. Duplicate charges also create refunds and damage trust. |
-| Search, feed, or lesson page | Results appear slowly, feel irrelevant, or fail to load. | New users take longer to reach value, which weakens activation. Returning users lose trust and visit less often, which hurts retention. |
+| Search, feed, or lesson page | Results take too long, feel irrelevant, or fail to load. | New users take longer to reach value, which weakens activation. Returning users lose trust and visit less often, which hurts retention. |
 | Admin dashboard | Filters take seconds to respond or reports show incorrect numbers. | Teams cannot finish routine work efficiently. Customers may reduce usage, refuse to buy more seats, or leave for a faster product. |
-| Background work, such as exports or emails | The product accepts the request, but the file or email arrives late or never arrives. | Support tickets increase. If the company promised a delivery time in a service-level agreement (SLA), it may also breach that commitment. |
+| Background work, such as exports or emails | The product accepts the request, but the file or email arrives late or never arrives. | Support tickets increase. If sales promised "export within one hour" in a customer contract, late deliveries also burn that promise and can trigger credits. That contract is a **service-level agreement**, or **SLA**. |
 | Work the system repeats continuously | Servers repeatedly recalculate results or read more data than the feature needs. | The cloud provider charges for that unnecessary computing work, increasing operating cost and reducing profit margin. |
 
 <Key>Algorithm choice is a product trade-off:</Key> ship a correct slow path now, or spend eng time on a fast path that protects conversion and cost. You name the outcome and the appetite. Eng picks the structure.
@@ -63,7 +62,19 @@ For instance, take Spotify search. The catalog kept growing, and checking every 
 
 ## Complexity: how work grows
 
-`n` is the size of the thing that matters for this feature: users, rows, lessons, cart lines, graph edges. **Big-O** describes the shape of the work as `n` grows, ignoring constants on purpose. It answers one question: at 10× or 100× the data, does the work stay flat, grow slowly, grow in step, or explode?
+For instance, take an admin "Export all users" button. At 200 users the page returns a CSV in a second. At 2 million users the same button can time out and fill the support backlog. The code did not change. The size of the job did.
+
+Engineers call that size `n`: users, rows, lessons, cart lines, or graph edges, whichever drives the cost for this feature.
+
+**Big-O** is a shorthand for how the work grows as `n` grows. It ignores constants on purpose and answers one question: at 10× or 100× the data, does the work stay flat, creep up, grow in step, or explode?
+
+| Where you see it | Role |
+|---|---|
+| Design review / brief | Name `n` today and at 10× so eng can refuse a doomed shape |
+| Code / algorithm choice | Compare two approaches before writing either |
+| Profiling tools | Later measure real milliseconds; Big-O only predicted the curve |
+
+Without a growth story, "make export faster" has no design target. With Big-O language, "O(n) over two million rows on the click path" is an obvious reject; move the work to a background job. A near miss is treating Big-O as a promise of "fast": an O(1) lookup on a cold disk can still feel slow in wall-clock time. Mental model: a weather forecast for the storm as the city grows, not today's thermometer.
 
 | Shape | Meaning | Product feel |
 |---|---|---|
@@ -76,9 +87,9 @@ For instance, take Spotify search. The catalog kept growing, and checking every 
 
 <BigOGrowthDiagram />
 
-**Space matters too.** A **cache** is a temporary copy of data you already computed, so the next request does not redo the work. Holding every user's timeline in that copy uses memory in proportion to how many users you store. That is O(n) space, and memory is a bill. Interview prep calls the choice between more CPU work and more memory the time/space trade-off. Product calls it "faster page, bigger instance."
+**Space matters too.** Holding every user's timeline in memory uses space in proportion to how many users you store. That is O(n) space, and memory is a bill. Interview prep calls the choice between more CPU work and more memory the time/space trade-off. Product calls it "faster page, bigger instance." A temporary copy that avoids repeating work is a **cache**; the [LRU cache](#lru-cache) section teaches that mechanism with the full beat.
 
-**Admin "export all users."** At 200 users the O(n) export is a button. At 2 million it can cause an outage and fill the support backlog. Nothing about the code changed; `n` did. The fix is usually a background job plus an email link, not a faster button.
+The export button shows the same curve after you have the name. At small `n` an O(n) export is a button. At large `n` the fix is often a background job plus an email link, not a faster button.
 
 <TechDepth>
 
@@ -100,7 +111,7 @@ A data structure organizes data so that some operations are cheap and others are
 
 Computer science uses the phrase **data structure** as an umbrella term, but two ideas sit underneath it:
 
-- An **abstract data type (ADT)** defines behavior: which operations a program may perform and what those operations mean. A stack, for example, requires last in, first out access through `push`, `pop`, and `peek`.
+- Picture a stack of cafeteria trays. You may only add or remove the top tray. That rule is the behavior. Engineers call such a behavior contract an **abstract data type**, or **ADT**: which operations a program may perform and what those operations mean. A stack requires last-in, first-out access through `push`, `pop`, and `peek`.
 - A **concrete data structure** defines storage: how the computer arranges the items in memory. Dynamic arrays and linked lists are concrete structures.
 
 That distinction allows one structure to build another. A program can implement stack behavior with a dynamic array or a linked list. Calling a stack a "data structure" is normal shorthand; calling it an abstract data type is more precise.
@@ -174,9 +185,7 @@ That distinction prevents a common performance problem. The array itself is not 
 
 ### String
 
-A **string** is an ordered sequence of characters: letters, numbers, spaces, punctuation, or symbols. `"Anadi"` is a string containing five characters. Because those characters sit in order, many string operations use the same techniques as arrays.
-
-Picture letter tiles in a row. You can read the tile at a numbered position, compare two rows, remove spaces from either end, or search one row for a smaller sequence of tiles. A string gives a program those operations for text.
+Picture letter tiles in a row. You can read the tile at a numbered position, compare two rows, remove spaces from either end, or search one row for a smaller sequence of tiles. A **string** is an ordered sequence of characters that gives a program those operations for text: letters, numbers, spaces, punctuation, or symbols. `"Anadi"` is a string containing five characters. Because those characters sit in order, many string operations use the same techniques as arrays.
 
 Common operations include:
 
@@ -411,18 +420,24 @@ A **monotonic stack** keeps its values consistently increasing or decreasing. Wh
 
 ### Queue and deque
 
-A **queue** accepts new items at the back and removes old items from the front. This produces first in, first out order, like customers waiting at a checkout.
+A **queue** accepts new items at the back and removes old items from the front. This produces first in, first out order, like customers waiting at a checkout. It is not a priority list (that is a heap) and not a pub-sub bulletin board where many readers each react to one fact. A queue is one waiting line that workers drain in arrival order.
+
+| Where it lives | Role |
+|---|---|
+| Application or message broker | Holds the ordered jobs |
+| API / click path | Enqueues work and returns acknowledgement |
+| Worker process | Dequeues the oldest job and does the slow work |
 
 Customers join the back of a checkout line, and the cashier serves the person at the front. A new arrival does not normally move ahead of someone who has already waited.
 
-A large account export can take several minutes. Making the customer hold the page open until it finishes creates timeouts and repeated clicks. A queue separates acceptance from completion:
+A large account export can take several minutes. Making the customer hold the page open until it finishes creates timeouts and repeated clicks. Without a queue, the export stays on the click path. With a queue:
 
 1. The customer clicks **Export**.
 2. The application places an export job at the back of the queue.
 3. A **worker**, a program that processes queued jobs, takes the oldest job.
 4. The product emails a download link when the file is ready.
 
-The customer gets immediate confirmation while the server does expensive work separately. The same pattern handles emails, notifications, video processing, and print jobs.
+The customer gets immediate confirmation while the server does expensive work separately. A near miss is blocking the browser until the file finishes: the queue never gets a chance to help. Mental model: take a deli ticket; cook in the back; text when ready. The same pattern handles emails, notifications, video processing, and print jobs.
 
 A **deque**, pronounced "deck," is a double-ended queue. It adds and removes items at either end. One use is a **sliding window**, a moving group such as "events from the last five minutes." As time moves forward, new events enter one end and expired events leave the other.
 
@@ -535,7 +550,7 @@ A family tree starts with one person or couple and branches into children, grand
 
 A course provides a familiar example: it has sections, each section has lessons, and each lesson may have exercises. That hierarchy is a tree. File folders, threaded comments, product categories, and company reporting lines use the same shape.
 
-A **binary tree** allows each node to have at most two children. A **binary search tree (BST)** adds an ordering rule: values smaller than the current node go left; larger values go right. Following that rule discards half of a balanced tree at each step, making lookup, insertion, and deletion O(log n).
+A **binary tree** allows each node to have at most two children. Picture looking up a name in a phone book that always sits open to the middle page. Each step tells you whether the name is earlier or later, so you discard half the remaining pages. A **binary search tree**, or **BST**, encodes that rule in a tree: values smaller than the current node go left; larger values go right. Following that rule discards half of a balanced tree at each step, making lookup, insertion, and deletion O(log n).
 
 A badly shaped tree can become a long chain, which makes those operations O(n). A **balanced tree**, such as an AVL or red-black tree, moves nodes after updates to keep its height under control.
 
@@ -686,12 +701,12 @@ The same structure groups devices, joins computer-network connections, and detec
 
 ### Bloom filter
 
-A **Bloom filter** is a memory-efficient structure that answers a limited membership question:
+Imagine a quick screening card with several boxes. Each known item marks a few boxes. If a new item needs a box that remains unmarked, it is definitely absent. If all its boxes are marked, the marks may belong to that item or may overlap with marks from other items, so the answer is only "probably present."
+
+A **Bloom filter** is a memory-efficient structure that answers that limited membership question:
 
 - **Definitely absent:** the item has not appeared.
 - **Probably present:** the item may have appeared, so the application performs a slower, exact check.
-
-Imagine a quick screening card with several boxes. Each known item marks a few boxes. If a new item needs a box that remains unmarked, it is definitely absent. If all its boxes are marked, the marks may belong to that item or may overlap with marks from other items, so the answer is only "probably present."
 
 The second answer can be wrong. A **false positive** occurs when the filter reports "probably present" for an item that is absent. It never produces a false negative for an item added correctly.
 
@@ -707,16 +722,23 @@ Bloom filters also help databases skip files that cannot contain a requested key
 
 ### LRU cache
 
-A **cache** keeps a temporary copy of data so the application can reuse it instead of repeating slower work. A cache has limited room, so it needs an **eviction policy**, a rule for deciding which copy to remove.
+A **cache** is a temporary copy of data so the application can reuse it instead of repeating slower work (a database read, a network download, or a heavy computation). The slower store remains the source of truth. A cache has limited room, so it needs an **eviction policy**, a rule for deciding which copy to remove.
 
 **LRU** means least recently used. An LRU cache removes the item nobody has requested for the longest time. It usually combines:
 
 - a hash map that finds a cached value quickly
 - a doubly linked list that records usage order
 
+| Where it lives | Role |
+|---|---|
+| App memory (this section) | Keeps hot values next to the code that needs them |
+| Redis / shared cache | Same idea across many app instances ([system design](/learn/engineering/system-design)) |
+| Browser or CDN | HTTP response copies; different job than "product state in Redis" |
+| Database / origin | Still the durable source when the cache misses |
+
 A small desk can hold only five documents while a filing cabinet holds hundreds. Keep recently used documents on the desk. When a sixth document arrives, return the document untouched for the longest time to the cabinet. The desk is the cache; the filing cabinet remains the original source.
 
-A phone image gallery makes the trade-off visible. The phone cannot keep every viewed product image in memory. An LRU image cache keeps recently viewed images ready and removes an image the customer has not viewed for a long time. Returning to the previous product feels instant; opening an old product downloads its image again.
+Without a cache, every gallery swipe re-downloads the same image. With an LRU image cache, recently viewed images stay ready; an image nobody has opened for a long time leaves the desk. Returning to the previous product feels instant; opening an old product downloads its image again. A near miss is caching a balance or permission decision with no refresh rule: a stale hit can show the wrong charge or access. Mental model: sticky notes on a small desk; the filing cabinet still owns the truth.
 
 The product trade-off has three parts:
 
@@ -746,7 +768,7 @@ Use this table after the explanations above. "Known" means the program already h
 
 ## Pattern map: match the requirement to a tool
 
-An **algorithm** is a sequence of steps for solving a problem. A **pattern** is a reusable shape shared by many algorithms. Recognizing the shape keeps an engineer from inventing a new solution for every feature.
+A login lockout, a date-range spend total, and a room booking each need a sequence of steps that solves the problem. That sequence is an **algorithm**. A **pattern** is a reusable shape shared by many algorithms. Recognizing the shape keeps an engineer from inventing a new solution for every feature.
 
 <DsaPatternMapDiagram />
 
@@ -1222,11 +1244,19 @@ Suppose `Projects` contains a 5 MB file and a child folder named `Archive` conta
 
 #### Memoization and dynamic programming
 
-Recursion becomes expensive when several paths ask for the same smaller answer. **Memoization** stores each completed answer so a repeated request becomes a lookup. **Dynamic programming** plans the required smaller answers and builds the final answer from them. A **bottom-up** version fills a table from the smallest case to the largest instead of making recursive calls.
+Recursion becomes expensive when several paths ask for the same smaller answer.
 
-Memoization is the sticky-note version: write each solved answer down, and when the same question appears again, read the note instead of solving it again.
+**Memoization** stores each completed answer for a smaller question inside the algorithm's own memory (often a hash map keyed by the question) so a repeated request becomes a lookup. That map lives with the computation, not in Redis or the product database. **Dynamic programming** plans the required smaller answers and builds the final answer from them. A **bottom-up** version fills a table from the smallest case to the largest instead of making recursive calls.
 
-Dynamic programming is the worksheet version: complete it from the smallest known answers upward. Each new row uses answers already written above it, so the work and its order are predictable.
+| Where it lives | Role |
+|---|---|
+| Function-local memo map or DP table | Remembers answers for this computation |
+| Request / job | Runs the algorithm once for a checkout or schedule |
+| Durable cache / DB | Different job: reuse across requests or users |
+
+Memoization is the sticky-note version: write each solved answer down, and when the same question appears again, read the note instead of solving it again. Dynamic programming is the worksheet version: complete it from the smallest known answers upward. Each new row uses answers already written above it, so the work and its order are predictable.
+
+Without memoization, overlapping recursive paths recompute the same sub-question thousands of times and explode toward O(2ⁿ). With it, each unique sub-question is paid once. A near miss is caching a wrong key (forgetting the remaining budget in the key) so two different questions collide and the discount math lies. Mental model: sticky notes on the worksheet; the next time the same blank appears, read the note.
 
 <RecursionToDpDiagram />
 
@@ -1354,7 +1384,7 @@ Backtracking powers seat assignment, valid coupon combinations, and configuratio
 
 #### Breadth-first search
 
-**Breadth-first search (BFS)** explores every node one edge away, then every node two edges away, and so on. Picture ripples spreading from a pebble. A queue preserves that layer-by-layer order.
+Picture ripples spreading from a pebble in a pond. The first ring touches every neighbour one hop away. The next ring touches every neighbour two hops away. **Breadth-first search**, or **BFS**, walks a graph that way. A queue preserves that layer-by-layer order.
 
 <TechDepth>
 
@@ -1382,7 +1412,7 @@ For instance, a Google Drive permission graph may connect `Maya → Design group
 
 #### Depth-first search
 
-**Depth-first search (DFS)** follows one path to its end before returning to the latest choice point. A call stack or explicit stack preserves the unfinished paths.
+Picture walking a maze by following one corridor to its end before returning to the last fork. **Depth-first search**, or **DFS**, follows one path in a graph to its end before returning to the latest choice point. A call stack or explicit stack preserves the unfinished paths.
 
 <TechDepth>
 
@@ -1523,7 +1553,7 @@ Searching `"catalog"` for `"log"` tests starts at `c`, `a`, `t`, and `a` before 
 
 #### Knuth-Morris-Pratt
 
-**Knuth-Morris-Pratt (KMP)** records how much of the pattern remains useful after a mismatch. A **fallback table** stores, for every pattern position, the length of the longest beginning of the pattern that also matches its ending up to that point.
+Picture scanning a long lesson transcript for the phrase `"pricing page"` and losing progress every time a near-match fails. A naive scanner restarts from the next character even when the ending of the failed attempt still matches the start of the phrase. **Knuth-Morris-Pratt**, or **KMP**, records how much of the pattern remains useful after a mismatch. A **fallback table** stores, for every pattern position, the length of the longest beginning of the pattern that also matches its ending up to that point.
 
 <TechDepth>
 
@@ -1665,11 +1695,20 @@ A **database** organizes persistent records and provides operations for reading 
 - a **column** or **field** represents one property, such as email
 - a **query** asks the database to return or change particular records
 
-Consider a customer signing in with `anadi@example.com`. Without an **index** on the email field, the database may inspect each customer row until it finds a match. That operation is a **full scan**, and its work grows with the number of customers.
+Consider a customer signing in with `anadi@example.com`. Without help, the database may inspect each customer row until it finds a match. That operation is a **full scan**, and its work grows with the number of customers.
 
-An index is a separate data structure that maps searchable values to the records containing them. It works like the index at the back of a book: find the term first, then jump to the relevant page instead of reading every page.
+An **index** is a separate data structure the database keeps on disk (and often partly in memory) that maps searchable values to the records containing them. Find the term first, then jump to the relevant page, the way the index at the back of a book works. The table still holds the full rows; Redis is a different cache layer outside this structure.
 
-Database indexing applies the same key-to-location idea. Hash maps serve a broader set of jobs, including profiles, caches, counters, sessions, and duplicate detection. A database may choose a **hash index** for exact lookups such as `user_id = 123`, or a **B-tree index** when it also needs values in order or ranges such as accounts created between Monday and Friday.
+| Where | Role |
+|---|---|
+| Table (heap / primary storage) | Holds the full rows |
+| Index | Maps email → row location (or ordered keys for ranges) |
+| Query planner | Chooses scan vs index for each query |
+| Application code | Asks for rows; usually does not build the index by hand |
+
+Without an index on email, login cost grows with every new customer. With an index, lookup follows the map and stays closer to O(log n) or better for exact keys. A near miss is indexing every column "just in case": each write must update every index, so you buy disk and write latency without helping a real path. Mental model: the book index at the back; the chapters are still the source.
+
+Database indexing applies the same key-to-location idea as a hash map in memory, with a different home. Hash maps in your app also serve profiles, caches, counters, sessions, and duplicate detection. A database may choose a **hash index** for exact lookups such as `user_id = 123`, or a **B-tree index** when it also needs values in order or ranges such as accounts created between Monday and Friday.
 
 <IndexVsScanDiagram />
 
@@ -1680,7 +1719,7 @@ An index creates a trade-off:
 - Every inserted or updated record may also require an index update.
 - An index on the wrong field consumes resources without helping an important customer path.
 
-The product question is not "Can we add an index?" It is "Which customer action needs this query to stay fast as records grow?"
+The product question is which customer action needs this query to stay fast as records grow.
 
 <LsmVsBtreeDiagram />
 
@@ -1694,7 +1733,7 @@ Martin Kleppmann's *Designing Data-Intensive Applications* explains four useful 
 | Storage structure | How it organizes data | Suitable product workload | Cost to remember |
 |---|---|---|---|
 | Hash index | Keep a map from each key to the location of its record on disk. | Exact lookups such as session ID to session, when the complete key map fits in memory. | It does not naturally support sorted ranges such as "orders between Monday and Friday." |
-| Log-structured merge tree (LSM tree) | Accept writes in memory, save them into **Sorted String Tables (SSTables)**, files whose records are ordered by key, then merge those files later. | Write-heavy products such as event collection, logs, and measurements recorded over time. | Background merging, called **compaction**, consumes processor and disk capacity and can slow reads. |
+| Log-structured merge tree, or LSM tree | Accept writes in memory, save them into **Sorted String Tables**, or **SSTables**: files whose records are ordered by key, then merge those files later. | Write-heavy products such as event collection, logs, and measurements recorded over time. | Background merging, called **compaction**, consumes processor and disk capacity and can slow reads. |
 | B-tree | Store sorted keys in fixed-size disk blocks called **pages**, arranged as a balanced tree. | Mixed reading and writing, including queries for values between two boundaries, in many table-based relational databases. | Updating pages creates writes at different disk locations and needs recovery protection if the machine crashes. |
 | Column-oriented storage | Store values from the same column together instead of keeping each complete row together. | Analytics that scans a few fields across millions of events, such as total revenue by country. | Reconstructing one complete record can require reading from several column locations. |
 
@@ -1741,13 +1780,13 @@ Before choosing technology, state:
 
 ## Taking this into the room
 
-The remaining sections turn the material into working habits: what to specify, what to spend, how to brief engineering, what this site already does, and how to practise.
+Correctness, cost, and briefing habits decide whether the structures above survive a real review.
 
 ### Correctness is a product surface
 
-An **edge case** is a valid but unusual input near the boundary of normal use. Algorithms often look correct on average examples and fail at those boundaries.
+A cart discount calculated from a list of line items looks correct on average examples and fails at boundaries: empty cart, one item, duplicate lines, zero price, 100,000-line wholesale import, two people editing at once. Those valid but unusual inputs near the edge of normal use are **edge cases**.
 
-A cart discount calculated from a list of line items shows how boundaries become product decisions. The specification must answer:
+The specification must answer:
 
 - **Empty cart:** should the total be zero, or should checkout be blocked?
 - **One item:** does a bundle discount require at least two items?

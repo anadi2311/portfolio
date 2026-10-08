@@ -1,0 +1,650 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Portfolio Learn — lesson reactions, views, and activation events",
+    "version": "1.1.0",
+    "description": "Live JSON API for lesson claps, daily views, first-start and first-finish events (ap_vid cookie). Teaching specimen for the APIs and data lessons. Not a public partner API. Instrumented routes emit JSON logs (optional Loki) and Prometheus metrics at GET /api/metrics; see the observability lesson."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This site (same origin)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "reactions",
+      "description": "Lesson clap counts and per-visitor state"
+    },
+    {
+      "name": "views",
+      "description": "Lesson page views (at most one counted view per visitor per UTC day)"
+    },
+    {
+      "name": "starts",
+      "description": "First time a visitor opens a lesson (activation input; once per visitor per lesson)"
+    },
+    {
+      "name": "finishes",
+      "description": "First correct quiz Check for a visitor on a lesson (activation / finish)"
+    },
+    {
+      "name": "ops",
+      "description": "Prometheus scrape endpoint for Grafana Cloud / Alloy"
+    }
+  ],
+  "paths": {
+    "/api/lessons/{track}/{lesson}/reactions": {
+      "get": {
+        "tags": ["reactions"],
+        "summary": "Public clap count",
+        "description": "Returns the public count for a published lesson. Cacheable. No per-visitor fields.",
+        "operationId": "getReactionCount",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Track"
+          },
+          {
+            "$ref": "#/components/parameters/Lesson"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "\"4\""
+            },
+            "description": "Send prior ETag to receive 304 when the count is unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current count",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Fingerprint of the count (quoted number)."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "public, max-age=30, stale-while-revalidate=60"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionCount"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Count unchanged since If-None-Match"
+          },
+          "400": {
+            "$ref": "#/components/responses/UnknownLesson"
+          },
+          "500": {
+            "$ref": "#/components/responses/StoreUnavailable"
+          }
+        }
+      },
+      "post": {
+        "tags": ["reactions"],
+        "summary": "Record a clap",
+        "description": "One clap per ap_vid cookie per lesson. First success is 201; already reacted is 200. Rate limited per IP.",
+        "operationId": "postReaction",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Track"
+          },
+          {
+            "$ref": "#/components/parameters/Lesson"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "First clap for this visitor; count increased",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Sets ap_vid on first visit"
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionResult"
+                },
+                "example": {
+                  "slug": "engineering/apis",
+                  "count": 4,
+                  "created": true,
+                  "request_id": "req_abc123"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Visitor already reacted; count unchanged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionResult"
+                },
+                "example": {
+                  "slug": "engineering/apis",
+                  "count": 4,
+                  "created": false,
+                  "request_id": "req_def456"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/UnknownLesson"
+          },
+          "429": {
+            "description": "Too many POSTs from this IP in the window",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait before retrying"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimitLimit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimitRemaining"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/StoreUnavailable"
+          }
+        }
+      }
+    },
+    "/api/lessons/{track}/{lesson}/reactions/me": {
+      "get": {
+        "tags": ["reactions"],
+        "summary": "Has this browser reacted?",
+        "description": "Private to the ap_vid cookie. Must not be stored on a shared CDN cache.",
+        "operationId": "getReactionMe",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Track"
+          },
+          {
+            "$ref": "#/components/parameters/Lesson"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether this visitor already clapped the lesson",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "private, no-store"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/XRequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReactionMe"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/UnknownLesson"
+          },
+          "500": {
+            "$ref": "#/components/responses/StoreUnavailable"
+          }
+        }
+      }
+    },
+    "/api/lessons/{track}/{lesson}/views": {
+      "get": {
+        "tags": ["views"],
+        "summary": "Public visit count",
+        "description": "Counted views for a published lesson. At most one increment per visitor per UTC day.",
+        "operationId": "getVisitCount",
+        "parameters": [
+          { "$ref": "#/components/parameters/Track" },
+          { "$ref": "#/components/parameters/Lesson" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current visit count",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VisitCount" }
+              }
+            }
+          },
+          "304": { "description": "Unchanged since If-None-Match" },
+          "400": { "$ref": "#/components/responses/UnknownLesson" },
+          "500": { "$ref": "#/components/responses/StoreUnavailable" }
+        }
+      },
+      "post": {
+        "tags": ["views"],
+        "summary": "Record a view",
+        "description": "Increments once per ap_vid per lesson per UTC day. Refreshing the same day returns 200 without bumping the count.",
+        "operationId": "postVisit",
+        "parameters": [
+          { "$ref": "#/components/parameters/Track" },
+          { "$ref": "#/components/parameters/Lesson" }
+        ],
+        "responses": {
+          "201": {
+            "description": "First view today for this visitor",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VisitResult" }
+              }
+            }
+          },
+          "200": {
+            "description": "Already counted today",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VisitResult" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/UnknownLesson" },
+          "429": { "description": "Rate limited" },
+          "500": { "$ref": "#/components/responses/StoreUnavailable" }
+        }
+      }
+    },
+    "/api/metrics": {
+      "get": {
+        "tags": ["ops"],
+        "summary": "Prometheus metrics",
+        "description": "Prometheus text exposition for instrumented Learn API routes. In production set METRICS_BEARER_TOKEN and send Authorization: Bearer. Teaching specimen for the observability lesson.",
+        "operationId": "getMetrics",
+        "security": [{ "MetricsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Prometheus text format",
+            "content": {
+              "text/plain": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "401": { "description": "Missing or invalid bearer token" }
+        }
+      }
+    },
+    "/api/lessons/{track}/{lesson}/starts": {
+      "get": {
+        "tags": ["starts"],
+        "summary": "Public first-start count",
+        "description": "How many distinct visitors have opened this published lesson at least once. Distinct from daily views.",
+        "operationId": "getStartCount",
+        "parameters": [
+          { "$ref": "#/components/parameters/Track" },
+          { "$ref": "#/components/parameters/Lesson" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current first-start count",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StartCount" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/UnknownLesson" },
+          "500": { "$ref": "#/components/responses/StoreUnavailable" }
+        }
+      },
+      "post": {
+        "tags": ["starts"],
+        "summary": "Record a first start",
+        "description": "Inserts once per ap_vid per lesson into Postgres lesson_start. Repeat opens return 200 with created:false.",
+        "operationId": "postStart",
+        "parameters": [
+          { "$ref": "#/components/parameters/Track" },
+          { "$ref": "#/components/parameters/Lesson" }
+        ],
+        "responses": {
+          "201": {
+            "description": "First start for this visitor",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StartResult" }
+              }
+            }
+          },
+          "200": {
+            "description": "Already started",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/StartResult" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/UnknownLesson" },
+          "429": { "description": "Rate limited" },
+          "500": { "$ref": "#/components/responses/StoreUnavailable" }
+        }
+      }
+    },
+    "/api/lessons/{track}/{lesson}/finishes": {
+      "get": {
+        "tags": ["finishes"],
+        "summary": "Public first-finish count",
+        "description": "How many distinct visitors have passed the lesson Check at least once.",
+        "operationId": "getFinishCount",
+        "parameters": [
+          { "$ref": "#/components/parameters/Track" },
+          { "$ref": "#/components/parameters/Lesson" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current first-finish count",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FinishCount" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/UnknownLesson" },
+          "500": { "$ref": "#/components/responses/StoreUnavailable" }
+        }
+      },
+      "post": {
+        "tags": ["finishes"],
+        "summary": "Record a first finish",
+        "description": "Inserts once per ap_vid per lesson into Postgres lesson_finish when the learner passes Check. Repeat correct answers return 200 with created:false.",
+        "operationId": "postFinish",
+        "parameters": [
+          { "$ref": "#/components/parameters/Track" },
+          { "$ref": "#/components/parameters/Lesson" }
+        ],
+        "responses": {
+          "201": {
+            "description": "First finish for this visitor",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FinishResult" }
+              }
+            }
+          },
+          "200": {
+            "description": "Already finished",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FinishResult" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/UnknownLesson" },
+          "429": { "description": "Rate limited" },
+          "500": { "$ref": "#/components/responses/StoreUnavailable" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "MetricsBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "METRICS_BEARER_TOKEN when set; required in production"
+      }
+    },
+    "parameters": {
+      "Track": {
+        "name": "track",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": ["product", "engineering"]
+        },
+        "example": "engineering"
+      },
+      "Lesson": {
+        "name": "lesson",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "apis",
+        "description": "Lesson file slug within the track"
+      }
+    },
+    "headers": {
+      "XRequestId": {
+        "schema": {
+          "type": "string",
+          "example": "req_abc123"
+        },
+        "description": "Id for this HTTP call; also in JSON as request_id"
+      },
+      "RateLimitLimit": {
+        "schema": {
+          "type": "integer",
+          "example": 30
+        }
+      },
+      "RateLimitRemaining": {
+        "schema": {
+          "type": "integer"
+        }
+      }
+    },
+    "schemas": {
+      "ReactionCount": {
+        "type": "object",
+        "required": ["slug", "count", "request_id"],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "example": "engineering/apis"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ReactionResult": {
+        "type": "object",
+        "required": ["slug", "count", "created", "request_id"],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "created": {
+            "type": "boolean",
+            "description": "true if this was the first clap for this visitor"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ReactionMe": {
+        "type": "object",
+        "required": ["slug", "reacted", "request_id"],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "reacted": {
+            "type": "boolean"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      },
+      "VisitCount": {
+        "type": "object",
+        "required": ["slug", "count", "request_id"],
+        "properties": {
+          "slug": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "request_id": { "type": "string" }
+        }
+      },
+      "VisitResult": {
+        "type": "object",
+        "required": ["slug", "count", "counted", "request_id"],
+        "properties": {
+          "slug": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "counted": {
+            "type": "boolean",
+            "description": "true if this was the first view today for this visitor"
+          },
+          "request_id": { "type": "string" }
+        }
+      },
+      "StartCount": {
+        "type": "object",
+        "required": ["slug", "count", "request_id"],
+        "properties": {
+          "slug": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "request_id": { "type": "string" }
+        }
+      },
+      "StartResult": {
+        "type": "object",
+        "required": ["slug", "count", "created", "request_id"],
+        "properties": {
+          "slug": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "created": {
+            "type": "boolean",
+            "description": "true if this was the first start for this visitor"
+          },
+          "request_id": { "type": "string" }
+        }
+      },
+      "FinishCount": {
+        "type": "object",
+        "required": ["slug", "count", "request_id"],
+        "properties": {
+          "slug": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "request_id": { "type": "string" }
+        }
+      },
+      "FinishResult": {
+        "type": "object",
+        "required": ["slug", "count", "created", "request_id"],
+        "properties": {
+          "slug": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "created": {
+            "type": "boolean",
+            "description": "true if this was the first finish for this visitor"
+          },
+          "request_id": { "type": "string" }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "required": ["error", "request_id"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "examples": ["unknown_lesson", "rate_limited", "store_unavailable"]
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "UnknownLesson": {
+        "description": "Track/lesson is not a published lesson",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "error": {
+                "code": "unknown_lesson",
+                "message": "That lesson slug is not a published lesson on this site."
+              },
+              "request_id": "req_bad"
+            }
+          }
+        }
+      },
+      "StoreUnavailable": {
+        "description": "Database or Redis unavailable (Postgres ledger, Redis cache/rate limit)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      }
+    }
+  }
+}

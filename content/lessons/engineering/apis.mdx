@@ -1,6 +1,6 @@
 ---
 title: "APIs and how services talk"
-summary: "An API is a contract other software consumes. REST, gRPC and protobuf, GraphQL, and webhooks are styles of that contract. Tech PMs own breaking changes, errors, retries, and who the caller is."
+summary: "API engineering for product work: contracts, request path, surface design, Network tab, versioning, rate limits, caching, docs, testing, and monitoring. Styles (REST, gRPC, GraphQL, webhooks) are one purchase among many."
 audience: Both
 status: published
 order: 6
@@ -8,64 +8,755 @@ order: 6
 
 A button click is a person talking to your product. An **API** (application programming interface) is software talking to your product: the mobile app, a partner's billing system, another team's service. The user never sees the JSON. They feel the latency, the missing field, and the charge that ran twice.
 
-[System design](/learn/engineering/system-design) decided whether work lives in one program or many. Those pieces, and outside callers, still have to agree on a message. The style (REST, gRPC, GraphQL, webhooks) is a purchase. You pick it from the caller and the failure, not from what looks modern on a slide.
+[System design](/learn/engineering/system-design) decided whether work lives in one program or many. Those pieces still have to agree on a message. **API engineering** is that agreement: design the surface, operate the promise, prove it with tests, watch it in production. How callers and servers shape that conversation (readable resources over HTTP, compact service calls, client-picked fields, or push events) is one purchase inside that craft. **Ways to talk** names those styles.
 
-**Who this is for**
+This page also **is** a specimen. Scroll to **Did this lesson land?** (or use [API docs](/api-docs)): a real clap and view API (Postgres ledger, Redis count cache and rate limits). Use it when you practice the Network tab.
 
-- **Tech PMs and platform PMs**, whose roadmap *is* the contract: versions, deprecations, error shapes, quotas. Other engineers are the customer.
-- **PMs on any product** who sit in API reviews and need to say who calls this, what a retry must not do, and what a breaking change costs the app team.
-- **Engineers** who already know the verbs and need the product brief that makes a style defensible.
+By the end you can:
 
-<Key>The API is a product other software consumes.</Key> A pretty URL with a surprise breaking change is still a bad product.
+- name the caller, the job, and what a retry must not do
+- read one request in the Network tab
+- tell unit, integration, contract, end-to-end browser, and load tests apart
+- know which signals mean a healthy API
+
+Open **Optional details** for traces and payloads. Auth and TLS: [auth and identity](/learn/engineering/auth-identity). Schemas: [data and databases](/learn/engineering/data-and-databases). Cluster gateways: platform and Kubernetes lessons.
 
 ## The contract
 
-Picture a restaurant. The **menu** lists dishes you can order, in words both the diner and the kitchen share. The **waiter** carries the order in and the plate out. If the kitchen renames "waitlist join" to "leadCaptureV3" overnight, regulars cannot order. The menu was the product.
+Picture a restaurant. The **menu** lists dishes both diner and kitchen understand. The **waiter** carries the order in and the plate out. If the kitchen renames "lesson clap" to `reactV3` overnight, regulars cannot order. The menu was the product.
 
-An API is that menu plus the waiter's rules: what you may ask for, what comes back, what an error looks like, and how long you wait. **JSON** (JavaScript Object Notation) is a common way to write the order as labelled text a human can read in a log. **HTTP** (Hypertext Transfer Protocol) is the set of request and response rules the web already uses: a method (GET to read, POST to create), a path, headers, a body.
+An API is that menu plus the waiter's rules: what you may ask for, what comes back, what an error looks like, and how long you wait. **JSON** is labelled text a human can read in a log. **HTTP** is the web's request/response rules: method (GET to read, POST to create), path, headers, body.
 
-The kitchen can change recipes. It cannot change the dish names on a published menu without telling the diners, running both names for a while, and naming a date the old name dies. That sequence is **versioning** and **deprecation**, the same reverse launch [system design](/learn/engineering/system-design) already named for platform products.
+The kitchen can change recipes. It cannot change published dish names without telling diners, running both names for a while, and dating the sunset. That is **versioning** and **deprecation**: the reverse launch [system design](/learn/engineering/system-design) already named.
 
-For instance, take Stripe's payments API. Partners retry a charge when the network drops. Stripe asks for an **idempotency key**, a client-chosen token that means "this is the same attempt." Two POSTs with the same key charge once. That key is product craft in the contract, not a database trick the PM can skip.
+For instance, take Stripe's payments API. A partner's app often retries a charge when the network drops mid-request. Without a rule, two retries can bill the card twice. Stripe requires an **idempotency key**: a token the client generates and sends on every attempt of the same charge. If two POSTs arrive with the same key, Stripe charges once and returns the same result. The PM owns that rule in the contract; it is not optional backend trivia.
 
 Ask in the room: who calls this, from where (browser, phone, another service, a partner cron)? What must never happen twice? Which fields may we add without paging every caller?
 
 ## What a tech PM owns
 
-Engineering picks libraries and status codes. You own the promise the caller builds a business on.
+Engineering picks libraries and frameworks. You own the promise the caller builds a business on.
 
-- **The caller.** A first-party Next.js page, an iOS app on a train, a bank's nightly batch, and an internal ML service want different shapes, freshness, and error detail. Name the caller before you name the style.
+- **The caller.** Name the caller before you name the style. A first-party Next.js page, an iOS app on a train, a bank's nightly batch, and an internal ML service want different shapes, freshness, and error detail.
 - **Breaking changes.** Removing a field, renaming a path, or changing "amount" from dollars to cents will crash someone else's release. Adding an optional field is the cheap move. A breaking change is a feature every consuming team has to schedule.
 - **Errors.** Support and the calling app need a stable code and a sentence a human can act on. A stack trace in the browser is an incident. A silent 200 with `{ "ok": false }` tells monitors the call worked.
-- **Retries and idempotency.** Networks drop. Callers retry. Money, waitlist joins, and "send this email" need a rule for duplicates. Reads can be retried without that rule. Writes cannot.
-- **Latency and payload size.** p95 of the endpoint the app calls, not of a health check. Mobile on a slow radio cares about bytes. Internal services on a fast network care about p99 and connection reuse.
+- **Retries and idempotency.** Networks drop and callers retry. Money, claps, and "send this email" need a duplicate rule. Reads can retry without that rule; writes cannot.
+- **Latency and payload size.** Sort every call's wait time for a route. Half finish under **p50**. Ninety-five percent finish under **p95**. Track p95 of the endpoint the app calls, not of a health check. Mobile on a slow radio cares about bytes. Internal services on a fast network care about **p99** (ninety-nine percent under that bar) and connection reuse.
 - **Auth on the wire.** Who is allowed to call, and how they prove it. [Auth and identity](/learn/engineering/auth-identity) is the mechanism. This review still has to say whether a leaked key can empty a tenant.
+- **Docs and time-to-first-call.** A partner who cannot get a 200 from the sandbox in an afternoon will churn or open a support ticket. The docs are part of the product.
+- **Signals in production.** Error rate, latency, saturation, and "did the partner get our push when the event fired" are scoreboard lines, not eng hobbies.
 
 Good tech PMs measure themselves by time-to-first-successful-call, tickets caused by breaking changes, and whether a partner can ship against the docs. Bad tech PMs measure themselves by the number of endpoints on the wiki.
 
+## The path of a request
+
+One browser click becomes a chain. Each hop can fail, add latency, or change the shape of the data.
+
+1. The **client** builds an HTTP request (method, URL, headers, optional body).
+2. **TLS** encrypts the trip so a café Wi-Fi observer cannot read the payload. Details sit in [auth and identity](/learn/engineering/auth-identity).
+3. The phone only knows the name `api.example.com`. A **DNS** (Domain Name System) lookup is the phone book step: ask the internet's name service for the numeric address of that host, then open a connection to that address.
+4. An edge **load balancer** or **API gateway** terminates TLS, may check a key, may enforce rate limits, then forwards to a service.
+5. The **service** validates the request, talks to a **database** or cache, and builds a response.
+6. The same path returns: status code, headers, body. The client updates the UI or retries.
+
+Picture an iOS lesson app that must show clap count, "have I clapped," and related lessons. Without a thin API shaped for that screen, the app fires five internal calls, one hop fails, and the phone shows a blank screen even though four hops succeeded. That thin API shaped for one client family is a **BFF** (backend for frontend). A **public partner API** is a harder product: stable docs, versioning, support, and a sandbox.
+
+Ask in the room: which hop owns the p95 wait time we promised the user? The browser only shows one row: slow POST to `/api/lessons/.../reactions`. That row does not say whether the time was TLS, the edge, the app, Postgres, or Redis. If the edge is fine and Postgres is saturated, support still hears "the API is slow." Split the chain; fix the hop that missed the budget.
+
+<ApiRequestPathDiagram />
+
 <TechDepth>
 
-**HTTP status codes** the room will use: 200 success, 201 created, 400 the request was malformed, 401 missing or bad proof of identity, 403 identity is fine and this action is forbidden, 404 the thing is not there, 409 conflict (a duplicate write is a common cause), 429 rate limit, 500 the server failed. Do not invent a new meaning for 200.
+Live clap path (this site):
 
-**OpenAPI** (still called Swagger in many rooms) is a machine-readable menu for HTTP APIs. It is how you generate docs and client stubs without a `.proto` file.
+```text
+Browser or curl
+  → HTTPS POST /api/lessons/engineering/apis/reactions
+  → Next.js route handler
+  → set ap_vid cookie if missing
+  → Redis rate-limit check (fixed window per IP)
+  → Postgres INSERT lesson_reaction (lessonSlug, visitorId)
+       if new row: invalidate Redis count cache → 201 { created: true, count }
+       if already exists:                         → 200 { created: false, count }
+GET count: Redis cache → on miss COUNT(*) in Postgres → refill Redis
+```
 
-**Pagination** is how you return a long list in pages so one call cannot dump a million rows. Cursor or keyset pagination survives inserts better than `page=2` when the list is moving. Ask what "the next page" means if a new row arrived.
+A partner push (later called a webhook) is the same craft flipped: we call them when something happens (not built here yet):
+
+```text
+Our worker
+  → HTTPS POST https://partner.example/hooks/lesson-reacted
+  → signed body, event id for idempotency
+  → partner 200   or   we retry with backoff
+```
+
+Edge names (Ingress, Traefik, mesh) live in [Kubernetes and networking](/learn/engineering/kubernetes-networking). Here: something in front terminates TLS and forwards; something behind runs your code.
+
+</TechDepth>
+
+## Designing the surface
+
+A partner opens your docs and has to get paths, methods, bodies, errors, list rules, and headers right on the first call. That whole package is the **surface**. Four pieces show up in every review.
+
+### Resources and methods
+
+Many public APIs treat the product as **resources**, nouns you can read or change: `/api/lessons/engineering/apis/reactions`, `/lessons/system-design`, `/users/42/highlights`. HTTP methods are the verbs. That resource-plus-verb shape is what teams later call REST; the full style trade-offs sit under **Ways to talk**.
+
+| Method | Job | Safe to retry without an idempotency rule? |
+|---|---|---|
+| GET | Read | Yes (should not change server state) |
+| POST | Create or trigger an action | No, unless you require an idempotency key (or a product rule like one clap per visitor) |
+| PUT | Replace the whole resource | Sometimes (same body → same result) |
+| PATCH | Change a few fields | No, unless the patch is idempotent by design |
+| DELETE | Remove | Often yes (second delete can be 404 or 204) |
+
+Prefer nouns that match the caller's job. A lone verb-path like `/addClap` works until you need count, "have I reacted," and audit, and then every new verb invents a new path with no shared error model. `/reactions` with POST to clap and GET to read the count ages better: one resource, clear methods, one place for auth and errors.
+
+**Product decision**
+
+- **Used in:** public HTTP APIs, browser apps, partner integrations.
+- **Prefer clear resources when:** a human must debug from a log or Network tab.
+- **Avoid verb soup when:** every action invents a new path with no shared error or auth model.
+
+<TechDepth>
+
+```http
+POST /api/lessons/engineering/apis/reactions HTTP/1.1
+Host: localhost:3000
+Cookie: ap_vid=74151489-f505-46f9-a603-b96ae960199f
+```
+
+First clap:
+
+```http
+HTTP/1.1 201 Created
+Cache-Control: no-store
+Content-Type: application/json
+X-Request-Id: req_01JABC
+
+{
+  "slug": "engineering/apis",
+  "count": 3,
+  "created": true,
+  "request_id": "req_01JABC"
+}
+```
+
+Same visitor again (product rule: one clap; not a 409):
+
+```http
+HTTP/1.1 200 OK
+Cache-Control: no-store
+Content-Type: application/json
+X-Request-Id: req_01JABD
+
+{
+  "slug": "engineering/apis",
+  "count": 3,
+  "created": false,
+  "request_id": "req_01JABD"
+}
+```
+
+Checkout and signup often use **409** for "already exists." A clap uses **200** + `created: false` so the UI can show "already clapped" without treating the call as an error.
+
+</TechDepth>
+
+### Status codes and error bodies
+
+A mobile app that treats every non-200 as "try again" will retry a bad email forever. A monitor that only watches process uptime will miss a 500 spike on checkout. The **status code** is the first byte of truth for monitors and clients. The **error body** is what support and the UI use next.
+
+| Code | Meaning a PM should freeze |
+|---|---|
+| 200 | Success with a body |
+| 201 | Created |
+| 204 | Success, no body (common on DELETE) |
+| 400 | Request malformed (bad JSON, missing field) |
+| 401 | Missing or bad proof of identity |
+| 403 | Identity is fine; this action is forbidden |
+| 404 | Resource not there |
+| 409 | Conflict (duplicate write is a common cause) |
+| 429 | Rate limit; slow down |
+| 500 | Server failed; caller may retry with care |
+| 503 | Temporarily unavailable; retry later |
+
+Do not invent a new meaning for 200. If you return 200 with `{ "error": "nope" }`, callers and uptime checks treat the call as success while the user sees a failure. That mismatch is an incident you cannot see on the dashboard.
+
+Freeze one error shape. Without a machine-readable `code`, every client parses English strings and breaks when you reword the message:
+
+```json
+{
+  "error": {
+    "code": "unknown_lesson",
+    "message": "That lesson slug is not a published lesson on this site."
+  },
+  "request_id": "req_badlesson01"
+}
+```
+
+`code` is for software. `message` is for humans. Add `param` when validation failed on a named field.
+
+### Lists: filter, sort, pagination
+
+For instance, take an admin export that returns every lesson reaction in one GET. On day one the list fits. On day one hundred a single call pulls a million rows, the database saturates, and every other caller sees timeouts. **Pagination** splits the list into pages so one call cannot dump the whole table.
+
+- **Offset pagination** (`?page=2&limit=20`) is easy to explain. Without care, rows that insert above the cursor while the user scrolls make them skip or see duplicates.
+- **Cursor or keyset pagination** (`?cursor=les_08&limit=20`) survives inserts better. The next page means "after this id," not "skip 40."
+
+Also freeze: max `limit`, default sort, and which filters are indexed. A filter that forces a full table scan becomes a cost line and an outage under load.
+
+<TechDepth>
+
+```http
+GET /lessons?limit=20&cursor=les_08 HTTP/1.1
+```
+
+```json
+{
+  "data": [
+    { "id": "les_09", "title": "APIs and how services talk" }
+  ],
+  "next_cursor": "les_09",
+  "has_more": true
+}
+```
+
+When `has_more` is false, stop. Do not ask for `page=999` and hope.
+
+</TechDepth>
+
+### Headers that matter
+
+**Headers** are named fields on an HTTP request or response, separate from the JSON body. They tell each side how to read the call. You see them in the Network tab under **Headers**; partners paste them into support tickets. A few belong in the product contract because they change retries, caching, and who can debug an outage.
+
+#### Content-Type, Idempotency-Key, and request ids
+
+| Header | Who sends it | What it means in plain language | Why a PM freezes it |
+|---|---|---|---|
+| `Content-Type` | Usually the client on POST; the server on the response | Labels the body format. `application/json` means the payload is JSON text. | Wrong label makes the server reject valid JSON or parse it wrong; QA looks like a "mystery 400." |
+| `Idempotency-Key` | Client on writes that must not double-run | A string the client picks once per logical action (for example one checkout attempt). The server stores "already handled this key" and returns the same outcome on retry. | Without it, network retries can double-charge or double-count. Same rule as the Stripe idempotency example above. |
+| `X-Request-Id` | Server on every response; sometimes echoed by the client | One id for this HTTP call, for example `req_8f2a`. Support searches logs for that id and sees status, duration, and errors for that single click. | If errors omit it, "it failed at 3pm" cannot be tied to one row in the logs. |
+| `traceparent` | Client and server when tracing is on | A standard trace id that links this request across many internal services (gateway → API → database). Eng uses it in Jaeger or similar; the idea matches `X-Request-Id`, but spans the whole chain. | Multi-service outages need one thread through the hops; the PM asks for trace ids on critical routes. |
+
+#### Authorization (proof on the wire)
+
+**Authorization** is a **request header** the client sends so the server can decide whether this call is allowed.
+
+For instance, take Jordan's phone app saving a highlight. Every POST carries a line like:
+
+```http
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…
+```
+
+| Place | What happens |
+|---|---|
+| Client (app or partner) | Puts the secret in the `Authorization` header on protected calls |
+| Server / auth library | Checks the secret and decides 200 vs **401** |
+| Browser cookie path | Often skips this header and sends a session cookie instead (this site's clap cookie is a different, anonymous rule) |
+
+With a valid proof, the write runs. With a missing or bad proof, the server returns **401** and does not change data.
+
+Contrast: a public `GET` of clap **count** needs no Authorization. A partner write that changes billing always does.
+
+Picture the header as a badge the waiter checks before the kitchen starts cooking.
+
+That badge string is often called a **bearer token**: whoever holds it is treated as that caller. One common shape of the string is a **JWT** (JSON Web Token): three encoded chunks joined by dots (header, claims such as `sub` / `exp`, signature). Other shapes use a session id cookie or an `Api-Key sk_live_…`. Full revoke and cookie craft live in [auth and identity](/learn/engineering/auth-identity). You still define what a leaked key can read or write.
+
+#### Cache-Control (may we save this response?)
+
+**Cache-Control** is a **response header** the server sends that tells browsers and shared edge caches whether they may keep a copy of this GET.
+
+Example on a public clap count:
+
+```http
+Cache-Control: public, max-age=30, stale-while-revalidate=60
+```
+
+| Directive | Plain meaning |
+|---|---|
+| `max-age=30` | Reuse this copy for 30 seconds without calling the origin again |
+| `public` | Shared caches at the network edge may store it (not only one person's browser) |
+| `private` | Browser only; do not put it on a shared edge |
+| `no-store` | Do not save this response anywhere |
+
+| Place | What happens |
+|---|---|
+| Server route | Sets `Cache-Control` on the response |
+| Browser HTTP cache | May reuse the copy on reload |
+| CDN / edge | May reuse the same public bytes for many users |
+
+With `max-age=30`, a reload in that window can skip the API. With `no-store`, every call hits origin.
+
+Contrast: `GET .../reactions` (shared count) can be `public`. `GET .../reactions/me` (depends on your cookie) must stay `private, no-store`.
+
+Picture a sticky note on the box that says "good for 30 seconds" or "never put this in the shared warehouse."
+
+Wrong rules leave a stale catalog on screen or leak session JSON onto a shared cache. The next section, **Caching on the wire**, walks the hops.
+
+#### ETag (fingerprint before resending the body)
+
+An **ETag** is a **response header**: a fingerprint of the current body (often a quoted string such as `"4"` when count is 4). Clients can ask "only send the body if this fingerprint changed."
+
+```http
+ETag: "4"
+```
+
+On the next GET the client may send:
+
+```http
+If-None-Match: "4"
+```
+
+| Place | What happens |
+|---|---|
+| Server | Computes the fingerprint and sends `ETag` |
+| Client / browser / CDN | Remembers it and may send `If-None-Match` next time |
+| Server again | If the body still matches, returns **304 Not Modified** with no body |
+
+When the fingerprint matches, the client keeps its copy and skips downloading the JSON again. When the count moved, the server returns **200** and a new body.
+
+Contrast: `Cache-Control: max-age=30` means "do not even ask for 30 seconds." ETag means "you may ask, but I can answer with an empty 304 if nothing changed."
+
+Picture a coat-check stub. If the stub still matches the coat on the rack, the attendant nods and sends you back empty-handed.
+
+**Retry-After** belongs with rate limits below: the server says how long to wait after **429** or **503**.
+
+Ask in the room: which headers must every client send? Which do we promise on every error response, including 500?
+
+## Reading the Network tab
+
+Open DevTools → **Network**, filter **Fetch/XHR**, tap **Clap** at the bottom of this lesson. The rows are the cheapest API classroom on a browser product.
+
+<ApiNetworkTabDiagram />
+
+Read one request in this order:
+
+1. **URL.** Which path fired.
+2. **Method.** GET vs POST.
+3. **Status.** **201** created, **200** ok, **304** not modified (body reused), **429** slow down.
+4. **Time.** Waiting vs download (split below).
+5. **Request headers.** Cookie, content type, auth if any.
+6. **Response body and headers.** `X-Request-Id`, `Cache-Control`, `ETag`.
+
+Waterfalls matter. Ten chatty GETs before one POST can miss the p95 budget even when each row looks fine. Duplicate POSTs in production (not only React Strict Mode in dev) can double-count if the contract has no idempotency rule.
+
+If you cannot narrate the Clap POST and the count GET without eng screen-sharing, the contract is not ready for QA.
+
+<TechDepth>
+
+**Open the panel.** Chrome: View → Developer → Developer Tools → **Network**. Turn on **Preserve log** for multi-step flows.
+
+**Waiting vs Content Download.** Those two numbers on the Timing tab are different jobs.
+
+**Waiting (TTFB, time to first byte)** is how long the browser sat after sending the request before the first response byte arrived. That wait is mostly server and network work: TLS, edge, your route handler, Postgres, Redis. **Content Download** is the later stretch where response bytes stream in. Arguments about "slow API" that never split those two are guessing.
+
+**Content Download** is the time spent pulling the response body after that first byte.
+
+| Timing label | What it measures | What you can change |
+|---|---|---|
+| Waiting (TTFB) | Server + network before first byte | Route work, Postgres, Redis, payload build, cold starts |
+| Content Download | Bytes after first byte | Smaller JSON, compression, fewer fields |
+
+Arguments about "slow API" that never split those two are guessing.
+
+**Copy as cURL.** Right-click → Copy → Copy as cURL. Scrub secrets before Slack.
+
+```bash
+curl -sS -D - -c /tmp/ap_cookies -b /tmp/ap_cookies \
+  -X POST 'http://localhost:3000/api/lessons/engineering/apis/reactions'
+```
+
+Mobile apps, gRPC, and server webhooks never appear here. Use logs and tracers. Same discipline: one request id, one status, one latency, one body shape.
+
+</TechDepth>
+
+## Operating the promise
+
+Design freezes the menu. After launch, traffic, retries, and bad clients stress every rule you wrote. Five practices keep the promise honest: versioning, rate limits, caching, docs, and monitoring.
+
+### Versioning and deprecation
+
+A partner ships against `amount` in dollars. You ship a change that sends cents. Their invoices silently multiply by 100 until someone notices. A **breaking change** is any change that makes a correct old client wrong: removed field, renamed field, changed type, tighter validation that rejects yesterday's valid body, new required header.
+
+**Additive changes** (optional field, new endpoint) are the default. Without a version strategy, every breaking change is a surprise outage for every caller. Common strategies:
+
+- **URL version** (`/v1/reactions`): obvious in logs; proliferates paths.
+- **Header version**: clean URLs; easier to miss in a client.
+- **Additive-only public API**: never break; mint a new resource when the model changes.
+
+Deprecation is a reverse launch: announce, dual-run, migrate callers, then shut off on a dated sunset. A Slack message is not a deprecation. If you cannot name the sunset date, you have not shipped the change; you have postponed the outage.
+
+### Rate limits and quotas
+
+For instance, take a partner whose integration bugs into a tight loop and hammers clap POSTs. Without a ceiling, Postgres and the origin saturate and every other visitor sees failures.
+
+A **rate limit** is a **ceiling on how many calls** a key, user, IP, or tenant may make in a short window (for example 30 POSTs per minute per IP). Billing plans may *use* that ceiling in a package; the limit itself is the clicker on the wire.
+
+A **quota** is the cousin for a longer period: day or billing cycle (for example 1,000 calls/day on free, 100,000 on paid).
+
+| Place | What happens |
+|---|---|
+| Edge / API gateway | Often enforces coarse IP or API-key ceilings before your code runs |
+| Your app + Redis (this site) | Counts calls in a window and returns **429** when over |
+| Client | Must wait and retry; blind retries make the outage worse |
+
+Under the ceiling, callers get normal **200** / **201**. Over the ceiling, the server refuses the work with **429 Too Many Requests** instead of letting one loop take the site down.
+
+Contrast: **idempotency** stops the same visitor from double-counting one clap. A rate limit stops many calls (or many cleared cookies) from flooding Postgres even when each call is "new."
+
+Picture a bouncer with a clicker. After N entries this minute, the door stays shut until the window resets.
+
+Ask in the room: if one partner's integration bugs into a tight loop, do paying customers on other tenants still get 200s?
+
+<ApiRateLimitDiagram />
+
+#### Retry-After (how long to wait)
+
+**Retry-After** is a **response header** the server sends on **429** (rate limit) or **503** (overload) that says when the next attempt is allowed.
+
+For instance, take a partner script that hits **429** on clap POST and retries in a tight loop with no pause. Each retry burns another slot in the window. Support sees a spike of 429s; real readers start failing too. A `Retry-After: 42` line tells that script to sleep 42 seconds before the next try.
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 42
+```
+
+| Place | What happens |
+|---|---|
+| Server | Sets seconds (or an HTTP date) until the caller may try again |
+| Client SDK / partner code | Should sleep that long, then use backoff with jitter |
+| Missing header | Clients often retry immediately and amplify load |
+
+With `Retry-After: 42`, a well-behaved client waits 42 seconds. Without it, a stampede of retries can turn a soft limit into an outage. `X-RateLimit-Remaining: 0` tells you the wallet is empty; `Retry-After` tells you when to come back. Picture a "come back at 3:05" stamp on a closed ticket window.
+
+#### How eng usually counts the window
+
+Three algorithms eng usually names. You freeze the product numbers; eng picks the counter.
+
+| Algorithm | How it works | Product feel |
+|---|---|---|
+| **Fixed window** | Count requests in clock buckets (for example each minute). Reset at the boundary. | Simple. Callers can burst at the edge of two windows (minute 0:59 + 1:00). |
+| **Sliding window** | Count across a rolling interval. | Smoother. Slightly more state to store. |
+| **Token bucket** | Bucket holds N tokens. Each request spends one. Tokens refill at a steady rate. | Burst up to N, then sustained rate equals refill. Common at gateways. |
+
+**Token bucket** in one beat: imagine a jar that holds at most 30 tokens. Each POST takes one token out. Every second the jar gains a few tokens back, never above 30. A short burst is fine until the jar empties; then callers wait. That jar is one common way to implement a rate limit.
+
+For instance, take Stripe's public API. A client that ignores rate limits and retries immediately after every 429 does not get more throughput; it gets more 429s and can trip neighboring limits. Stripe publishes ceilings per mode and resource, returns `Retry-After`, and expects clients to wait. The PM owns those published numbers and the 429 body; eng owns the bucket implementation.
+
+**Where to enforce.** Prefer the edge or gateway for IP and coarse key limits (cheap, shared across replicas). Prefer the app for per-user or per-tenant quotas that need auth context. Do both when abuse and billing both matter.
+
+**What the caller sees.** Document the limit in the machine-readable menu (**OpenAPI**: a JSON or YAML file that lists paths, methods, and schemas) and in a `429` body. Common response headers:
+
+| Header | Who sends it | Plain language | Why it matters |
+|---|---|---|---|
+| `Retry-After` | Server on 429 / 503 | Seconds (or HTTP date) before the next attempt | Without it, clients stampede |
+| `X-RateLimit-Limit` | Server | Ceiling for the window | Docs and UI can show the published budget |
+| `X-RateLimit-Remaining` | Server | Calls or tokens left | Calm clients stop before they hit 429 |
+| `X-RateLimit-Reset` | Server | Unix time when the window resets | Clients know when the clicker zeroes |
+
+Clients should back off: wait `Retry-After`, then exponential backoff with jitter. Blind retry storms turn a soft limit into an outage.
+
+<TechDepth>
+
+This site's rate limits use a **Redis fixed window** (shared across serverless instances). Sketch of the idea:
+
+```ts
+// INCR rl:reactions:<ip>; on first hit EXPIRE windowSec; if count > limit → 429 + Retry-After
+```
+
+Live code: `src/lib/api/rate-limit.ts` and `POST .../reactions`. In-memory maps only work on one process; they lie under multiple instances.
+
+**At the edge / load balancer.** Edge tools (Cloudflare, API Gateway, NGINX `limit_req`) can add a coarse ceiling before your code. Keep the app+Redis limit for the product contract students can curl. On GKE later, Ingress/LB can add an outer layer without changing JSON.
+
+**Before launch:** limit key (IP / key / user / tenant)? Numbers in docs? Stable 429 body + `X-Request-Id`? Dashboard for 429 rate?
+
+</TechDepth>
+
+### Caching on the wire
+
+For instance, take 10,000 people opening your home page in the same minute. Each page needs the **public lesson catalog**: titles and slugs everyone sees, not "have I clapped this."
+
+**Without a cache**, every browser asks the API, and every API hit asks the database:
+
+```text
+Person A → API → DB
+Person B → API → DB
+… × 10,000
+```
+
+The DB answers the same question thousands of times. Under that spike it slows down or dies. **Everyone** times out: not because the menu is wrong, but because the kitchen keeps cooking the same dish from scratch.
+
+**Caching** is a **temporary copy** of a successful response (or of a computed value) so the next identical ask can skip some work. The database (or origin) remains the source of truth; the cache holds a reusable snapshot.
+
+Think of a package moving through warehouses. Each warehouse can hand you a copy it already has, or pass the box inward:
+
+```text
+Your laptop → shared edge / load balancer → optional gateway → your API → Postgres / Redis
+```
+
+#### CDN (shared front door near users)
+
+A **CDN** (content delivery network) is not your app server and not Redis. It is a **fleet of machines near readers** that can store and hand out the same public bytes so your origin does not wake up for every visitor.
+
+| Place | What happens |
+|---|---|
+| Your origin (Next.js + Postgres + Redis) | Builds the response the first time (or when the edge asks again) |
+| CDN / edge cache | May keep a public copy and serve Person B without calling origin |
+| Browser | May keep its own private copy for one person |
+
+With a warm CDN copy of the public catalog, Person B in NYC can get the same JSON Person A already fetched, and your API stays quiet. Without it, every visitor hits origin.
+
+Contrast: a **load balancer** spreads *live* traffic across healthy app instances so one box is not crushed. Caching stores a *copy*. The same front door often does both jobs; do not treat "we have a load balancer" as "responses are cached."
+
+Picture neighborhood lockers that already hold the public flyer. Your warehouse only reprints when the locker is empty or the flyer expired.
+
+**Browser HTTP cache (one person's laptop).** You open Learn, click away, and come back ten seconds later. If the response said "reuse me for 30 seconds," your browser can show that copy without calling the network again. That helps you. It does not help the other 9,999 visitors; each browser has its own cache.
+
+**CDN / load balancer edge (shared front door).** Person A in SF and Person B in NYC both ask for the same public catalog within those 30 seconds. The edge already has a copy from A's request; B gets that copy. Your API and DB never wake up for B. Helps **many users** with the same public bytes.
+
+**Skip the shared edge for private answers.** `GET .../reactions/me` ("have *I* clapped this?") depends on your cookie. If the edge cached A's `{ reacted: true }` and served it to B, B would see A's clap. Those responses stay `private, no-store`.
+
+**Gateway cache (optional).** Big companies sometimes cache hot GETs on an internal reverse proxy. This portfolio does not have that layer. Skip it until you run a cluster with an API gateway.
+
+**Postgres + Redis (the kitchen).** Someone taps Clap. The API must know the real count and whether this visitor already reacted. **Postgres** holds the ledger: one `lesson_reaction` row per visitor per lesson. **Redis** holds a cached count for a fast GET, plus rate-limit windows. That is not the same job as "cache the HTTP response for the whole continent."
+
+| What | Layer that helps |
+|---|---|
+| You reload the page after five seconds | Browser cache |
+| 10k people hit the public clap **count** | CDN / edge + short `max-age` |
+| "Have I clapped it?" | No shared cache; Postgres + your cookie |
+| Durable who-clapped + count | Postgres (`lesson_reaction`) |
+| Fast count GET / rate limits | Redis (refill count from Postgres on miss) |
+
+**Rule of thumb:** start from the **response**. Same bytes for every caller for a while → browser + CDN/LB. Bytes depend on who is calling → no shared edge cache; keep durable state in Postgres and optional hot copies in Redis. Traffic high enough that one origin dies → you need a load balancer (or serverless scale-out) whether or not you cache.
+
+This specimen uses that combination: browser + edge honor `Cache-Control` on public GETs; Postgres holds clap/view rows; Redis caches counts and rate limits; POSTs and `.../me` stay `no-store` / `private`. No custom gateway cache.
+
+| Route | HTTP cache | Why |
+|---|---|---|
+| `GET .../reactions` (and views) | `public, max-age=30, stale-while-revalidate=60` + `ETag` | Shared total; `If-None-Match` → **304** |
+| `GET .../reactions/me` | `private, no-store` | Depends on `ap_vid`; must never sit on a shared edge |
+| `POST .../reactions` or `.../views` | `no-store` | Writes always hit origin + Postgres |
+
+#### Cache-Control and ETag on this specimen
+
+On the clap routes, `Cache-Control` and `ETag` show up like this.
+
+| Mechanism | What it is | What changes |
+|---|---|---|
+| `max-age=30` | A `Cache-Control` directive: keep this copy for 30 seconds | Within 30s, browser or CDN may skip origin |
+| `stale-while-revalidate=60` | May serve a slightly old copy while fetching a fresh one in the background | User sees something fast; origin refreshes in parallel |
+| `no-store` / `private` | Never save, or browser-only | Shared edge must not keep cookie-scoped JSON |
+| `ETag` + `If-None-Match` | Fingerprint handshake from the headers section | Origin can answer **304** with no body when the count is unchanged |
+
+**GET** may be HTTP-cached when you opt in. **POST**, **PUT**, **PATCH**, and **DELETE** must not be cached as success pages. Caching is a product lie if the UI shows stale money, permissions, or "already clapped" from someone else's session.
+
+For instance, take Obol's Launchpad (operator UI) and the partner-facing Obol APIs beside it: one product, two surfaces. Launchpad static assets and public catalog GETs are a natural **browser + CDN** combo. A partner call that returns **this operator's** cluster state skips shared edge cache and hits origin. Same split as our public clap count vs `GET .../reactions/me`.
+
+#### Invalidation (drop the copy early)
+
+**Invalidation** is the act of **dropping a cached copy before `max-age` expires**: CDN purge, path version bump, or shipping a shorter `max-age`. The cache can stay on; you only remove the stale entry.
+
+| Place | What you do |
+|---|---|
+| CDN / host panel | Purge a path so the next visitor hits origin |
+| Deploy / URL | Bump a version in the path or query so old locker keys miss |
+| Response headers | Choose a short `max-age` so copies die on their own |
+
+After a purge (or expiry), the next reader gets a fresh build from origin. Until then, they may still see the old flyer.
+
+Contrast: Postgres records the clap immediately; Redis count cache is dropped or refilled on write; the **public HTTP** count can still look old for ~30 seconds because browser and edge honor `max-age`. Fine for claps. Wrong for balances.
+
+Picture someone ripping the flyer out of the neighborhood locker early, instead of waiting for the "good until" date.
+
+If eng cannot name the invalidation path, do not sell "real-time" UI on a cached GET.
+
+<ApiCacheFlowDiagram />
+
+<TechDepth>
+
+**Public GET with ETag (sketch):**
+
+```ts
+const body = JSON.stringify({ count });
+const etag = `"${count}"`;
+if (req.headers.get("if-none-match") === etag) {
+  return new NextResponse(null, {
+    status: 304,
+    headers: { ETag: etag, "Cache-Control": "public, max-age=30, stale-while-revalidate=60" },
+  });
+}
+return new NextResponse(body, {
+  status: 200,
+  headers: {
+    "Content-Type": "application/json",
+    ETag: etag,
+    "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+  },
+});
+```
+
+**Private GET:** `Cache-Control: private, no-store` and often `Vary: Cookie, Authorization`. Missing `Vary` is how one user's JSON leaks into another's cache entry.
+
+**Origin Redis in front of a slow query:** `GET key` → on miss, query DB, `SET key … EX 60`. That `EX 60` is a **TTL** (time to live): Redis drops the copy after 60 seconds even if nobody publishes. Call delete on publish when editors need readers to see the change sooner. TTL alone is a backstop, not "editor hit publish, readers must see it."
+
+**CDN purge** is optional ops cost; short `max-age` + `stale-while-revalidate` often ships first. Live routes: `src/app/api/lessons/.../reactions`.
+
+</TechDepth>
+
+### Docs and developer experience
+
+Treat docs as a surface of the API. A partner who cannot get a 200 from the sandbox in an afternoon will churn or open a support ticket. Freeze at least:
+
+- A machine-readable menu (OpenAPI, or protobuf for gRPC) generated from the source of truth, not a wiki that lags
+- One happy-path curl or SDK snippet above the fold
+- Auth instructions that create a sandbox key in minutes
+- Changelog with breaking changes marked in plain language
+
+**Time-to-first-200** in the sandbox is a real metric. For instance, take Stripe's docs. A new developer copies a curl, pastes a test key, and sees a charge object before lunch. Without that path, every "quick integration" becomes a week of Slack threads. The PM owns time-to-first-200; eng owns keeping OpenAPI truthful.
+
+This site's first JSON surface has the same habit at a small scale: open [/api-docs](/api-docs), try GET count, then POST a clap. The machine-readable menu is [`/openapi.json`](/openapi.json).
+
+**SDKs** (client libraries) are optional packaging. Ship them when the audience is large enough that hand-written HTTP becomes support load. Do not block the HTTP API on the SDK.
+
+### Monitoring a healthy API
+
+For instance, take a checkout POST that starts returning 500s while `/healthz` still says OK. Without route-level signals, the on-call page stays quiet and revenue drops until a human notices Slack. **Monitoring** watches live traffic and alerts when the promise breaks. For APIs, health means callers succeed within budget, not only that the process answers `/healthz`.
+
+Watch at least:
+
+| Signal | Why it matters |
+|---|---|
+| **Availability / success rate** | Share of requests that are not 5xx (and not your own gateway failures) |
+| **Latency** | p50 / p95 / p99 per route, not only global |
+| **Traffic** | Requests per second; sudden drops can mean a broken client or DNS |
+| **Errors** | 4xx vs 5xx split; spike in 401 may be a bad deploy of keys; spike in 500 is on you |
+| **Saturation** | CPU, DB connections, queue depth behind the API |
+| **Freshness of async work** | Push delivery success, retry backlog |
+
+You freeze three related numbers for routes users feel (clap POST, checkout), not only `/healthz`.
+
+An **SLI** (service level indicator) is not a contract. It is **the thing you measure**: for example "share of checkout POSTs that are not 5xx this month."
+
+An **SLO** (service level objective) is **the target you hold yourselves to** on that indicator: for example "99.9% success over 30 days."
+
+An **SLA** (service level agreement) is the **contractual cousin** you sell partners or write into an enterprise deal: miss it and credits or penalties kick in.
+
+| Term | What it is | Near miss |
+|---|---|---|
+| SLI | The measurement | Not itself a promise to a customer |
+| SLO | Your internal target on that measurement | Not automatically a legal penalty |
+| SLA | External contract tied to that target | Not the only reason to watch the route |
+
+With an SLO you know when to page. Without one, every blip becomes a debate.
+
+Contrast: `/healthz` green while checkout SLI burns is a false calm. Page when the error budget burns fast, not on a single blip.
+
+Picture the speedometer (SLI), the speed limit you accept (SLO), and the ticket you owe if you sold that limit (SLA).
+
+Include `X-Request-Id` in logs and in error responses so support can pull one call without a screen recording.
+
+<ApiMonitoringPipelineDiagram />
+
+**Four layers in practice:** instrument (route, status, duration) → collect (host metrics, OpenTelemetry, or Prometheus later) → visualize (success rate, p95, RPS, 429 rate) → alert when the success target is burning and you have a recent `X-Request-Id` to search.
+
+**On this specimen now.** Key Learn routes emit structured JSON logs and Prometheus metrics (route, status, latency, request id). That is enough to learn the habit: name the route, watch 5xx, watch p95, join on `X-Request-Id`. Dashboards, Loki, Grafana Cloud, Sentry, and alerts live in [Monitoring and observability](/learn/engineering/observability). The PM owns which routes get SLOs; eng owns scrapes and panels. Product start/finish counts live in Postgres ([data lesson](/learn/engineering/data-and-databases#product-events-versus-ops-signals)); do not treat API p95 as finish rate.
+
+<TechDepth>
+
+**Instrument once per request** (OpenTelemetry sketch; frameworks differ, the idea does not):
+
+```ts
+const start = Date.now();
+let status = 500;
+try {
+  const res = await handle();
+  status = res.status;
+  return res;
+} finally {
+  logJson({ route: "POST /reactions", status, duration_ms: Date.now() - start, request_id });
+  // later: histogram + counter with labels { route, method, status }
+}
+```
+
+**Questions eng must answer per critical route** (PromQL shape when Prometheus exists):
+
+```text
+success ratio 5m = non-5xx / total for route="/api/.../reactions"
+p95 latency 5m  = histogram quantile on that route
+```
+
+**Dashboard lines for claps:**
+
+```text
+route: POST .../reactions
+success_rate_5m   = 1 - (5xx / total)
+p95_latency_5m    = ...
+429_rate_5m       = 429 / total
+created_false_rate = 200 with created:false / total   # product signal, not an outage
+```
+
+**Synthetic check** (cron every minute): curl POST with a canary cookie jar; accept **201** or **200**; fail on anything else. If synthetics fail while RPS looks fine, check DNS or certs. If RPS drops to zero and synthetics fail, the edge or deploy is on fire.
+
+**Alert policy.** Page on: success rate below SLO for 5 minutes on a critical route, or three consecutive synthetic failures. Do not page on a single 500. Do not page on elevated `created: false`; that is the one-clap rule working.
+
+</TechDepth>
+
+## Testing the contract
+
+Tests prove the menu still matches the kitchen before callers find out in production. Different tests catch different lies. Full CI taxonomy also shows up in [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd); here the focus is what API changes require.
+
+| Kind | Question it answers | Typical owner |
+|---|---|---|
+| **Unit** | Does this function map "already in Postgres" to `created: false`? | Eng, milliseconds, no network |
+| **Integration** | Does HTTP handler + Postgres reject a second clap for the same visitor? | Eng, still automated |
+| **Contract** | Does the response still match OpenAPI / the consumer's expectations? | Eng + sometimes platform; fails the PR on breaking changes |
+| **End-to-end (E2E)** | Can a real browser tap Clap and see the count move, the way a user would? | Eng; slower; fewer of these |
+| **Manual / exploratory** | Does the Network tab story match the ticket? | PM + eng on preview |
+| **Load / performance** | What p95 and error rate do we see at 10× traffic? | Eng; staging with production-like data shape |
+| **Security smoke** | Does a request without a key get 401? Does user A's token read user B? | Eng; subset often automated |
+
+**Consumer-driven contracts** flip the script: the caller publishes the shape they need; the provider CI fails if it cannot satisfy it. Useful when many teams share an API.
+
+**Load testing** runs a named mix of real product calls at a target rate and watches error rate and latency. For instance, take a launch that only hammered `/healthz` at 10× traffic. The load balancer stayed green; checkout still melted on day one. Name the mix (90% GET count, 10% POST clap), the target RPS, and the abort condition (error rate or p95). The PM owns that mix; a health-check-only test does not prove the product.
+
+Ask in the room: which test would have caught the last API incident? If the answer is "none," add that layer before the next partner launch.
+
+<TechDepth>
+
+Pseudocode for an integration test of one-clap-per-visitor:
+
+```text
+given empty lesson_reaction rows for engineering/apis
+when POST .../reactions with cookie jar A
+then status is 201 and created is true and count is 1
+when POST .../reactions with the same jar A
+then status is 200 and created is false and count is still 1
+when POST .../reactions with a fresh jar B
+then status is 201 and count is 2
+```
+
+Contract check sketch (OpenAPI):
+
+```text
+for each example request in the OpenAPI file
+  send it to staging
+  assert status matches the documented response
+  assert body validates against the schema
+  assert no required field disappeared vs the last released schema
+```
 
 </TechDepth>
 
 ## Ways to talk
 
-Four styles cover almost every review. Hold one job: join the waitlist, then tell email and analytics. Each style can ship that job. They differ in who sets the shape, how readable the wire is, and whether the caller is a browser.
+Four styles cover almost every review. Hold one job: record a lesson clap, then tell analytics (and later a partner). Each style can ship that job. They differ in who sets the shape, how readable the wire is, and whether the caller is a browser.
 
 <ApiStylesDiagram />
 
 ### REST
 
-**REST** (Representational State Transfer) treats the product as **resources**, nouns you can read or change: `/waitlist`, `/lessons/system-design`, `/users/42/highlights`. You use HTTP methods as the verbs. The body is JSON in most public APIs. The browser, `curl`, and every log tool can show the conversation.
-
-The gain is honesty for public and partner APIs, and for this site's own pages talking to a server. A PM can open the Network tab and see the waitlist POST. The cost is **chatty** round trips (list lessons, then each lesson's author, then each author) and a payload that includes fields the mobile app will ignore.
-
-You will hear **RESTful** used as a compliment and as a religion. The product test is whether the nouns match the caller's job, not whether every header in an academic paper is present.
+For instance, take a partner whose intern must debug a failed clap POST on Friday night. With readable HTTP resources and JSON they paste the body into Slack and see `created` and `count`. Without a readable wire, that incident waits for eng with a protobuf decoder. That style is **REST** (Representational State Transfer): the product as resources over HTTP, usually with JSON. The browser, `curl`, and every log tool can show the conversation. The cost is chatty round trips and payloads that include fields a mobile client ignores.
 
 **Product decision**
 
@@ -75,91 +766,254 @@ You will hear **RESTful** used as a compliment and as a religion. The product te
 
 ### gRPC and protobuf
 
-A **remote procedure call (RPC)** is asking another machine to run a named function: `JoinWaitlist(email)`. **gRPC** is Google's RPC system that runs on HTTP/2, the newer HTTP that can multiplex many calls on one connection. The arguments and return values are **Protocol Buffers (protobuf)** in the common setup: a schema in a `.proto` file, compiled into code, packed into compact bytes instead of JSON text.
+For instance, take two internal services that exchange reaction events thousands of times a second on a shared network. JSON and text logs waste CPU and bandwidth; a typo in a field name only shows up at runtime.
 
-JSON is a postcard anyone can read. Protobuf is a packed crate with a packing list. Both sides generate code from the same `.proto`. If you add a field and give it a new number, old clients can ignore it. If you reuse a field number, you corrupt the crate. The numbers are the contract.
+Those services need a **remote procedure call (RPC)**. An RPC is not a public URL menu for partners. It is the pattern of **asking another machine to run a named function**, such as `RecordReaction(slug, visitorId)`, and getting a typed result back.
 
-The gain is smaller payloads, strict types, and optional **streaming** (a flow of messages, not one request and one response). The cost is that you cannot paste the body into Slack and read it, browsers need a translation layer (**gRPC-Web**), and every caller must have the generated stubs. Public partner APIs that want a weekend integration stay on JSON.
+| Place | What happens |
+|---|---|
+| Caller's code | Invokes a generated function as if the other service were local |
+| Wire | Arguments travel as compact bytes (not hand-written JSON) |
+| Callee's code | Runs the function and returns a typed result |
 
-Protobuf also shows up without gRPC: some Kafka payloads, some mobile caches, some file formats. gRPC is the function call. Protobuf is the packing.
+Both sides agree on the function name and argument types before runtime. A renamed field can fail at **build** time instead of Friday night in production.
+
+Contrast: REST exposes resources over HTTP that a human can paste into Slack. RPC exposes procedures that usually need generated stubs to call.
+
+Picture calling a coworker on a private hotline with a shared script, not ordering off a public menu.
+
+**gRPC** is Google's common RPC system that runs on HTTP/2. It is one implementation of the RPC idea, not a different product category from "calling another service."
+
+**Protocol Buffers (protobuf)** is the usual payload format with gRPC: you write a `.proto` schema, both sides compile it into code, and the wire carries compact bytes instead of JSON text.
+
+```text
+message RecordReactionRequest {
+  string slug = 1;
+  string visitor_id = 2;
+  string source = 3; // optional additive field keeps old clients working
+}
+```
+
+With protobuf, payloads shrink, and type mismatches fail when you compile. You give up pasting the body into Slack and reading it; browsers need gRPC-Web or a gateway; every caller needs generated stubs. The PM owns whether the caller can run that toolchain.
+
+Never reuse field numbers. gRPC status codes (OK, NOT_FOUND, ALREADY_EXISTS, RESOURCE_EXHAUSTED, UNAVAILABLE) are a separate list from HTTP. Map them to user-visible errors on purpose.
 
 <TechDepth>
 
-A `.proto` message is a list of fields with a type, a name, and a number (`string email = 1`). Never renumber. Mark fields optional when callers must keep working without them.
-
-gRPC status codes are a separate list from HTTP (OK, INVALID_ARGUMENT, NOT_FOUND, ALREADY_EXISTS, RESOURCE_EXHAUSTED, UNAVAILABLE). Map them to user-visible errors on purpose. Do not leak UNAVAILABLE as a blank spinner.
-
-HTTP/2 matters because many small RPCs can share one connection. That helps tail latency between services. It does not remove the need for an SLO.
+gRPC status codes live beside the method, not as HTTP 404/429 numbers on the public web. When a browser or partner must call the same job, teams often put a REST or gRPC-Web gateway in front so the internal protobuf path stays private.
 
 </TechDepth>
 
 **Product decision**
 
-- **Used in:** service-to-service calls inside a company, some mobile apps that already ship generated clients, streaming telemetry.
-- **Prefer gRPC when:** both ends are under your control, payload size or strict schema is the constraint, and you can operate generated code.
-- **Avoid gRPC when:** the caller is a partner with a script, a browser without a gateway, or a team that must read the wire in an incident without a decoder.
+- **Used in:** service-to-service calls, some mobile apps with generated clients, streaming telemetry.
+- **Prefer gRPC when:** both ends are under your control and payload size or strict schema is the constraint.
+- **Avoid gRPC when:** the caller is a partner with a script or a browser without a gateway.
 
 ### GraphQL
 
-**GraphQL** is a query language for an API: the client says which fields it wants, in one round trip. One endpoint, many shapes. The mobile app asks for lesson title and read time. The admin view asks for title, author, and waitlist count. The server resolves each field.
+For instance, take a mobile lesson list that only needs `id` and `title`, but a REST `GET /lessons` returns the full body, author bio, and related links. On a slow radio that overfetch burns battery and latency.
 
-The gain is fewer round trips and less leftover JSON on a slow radio. The cost is a **graph** the server must protect: a nested query can explode into thousands of database reads (the **N+1** problem: one query per nested item). Caching is harder than REST's "this URL is this resource." Auth has to be per field, not only per path.
+**GraphQL** is a query style where **the client names exactly which fields it wants** in one round trip: one endpoint, many shapes. REST typically ships fixed resource shapes per URL; GraphQL lets the client pick the fields.
 
-For instance, GitHub's public API offers GraphQL so a dashboard can pull issue title, author, and comment count without three REST tours. Shopify's Storefront API uses it so a custom theme can ask for the product fields that theme renders.
+| Place | What happens |
+|---|---|
+| Client | Sends a query document listing fields (`id`, `title`) |
+| GraphQL server | Resolves those fields (often by calling your existing services or DB) |
+| Response | JSON shaped like the query, not a fixed REST resource dump |
+
+the phone downloads only the fields it asked for. What you take on: a graph you must protect, and harder URL-level HTTP caching than REST.
+
+Contrast: REST usually returns a fixed shape per path. GraphQL lets each screen ask for a custom slice.
+
+Picture ordering à la carte instead of every set menu on the table.
+
+Watch the **N+1** trap: one query loads a list of twenty lessons, then the server fires one more database query **per row** for related data (twenty extra trips). Without cost limits, one nested query can take the site down. The PM owns query cost limits; eng owns the dataloaders and timeouts.
 
 **Product decision**
 
-- **Used in:** many clients, one backend, especially mobile plus web plus a partner who wants a slice.
+- **Used in:** many clients, one backend, especially mobile plus web.
 - **Prefer GraphQL when:** overfetching is a real latency or battery problem, and you can staff query cost limits.
 - **Avoid GraphQL when:** you have one web client, simple resources, or no one to police expensive queries.
 
 ### Webhooks
 
-A **webhook** reverses the call. Your system POSTs to a URL the partner registered when something happens: waitlist joined, payment succeeded, highlight saved. The partner does not poll every five seconds.
-
-Picture a doorbell. You do not knock on the kitchen every minute to ask if the plate is ready. The kitchen rings when it is.
-
-The gain is lower load and a partner who can react while the event still matters. The cost is delivery: their URL will be down, slow, or return 500. You retry with backoff. They must treat the POST as idempotent. You sign the payload so a stranger cannot fake a payment. You keep a delivery log because their support will swear they never got it.
-
-Stripe's webhooks are the usual specimen: the dashboard confirms the charge. The webhook tells *your* server so you can unlock the lesson without the browser sitting on the thank-you page.
+For instance, take a partner who needs to know when a lesson gets a new clap. Without a push, they poll `GET .../reactions` every few seconds, burn your quota, and still learn late. A **webhook** flips the call: your system POSTs to a URL the partner registered when something happens, so they do not poll. Their URL will be down sometimes. You retry with backoff, sign the payload, treat events as idempotent, and keep a delivery log. The PM owns the delivery promise; eng owns signatures and retries.
 
 **Product decision**
 
-- **Used in:** partner integrations, async side effects, "tell me when X happens."
-- **Prefer webhooks when:** the consumer can accept delay measured in seconds and can expose a URL.
-- **Avoid webhooks when:** the user is blocked on the result in the same request, or you cannot retry and sign.
+- **Used in:** partner integrations, async side effects.
+- **Prefer webhooks when:** the consumer can accept seconds of delay and can expose a URL.
+- **Avoid webhooks when:** the user is blocked on the result in the same request.
 
 Ask in the room: who sets the shape, the client or the server? Must a human read the wire during an incident? Is this a pull (they call us) or a push (we call them)?
 
+## Public, partner, and internal
+
+Three product modes share HTTP and share none of the change policy.
+
+| Mode | Who calls | Change rule | Support bar |
+|---|---|---|---|
+| **Internal** | Your services | Can move fast; still need request ids and SLOs | Eng Slack |
+| **First-party client** | Your web or mobile app | Coordinate app release with API release | Your QA |
+| **Partner / public** | Outside companies | Versioning, deprecation dates, sandbox, status page | Docs + tickets |
+
+For instance, take an internal reactions route you hand to a partner "for a weekend demo." Without versioning, a sandbox, or a deprecation date, that weekend becomes a public API with support tickets and no packaging. Do not ship that path. Treat the first external caller as a product launch.
+
 ## Running the API review
 
-Seven questions, in this order.
+Ten questions, in this order.
 
 1. Who is the caller, and what job are they in the middle of?
 2. What is the p95 bar, and how large may the payload be?
 3. What must not happen twice if they retry?
-4. What does a failure look like to their user and to our support?
-5. Which fields are we allowed to add, and what would be a breaking change?
+4. What does a failure look like to their user and to our support (status + `code`)?
+5. Which fields may we add, and what would be a breaking change?
 6. How do they authenticate, and what can a leaked credential do?
-7. Which style are we buying, and why not the simpler one?
+7. How is the list paginated, and what is the max page size?
+8. What do we monitor, and who wakes up when the SLO burns?
+9. Which tests gate merge (unit, integration, contract, load)?
+10. Which style are we buying, and why not the simpler one?
 
-If the answer to 7 is "gRPC because we heard it is faster," go back to 1.
+If the answer to 10 is "gRPC because we heard it is faster," go back to 1.
 
-## Specimen: this Learn site
+## Specimen: lesson reactions on this site
 
-| Concern | Honest v1 shape |
+This page ships a real JSON API so you can practice the craft on a surface you already use. Scroll to **Did this lesson land?** (Clap button), open [/api-docs](/api-docs), or curl the paths below.
+
+**Job.** A cheap signal that the lesson landed: one clap per lesson per browser. Visit counts: at most one per visitor per UTC day. No login. Claps and views share Postgres with highlights; Redis caches counts and rate limits.
+
+**Contract in one pass**
+
+| Call | Success | Notes |
+|---|---|---|
+| `POST .../reactions` | **201** first clap (`created: true`); **200** already clapped (`created: false`) | Postgres unique `(visitor, lesson)`; Redis count cache; `no-store` |
+| `GET .../reactions` | **200** `{ count }` or **304** | `public, max-age=30` + `ETag` |
+| `GET .../reactions/me` | **200** `{ reacted }` | `private, no-store` |
+| `POST .../views` | **201** / **200** `{ counted, count }` | One view per visitor per day; also rate-limited |
+| Bad slug | **400** `unknown_lesson` | Stable `error.code` |
+| Abuse | **429** + `Retry-After` | Reactions: 30 POSTs / min / IP. Views: 60 / min / IP |
+
+The specimen follows the same build order eng used: cookie, one-clap rule, rate limit, public vs private GET, clap UI, views, then docs.
+
+**Anonymous visitor cookie.** Without login you still need "same browser, same clap." On the first API call the server invents an `ap_vid` cookie (a random UUID), returns `Set-Cookie`, and later calls send that cookie back.
+
+```http
+Set-Cookie: ap_vid=…; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000
+```
+
+For instance, take a comments page that echoes raw HTML. An attacker posts a `<script>` that runs as your site in every reader's browser. That is **XSS** (cross-site scripting). **HttpOnly** on the `Set-Cookie` line is a flag that tells the browser: send `ap_vid` on later API calls, and do not let page JavaScript read it via `document.cookie`. A value in `localStorage` is always readable by scripts on the page. Picture a jar that travels with requests; page scripts cannot open it.
+
+A second trap is a fake page that tricks the browser into firing a request to your site while the victim still has your cookie; that is **CSRF** (cross-site request forgery). **SameSite=Lax** limits that cross-site send. Deeper cookie-flag and attack craft lives in [auth and identity](/learn/engineering/auth-identity); here you only need to recognize the flags on `Set-Cookie`.
+
+Clearing cookies means a new visitor, so another clap can count. Not an account; only sticky anonymous identity for this product rule.
+
+**One clap per visitor (idempotency as product craft).** For instance, take a reader who double-clicks Clap or whose browser retries after a flaky network. Without storing `(visitor id, lesson slug)`, each POST would bump the count and the metric would lie. The handler inserts into Postgres `lesson_reaction`: first row is new → invalidate Redis count cache → **201** + `created: true`. Later insert hits the unique key → count unchanged → **200** + `created: false`. Checkout often uses **409** for "already exists." A clap uses **200** so the UI can show "already clapped" without treating the call as an error.
+
+Try a first clap, then a second with the same cookie jar:
+
+```bash
+rm -f /tmp/ap_cookies
+
+curl -sS -D - -c /tmp/ap_cookies -b /tmp/ap_cookies \
+  -X POST 'http://localhost:3000/api/lessons/engineering/apis/reactions'
+```
+
+First success (shape you should recognize in Network):
+
+```http
+HTTP/1.1 201 Created
+Cache-Control: no-store
+Content-Type: application/json
+Set-Cookie: ap_vid=…; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000
+X-Request-Id: req_eebc3a378bf1
+
+{
+  "slug": "engineering/apis",
+  "count": 3,
+  "created": true,
+  "request_id": "req_eebc3a378bf1"
+}
+```
+
+Same jar again:
+
+```bash
+curl -sS -D - -c /tmp/ap_cookies -b /tmp/ap_cookies \
+  -X POST 'http://localhost:3000/api/lessons/engineering/apis/reactions'
+# expect 200, created:false, same count, new request_id, usually no new Set-Cookie
+```
+
+Read the response like a Network row: `201` = count went up; `created: false` = UI state, not a failure; `X-Request-Id` / `request_id` = what support pastes into logs; `Cache-Control: no-store` on POST keeps writes out of browser and CDN caches.
+
+Bad slug → **400** with stable `error.code: unknown_lesson` (parse `code` in software; show `message` to humans).
+
+**Rate limit (protect shared capacity).** One-clap stops double-counting for one visitor. It does not stop a loop that clears cookies or sprays many IPs. Reactions cap at **30 POSTs per minute per IP** in Redis (fixed window). Over the ceiling:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 42
+X-RateLimit-Limit: 30
+X-RateLimit-Remaining: 0
+Cache-Control: no-store
+
+{ "error": { "code": "rate_limited", "message": "…" }, "request_id": "…" }
+```
+
+Clients should wait `Retry-After`, then back off. Success responses also return the limit headers so a calm UI can show remaining budget. Live code: `src/lib/api/rate-limit.ts`.
+
+To see 429 locally (may take ~31 quick calls):
+
+```bash
+for i in $(seq 1 35); do
+  code=$(curl -sS -o /tmp/rl.json -w "%{http_code}" -c /tmp/ap_rl -b /tmp/ap_rl \
+    -X POST 'http://localhost:3000/api/lessons/engineering/apis/reactions')
+  echo "$i $code $(cat /tmp/rl.json)"
+done
+```
+
+**Public count vs private me (cache split).** For instance, take one URL that returned `{ count, reacted }`. Mark it `public` and user A's `reacted` leaks into user B's browser. Mark it `no-store` and you throw away caching for the count everyone shares. Split the jobs:
+
+```bash
+# Public: no cookie required; short shared cache
+curl -sS -D - 'http://localhost:3000/api/lessons/engineering/apis/reactions'
+# Cache-Control: public, max-age=30, stale-while-revalidate=60
+# ETag: "4"  → later If-None-Match: "4" may return 304
+
+# Private: same cookie jar as your POSTs; never on a shared CDN
+curl -sS -D - -c /tmp/ap_cookies -b /tmp/ap_cookies \
+  'http://localhost:3000/api/lessons/engineering/apis/reactions/me'
+# Cache-Control: private, no-store
+# { "reacted": true, … }
+```
+
+Same lesson as Caching above: shared bytes → browser + edge; cookie-scoped bytes → origin only.
+
+**Clap UI (Network tab classroom).** Every published lesson page ends with Clap. The button loads GET count + GET me, then POSTs on tap. Open DevTools → Network → Fetch/XHR, tap Clap, and narrate method, status, time, `X-Request-Id`, `Cache-Control`. If you cannot tell the story without eng screen-sharing, the contract is not ready for QA.
+
+**Page views.** Opening a lesson can `POST .../views`. Same `ap_vid` cookie. At most one counted view per visitor per lesson per UTC day (`counted: true` on first, `false` on refresh) in Postgres `lesson_visit`. Public GET of the view total uses the same short public cache pattern as clap count (Redis count cache → Postgres on miss). Views are rate-limited at 60 POSTs / min / IP in Redis so a reload storm cannot flood the origin.
+
+**Why Postgres ledger + Redis cache (not only process memory).** For instance, take this reaction endpoint on a serverless host. Each POST may run on a different short-lived instance. An in-memory counter on one box never sees another box's taps, and a cold start wipes the number. **Postgres** holds clap and view rows so a Redis flush does not wipe totals. **Redis** holds rate-limit windows and a cached count for a fast GET (miss → count rows → refill). Highlights and comments use the same Postgres. Managed **Upstash** for Redis (two env vars); `DATABASE_URL` for Postgres. The HTTP contract stays if you later self-host Redis.
+
+**OpenAPI and Try-it-out.** The machine-readable menu is [`/openapi.json`](/openapi.json). Swagger UI at [/api-docs](/api-docs) lets you try GET count, GET me, and POST without memorizing curl flags. Time-to-first-200 is a product metric even at this scale.
+
+| Concern | Now |
 |---|---|
-| Style | Pages over HTTP. Forms and future JSON routes. REST-shaped if we add a waitlist or highlights API. No gRPC, no GraphQL, no public partner API |
-| Contract | There is no published partner menu yet. Internal routes can change until a second client exists (iOS, a partner, or the highlights account page) |
-| Protobuf | None. JSON is the right packing until a second language or a byte budget appears |
-| Webhooks | None. A future "waitlist joined, send mail" job is a queue on this server first, a webhook only if an outside system must be told |
-| What a tech PM would freeze | Error text on a failed waitlist write; idempotent join (same email, one row); no breaking change once a mobile client ships |
+| Style | REST JSON on Next.js route handlers |
+| Visitor | `ap_vid` HttpOnly cookie (anonymous, not login) |
+| Idempotency | Postgres unique `(visitor, lesson)`; 201 vs 200 + `created` |
+| Rate limit | Fixed window in Redis (30/min reactions, 60/min views, per IP) |
+| Cache | Redis count cache (miss → Postgres); HTTP: `max-age=30` + ETag on public GET; me + POST: `no-store` / `private` |
+| Store | Postgres ledger; Upstash Redis for cache + rate limits |
+| UI | Clap on lesson pages; Network tab |
+| Docs | OpenAPI + Swagger at `/api-docs` |
+| Monitoring | JSON logs + Prometheus `/api/metrics`; Grafana/Loki/Sentry in [observability](/learn/engineering/observability) |
 
-This site does not need gRPC to teach APIs. It needs one honest JSON contract when a second caller appears, and a lesson that names the other styles so you can refuse them on purpose.
+Ask in the room: after a clap POST, why might GET count still look old for ~30 seconds, and is that OK here? Which hop owns that lag: browser, edge, or Redis count cache?
 
 ## Common mistakes
 
-| Mistake | What is actually going wrong |
+| Mistake | What is going wrong |
 |---|---|
 | gRPC for a partner's intern with a script | You bought a schema compiler they cannot run on Friday |
 | GraphQL for one web page | Overfetching was never the problem; you now own N+1 |
@@ -167,22 +1021,31 @@ This site does not need gRPC to teach APIs. It needs one honest JSON contract wh
 | Breaking change with a Slack heads-up | Deprecation is a product launch. Slack is not a version |
 | Webhook with no signature and no retry | Fraud and "we never got it" tickets |
 | 200 OK plus `{ "error": "nope" }` | Callers and monitors treat 200 as success |
-| Protobuf field numbers reused | Old and new binaries silently misread the crate |
+| Only `/healthz` is monitored | The process is up; checkout POST is on fire |
+| Cached GET of balances or permissions | Users see yesterday's money; support cannot reproduce |
+| Rate limit without `Retry-After` | Callers retry immediately; you turn a soft limit into a stampede |
+| Load test hits the health check | You proved the load balancer can say OK |
+| No contract test on OpenAPI | A renamed field ships; mobile crashes next Friday |
+| Network tab ignored in QA | The UI looked fine; three duplicate POSTs charged twice |
 
 ## Exercise
 
-Pick one feature that already crosses a process boundary (waitlist join, bookmark save, "email us when this lesson ships"):
+Use the live reactions API on this lesson (or another published slug):
 
-1. Name the caller (browser, future iOS, partner, internal worker).
-2. Write the success payload in JSON, including one optional field you might add next quarter.
-3. Write the failure the caller must handle (duplicate email, network drop, 429).
-4. Say whether a retry is safe, and what token makes it safe.
-5. Pick REST, gRPC, GraphQL, or webhooks, and name the force that justifies it (caller type, payload, pull vs push).
-6. Circle one field you must never rename without a deprecation date.
+1. Name the caller (your curl or a future clap button in the browser).
+2. Sketch the request path in five hops or fewer (client → TLS → Next route → Postgres → response; note where Redis sits).
+3. Write the success JSON you received and one error JSON for a fake slug (`product/not-a-real-lesson`).
+4. Say whether a retry is safe today for the same visitor, and what status you get on the second POST.
+5. Paste the curl (scrub host if you want) and circle `X-Request-Id`, `Set-Cookie`, and `created`.
+6. Name one unit test, one integration test, and one signal you would plot once rate limits exist.
+7. Say whether a public GET of the count may be cached, and what must stay `private, no-store`.
+8. Name the rate-limit key you would use (IP, visitor cookie, or both) and what a 429 body should look like.
+9. Pick REST, gRPC, GraphQL, or webhooks for this job, and name the force that justifies it.
+10. Circle one field you must never rename without a deprecation date once a mobile client ships.
 
 ## Check
 
-> Caller ___. Job ___. Style ___, because ___. Retry rule ___. Breaking change we refuse: ___. Error the caller shows: ___.
+> Caller ___. Path ___. Status on first react ___. Status on second tap same visitor ___. `created` values ___. Cache rule for public count ___. Rate-limit key ___. Test that gates merge ___. Monitor that wakes us ___. Style ___, because ___.
 
 <InlineLessonQuiz slug="engineering/apis" />
 
@@ -191,12 +1054,15 @@ Pick one feature that already crosses a process boundary (waitlist join, bookmar
 | Learning goal | Start here | What it adds beyond this lesson |
 |---|---|---|
 | HTTP as a contract | MDN, [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP) | Methods, status codes, headers, in the words the browser uses. |
-| REST as a style | Roy Fielding's dissertation is the source; [MDN REST](https://developer.mozilla.org/en-US/docs/Glossary/REST) is the readable gloss | Resources and verbs without the interview-trivia version. |
-| gRPC and protobuf | [gRPC](https://grpc.io/docs/what-is-grpc/introduction/), [Protocol Buffers](https://protobuf.dev/overview/) | Schemas, generated stubs, streaming, language support. |
-| GraphQL | [graphql.org](https://graphql.org/learn/) | Queries, types, and why the client names the fields. |
-| Idempotent payments | Stripe, [Idempotent requests](https://docs.stripe.com/api/idempotent_requests) | The product rule for retries, in a live API. |
-| Webhooks that survive | Stripe, [Webhooks](https://docs.stripe.com/webhooks) | Signatures, retries, and the dashboard as a delivery log. |
-| Platform deprecation | [System design](/learn/engineering/system-design) | SLOs, rate limits, paved roads. This lesson is the wire. |
+| REST as a style | [MDN REST](https://developer.mozilla.org/en-US/docs/Glossary/REST) | Resources and verbs without interview trivia. |
+| OpenAPI | [OpenAPI Specification](https://swagger.io/specification/) | Machine-readable menus, codegen, contract tests. |
+| gRPC and protobuf | [gRPC](https://grpc.io/docs/what-is-grpc/introduction/), [Protocol Buffers](https://protobuf.dev/overview/) | Schemas, stubs, streaming. |
+| GraphQL | [graphql.org](https://graphql.org/learn/) | Queries, types, client-shaped payloads. |
+| Idempotent writes | Stripe, [Idempotent requests](https://docs.stripe.com/api/idempotent_requests) | Retry rules in a live API. |
+| Webhooks that survive | Stripe, [Webhooks](https://docs.stripe.com/webhooks) | Signatures, retries, delivery logs. |
+| Browser Network panel | Chrome, [Network features reference](https://developer.chrome.com/docs/devtools/network/reference) | Timing, filters, copy as cURL. |
+| SLOs for routes | [System design](/learn/engineering/system-design) | SLI / SLO / SLA and rate limits at system scope. |
 | Who may call | [Auth and identity](/learn/engineering/auth-identity) | Tokens, TLS, identity. |
+| Automated test layers | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Unit, integration, E2E in the pipeline (when that lesson ships). |
 
 Previous: [Frontend](/learn/engineering/frontend). Next: [Auth and identity](/learn/engineering/auth-identity).

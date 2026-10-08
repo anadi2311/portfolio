@@ -1,0 +1,238 @@
+---
+title: "Docker and containers"
+summary: "Why we package this Next app as an image, how the Dockerfile is built stage by stage, how to run it locally with secrets at runtime, and how Compose fits for multi-service lab testing before Kubernetes."
+audience: Both
+status: published
+order: 10
+---
+
+Jordan Spec can clap a lesson on your laptop with `npm run dev`. Eng's machine has a different Node version. Production must not depend on "whatever was installed on one person's laptop." This lesson packages **this Portfolio app** so the same bits can run in Docker today and on a Kubernetes cluster next.
+
+[Orchestration and BI](/learn/engineering/data-orchestration-and-bi) already used **Docker Compose** for the analytics lab (many containers on one network). Here the main job is different: build **one image** for the Learn website. Compose stays in the picture for local multi-service testing. Cluster scheduling waits for [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking).
+
+<Key>Image holds the app. Runtime holds the secrets. Cluster comes after the image works.</Key>
+
+By the end you can:
+
+- tell an **image**, a **container**, and a **registry** apart
+- walk this repo's `Dockerfile` stage by stage and say what each stage is for
+- build and run the image with env vars injected at runtime (not baked into the image)
+- say when Compose is the right local tool, and what Kubernetes will do with the same image later
+
+## What's the problem
+
+For instance, take a Friday deploy. Eng merges a highlight fix. On the laptop, `npm run build && npm run start` works. On the server, Node is older, a system library is missing, and the process crashes. Support hears "the site is down." The code was fine. The **runtime shape** was not the same.
+
+A **container image** freezes the runtime shape: Node version, OS packages, built Next.js output, the command that starts the server. You build once, run many times. That is the job Docker owns in this classroom.
+
+Ask in the room: if two machines run "the same repo," what still has to match for Jordan's clap to work?
+
+## How a request travels (today vs container)
+
+**Today on a laptop (dev):**
+
+1. You run `npm run dev` (or `npm run build && npm run start`).
+2. Node on the Mac starts Next.js.
+3. Browser hits `http://localhost:3000`.
+4. Next reads `DATABASE_URL` and Upstash keys from process env (`.env.local`). Secrets never go to the browser ([data and databases](/learn/engineering/data-and-databases), [auth](/learn/engineering/auth-identity)).
+
+**After this lesson (same app, container):**
+
+1. You build an **image** from the `Dockerfile` in this repo.
+2. You start a **container** from that image and pass the same env names at **run** time.
+3. Browser still hits `http://localhost:3000` (port published from container to Mac).
+4. Inside the container, Next still calls `process.env.DATABASE_URL`. The values came from `--env-file` or Compose `environment:`, not from a secret file copied into the image layers.
+
+The product path (browser → Next → Neon / Redis) does not change. Only **who provides the Node process** changes: your Mac shell versus a container.
+
+## The hole
+
+Two failure modes show up before teams learn containers.
+
+**Hole A: "works on my machine."** Eng ships source. Prod has a different Node or missing native library. Build passes in CI with one image of the world; the host has another.
+
+**Hole B: secrets in the wrong layer.** Someone `COPY .env` into the Dockerfile "so it works." The image now contains the database password. Anyone who can pull the image can read the secret. Rotating the password means rebuilding and redeploying every copy of that image.
+
+Docker fixes hole A when you run the **same image** everywhere. Hole B is a discipline: **build the app into the image; inject secrets when the container starts.**
+
+## Wrong first idea: zip the laptop
+
+The first idea many people have: copy the whole project folder to the server, including `node_modules`, and run `node server.js`.
+
+The catch is that `node_modules` often contains binaries built for one operating system and CPU. A folder that works on an Apple Silicon Mac can fail on a Linux server. You also still have no clear boundary between "app bits" and "tonight's `.env.local`."
+
+The next wrong idea is baking `.env` into the image. That makes the demo easy and the breach worse.
+
+So we do the boring correct thing: a **Dockerfile** that builds a Linux image, and env vars supplied at **run** time.
+
+## Image, container, registry
+
+| Word | What it is | On this specimen |
+|---|---|---|
+| **Image** | Immutable package: OS bits + app + start command. Built from a Dockerfile. | `portfolio:local` after `docker build` |
+| **Container** | A running instance of an image (process + filesystem view + network). | `docker run … portfolio:local` |
+| **Registry** | A place that stores tagged images so other machines can pull them. | Later: GHCR; today you can keep the image only on your Docker Desktop |
+
+Tag images with something that points at git (for example a short commit SHA), not only `latest`. `latest` moves; a SHA pin tells you which code is running.
+
+**Mental model:** the image is a sealed appliance. The container is turning that appliance on. The registry is the warehouse that shelves appliances for other machines.
+
+## Walk the Dockerfile
+
+The specimen file lives at the root of this Portfolio repo: `Dockerfile`, plus `.dockerignore`. Open them next to this lesson.
+
+Next.js is set to `output: "standalone"` in `next.config.ts` so the build emits a small Node server under `.next/standalone` that the final image can run with `node server.js`.
+
+### Dependencies stage
+
+```dockerfile
+FROM node:20-alpine AS deps
+WORKDIR /app
+RUN apk add --no-cache libc6-compat
+COPY package.json package-lock.json ./
+RUN npm ci
+```
+
+This stage installs npm packages only. Alpine is a small Linux. `npm ci` uses the lockfile so installs are repeatable. Separating deps from source helps Docker **cache** this layer when you only change lesson MDX.
+
+### Builder stage
+
+```dockerfile
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+ENV NODE_ENV=production
+RUN npm run build
+```
+
+Here the full repo (minus `.dockerignore`) lands, and `next build` runs. Learn MDX compiles in this stage. That is why the build needs enough memory, same family of cost as a heavy `npm run build` on the Mac.
+
+`.dockerignore` keeps `.env`, `.env.*`, `node_modules`, and `.next` out of the build context. Secrets and giant folders never enter the image context.
+
+### Runner stage
+
+```dockerfile
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+# … create non-root user …
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+USER nextjs
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+Only the standalone server, static assets, and `public/` remain. No full `node_modules` tree, no `.env`, no git history. The process listens on `0.0.0.0:3000` so port publish from Docker Desktop can reach it.
+
+<TechDepth>
+
+**Why multi-stage.** The builder needs compilers and devDependencies. The runner should not. Multi-stage copies only the runtime output forward so the final image stays smaller and has a smaller attack surface.
+
+**Non-root user.** Running as `nextjs` (uid 1001) limits damage if the app process is compromised. Kubernetes will keep the same habit.
+
+**What is not in the image.** Neon URL, Upstash tokens, Auth secrets, Grafana tokens. Same names the app already reads (`DATABASE_URL`, …). Compose, `docker run --env-file`, or later Secret Manager → pod env supply values.
+
+**Airflow Dockerfile is the same idea.** In `portfolio-data`, `airflow/Dockerfile` starts from a stock Airflow image and `pip install`s `dbt-clickhouse`. Different appliance, same pattern: base image → add what you need → run. That lab is Compose-heavy; this lesson's appliance is the Next app.
+
+</TechDepth>
+
+## Try the specimen
+
+From the Portfolio repo root (Docker Desktop running):
+
+```bash
+docker build -t portfolio:local .
+docker run --rm -p 3000:3000 --env-file .env.local portfolio:local
+```
+
+Open http://localhost:3000. Sign in, save a highlight, tap Clap. You are hitting the containerized Next server. Env came from `--env-file`, not from a layer in the image.
+
+If you omit `--env-file` and have no env in the shell, the app may fall back to classroom defaults (for example PGlite when `DATABASE_URL` is unset). That is a durability choice, not a reason to bake secrets into the image.
+
+| Command piece | Job |
+|---|---|
+| `docker build -t portfolio:local .` | Build image; tag name `portfolio:local` |
+| `-p 3000:3000` | Publish container port 3000 onto the Mac's 3000 |
+| `--env-file .env.local` | Inject runtime secrets (file stays on the host) |
+| `--rm` | Remove the container filesystem when it exits |
+
+Ask in the room: after a successful run, where did `DATABASE_URL` live (image layer vs process env), and who can read it?
+
+## Compose for local multi-service testing
+
+**Docker Compose** reads a YAML file and starts several containers that share a **Docker network**. Services reach each other by **service name** (for example `clickhouse:8123`), not by pretending every process is on `localhost` inside the network.
+
+You already did this in the analytics lab: Redpanda, Connect, ClickHouse, optional Airflow and Superset on `portfolio-data-lab` ([data and databases](/learn/engineering/data-and-databases), [orchestration and BI](/learn/engineering/data-orchestration-and-bi)).
+
+| Tool | Job | Prefer when |
+|---|---|---|
+| `docker build` / `docker run` | One image, one process | Learning the Dockerfile; packing this Next app |
+| **Compose** | Many containers, one network, one command to up/down | Local integration: app + dependencies, or the CDC lab |
+| **Kubernetes** (next lesson) | Schedule the same images across a cluster with desired state | Shared or production-shaped deploy; kind/k3s then GKE |
+
+Compose is excellent for **testing on your machine**. It is not the end state for "run Learn at scale on GKE." The image you build here is what a cluster will pull later. Compose does not replace that image; it often *uses* images.
+
+**Same-network rule you already felt:** inside Compose, ClickHouse is `http://clickhouse:8123`. From the Mac browser you still open `localhost:8089` for Superset because that port is published. Mixing those two viewpoints is how people get "connection refused" while the lab is healthy.
+
+## What you freeze before Kubernetes
+
+Before you schedule pods, the coach checklist is short:
+
+1. `docker build` succeeds for this repo.
+2. `docker run` with runtime env serves the site.
+3. Clap / highlight / login paths still honor the ledger and secret rules from earlier lessons.
+4. No `.env` in the image (`docker history` / review Dockerfile + `.dockerignore`).
+5. You can name the tag you would push to a registry (SHA), even if you have not pushed yet.
+
+[Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) takes that image onto kind or k3s, then later GKE. [Terraform](/learn/engineering/terraform) and [platform GCP](/learn/engineering/platform-gcp) own cloud accounts, DNS, and Secret Manager. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) already mapped ticket → image → cluster; this lesson filled the image hop.
+
+**Product decision**
+
+- **Prefer a Dockerfile + registry tag when:** more than one machine (or a cluster) must run the same app bits.
+- **Prefer Compose when:** you are integrating several local services and want one network.
+- **Avoid baking secrets into the image when:** anyone who can pull layers could become anyone who can open Neon.
+- **Avoid treating Compose as production HA when:** you need restarts across nodes, rolling deploys, and cloud load balancers. That is Kubernetes territory.
+
+## Common mistakes
+
+| Mistake | What goes wrong |
+|---|---|
+| `COPY .env` into the image | Password ships with every pull; rotation means rebuild forever |
+| Shipping host `node_modules` to Linux | Native binaries from the Mac fail on the server |
+| Only tagging `latest` | You cannot say which git commit is live |
+| Assuming `localhost` inside a container reaches ClickHouse on the Mac | Inside Compose use the service name; publish ports for the browser |
+| Skipping `.dockerignore` | Huge context, accidental secret files, slow builds |
+| Equating Compose with "we deployed to prod" | You tested locally; the cluster lesson still remains |
+
+## Exercise
+
+1. Open `Dockerfile` and label deps / builder / runner in your notes. Say which stage runs `npm run build`.
+2. Open `.dockerignore` and list three paths that must never enter the image context.
+3. Build `portfolio:local` and run it with `--env-file`. Confirm the home page loads.
+4. Explain in one sentence why `--env-file` is safer than `COPY .env`.
+5. Retell Compose vs single-image `docker run` for the analytics lab versus this Next app.
+6. Write the one-line handoff to Kubernetes: what object will run this image next (in product words).
+
+## Check
+
+> Image vs container ___. Secrets enter at ___. `output: "standalone"` is for ___. `.dockerignore` keeps out ___. Compose network DNS uses ___. Same image next runs on ___.
+
+<InlineLessonQuiz slug="engineering/docker" />
+
+## References
+
+| Learning goal | Start here | What it adds beyond this lesson |
+|---|---|---|
+| Official Docker concepts | [Docker overview](https://docs.docker.com/get-started/docker-overview/) | Image, container, client, daemon. |
+| Next.js in Docker | [Next.js → Docker](https://nextjs.org/docs/app/getting-started/deploying#docker-image) | Standalone output pattern this specimen follows. |
+| Compose networks | [Networking in Compose](https://docs.docker.com/compose/networking/) | Service DNS on a shared network. |
+| Ticket → image → cluster map | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Where the image hop sits in ship robots. |
+| Analytics Compose lab | [Data, databases, and pipelines](/learn/engineering/data-and-databases) | Multi-service specimen already running under Compose. |
+| Next classroom | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Schedule this image on kind/k3s, then GKE. |
+
+Previous: [Orchestration and BI](/learn/engineering/data-orchestration-and-bi). Next: [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking).

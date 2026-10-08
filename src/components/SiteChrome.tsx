@@ -1,21 +1,32 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
-/** Home owns its own chrome; Learn/docs use Fumadocs nav. */
+/** Every public room shares one header and footer. Learn keeps the Fumadocs shell. */
 export function SiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isHome = pathname === "/";
-  const isLearn = pathname.startsWith("/learn");
+
+  if (pathname.startsWith("/learn")) {
+    return <ViewTransition>{children}</ViewTransition>;
+  }
 
   return (
     <>
-      {!isHome && !isLearn ? <SiteHeader /> : null}
-      {children}
-      {!isHome && !isLearn ? <SiteFooter /> : null}
+      {isHome ? null : (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(70rem_36rem_at_78%_-8%,color-mix(in_srgb,var(--lamp)_9%,transparent),transparent_70%)]"
+        />
+      )}
+      <SiteHeader overlay={isHome} />
+      <ViewTransition>
+        <div className="flex flex-1 flex-col">{children}</div>
+      </ViewTransition>
+      <SiteFooter />
     </>
   );
 }

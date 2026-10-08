@@ -2,24 +2,169 @@
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
 
-:root {
-  --background: #f7f7f5;
-  --foreground: #171717;
-  /* Beat Fumadocs system stack — one UI face everywhere on Learn */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --default-font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+/*
+ * One palette for every room.
+ * Dark / night: the lighthouse beam is on the words (they catch warm light).
+ * Light / day: the beam has turned out to sea.
+ * Registered as <color> so a theme change eases instead of snapping.
+ */
+@property --paper {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #eef0ec;
+}
+@property --paper-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e3e7e2;
+}
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0f1416;
+}
+@property --ink-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #465055;
+}
+@property --ink-3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #636d72;
+}
+@property --rule {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(15 20 22 / 0.14);
+}
+@property --lamp {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d49a36;
+}
+@property --lamp-ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #83540d;
+}
+@property --sky-top {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b8c1c0;
+}
+@property --sky-low {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e6e9e5;
 }
 
-.dark {
-  --background: #0c0c0b;
-  --foreground: #f4f4f0;
+:root {
+  --paper: #eef0ec;
+  --paper-2: #e3e7e2;
+  --ink: #0f1416;
+  --ink-2: #465055;
+  --ink-3: #636d72;
+  --rule: rgb(15 20 22 / 0.14);
+  --lamp: #d49a36;
+  --lamp-ink: #83540d;
+  --sky-top: #b8c1c0;
+  --sky-low: #e6e9e5;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --default-font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  color-scheme: light;
+  transition:
+    --paper 1.2s ease,
+    --paper-2 1.2s ease,
+    --ink 1.2s ease,
+    --ink-2 1.2s ease,
+    --ink-3 1.2s ease,
+    --rule 1.2s ease,
+    --lamp 1.2s ease,
+    --lamp-ink 1.2s ease,
+    --sky-top 1.2s ease,
+    --sky-low 1.2s ease;
+}
+
+:root.dark {
+  --paper: #0a0f12;
+  --paper-2: #111a1e;
+  --ink: #e6e9e4;
+  --ink-2: #a3adb0;
+  --ink-3: #7d888c;
+  --rule: rgb(230 233 228 / 0.12);
+  --lamp: #f2c46b;
+  --lamp-ink: #e9bf6d;
+  --sky-top: #05090c;
+  --sky-low: #141d22;
+
+  color-scheme: dark;
+}
+
+/* The moon beat is night even when the lamp last left the page in daylight. */
+html[data-shore="night"] {
+  /* The footer sits on the night sea too, not on daylight paper. */
+  --paper: #06101c;
+  --paper-2: #0b1828;
+  --ink: #e7e4d8;
+  --ink-2: #c9c3b4;
+  --ink-3: #a39e90;
+  --rule: rgb(231 228 216 / 0.2);
+  --lamp: #f2c46b;
+  --lamp-ink: #e9bf6d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition-duration: 0.01s;
+  }
+}
+
+/* Learn (Fumadocs) reads from the same palette so it is a room in the house, not a separate app. */
+:root,
+:root.dark {
+  --color-fd-background: var(--paper);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--paper-2);
+  --color-fd-muted-foreground: var(--ink-2);
+  --color-fd-popover: var(--paper);
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--paper-2);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: var(--rule);
+  --color-fd-primary: var(--ink);
+  --color-fd-primary-foreground: var(--paper);
+  --color-fd-secondary: var(--paper-2);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: color-mix(in srgb, var(--ink) 7%, transparent);
+  --color-fd-accent-foreground: var(--ink);
+  --color-fd-ring: var(--lamp);
+}
+
+:root.dark #nd-sidebar {
+  --color-fd-muted: var(--paper-2);
+  --color-fd-secondary: var(--paper-2);
+  --color-fd-muted-foreground: var(--ink-2);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-lamp: var(--lamp);
+  --color-lamp-ink: var(--lamp-ink);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-instrument), ui-serif, Georgia, serif;
 }
 
 html {
@@ -27,23 +172,377 @@ html {
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Learn + site chrome: Inter for body and headings (landing keeps Instrument in cinematic.css) */
-h1,
-h2,
-h3,
+::selection {
+  background: color-mix(in srgb, var(--lamp) 38%, transparent);
+}
+
+/* Mark fallback when CSS Highlight API is unavailable. */
+mark.lesson-hl,
+mark[data-lesson-highlight] {
+  background: rgba(242, 196, 107, 0.45);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  color: inherit;
+  border-radius: 0.12em;
+  padding: 0.05em 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lamp);
+  outline-offset: 3px;
+}
+
+/* Lesson reading stays Inter; display serif is for room titles only. */
 .prose :is(h1, h2, h3),
 [data-toc] h1,
-#nd-page h1,
-#nd-page h2,
-#nd-page h3 {
+#nd-page :is(h1, h2, h3) {
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+/*
+ * Outline numbers on lesson body headings (1 / 1.1 / 1.1.1).
+ * Direct children only so TechDepth / diagram headings stay unnumbered.
+ * Source MDX stays unnumbered; TOC gets the same labels in outline-numbers.ts.
+ */
+[data-lesson-body] {
+  counter-reset: lesson-h2;
+}
+[data-lesson-body] > h2 {
+  counter-increment: lesson-h2;
+  counter-reset: lesson-h3;
+}
+[data-lesson-body] > h2::before {
+  content: counter(lesson-h2) " ";
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3, #71717a);
+  font-weight: 500;
+  margin-right: 0.15em;
+}
+[data-lesson-body] > h3 {
+  counter-increment: lesson-h3;
+  counter-reset: lesson-h4;
+}
+[data-lesson-body] > h3::before {
+  content: counter(lesson-h2) "." counter(lesson-h3) " ";
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3, #71717a);
+  font-weight: 500;
+  margin-right: 0.15em;
+}
+[data-lesson-body] > h4 {
+  counter-increment: lesson-h4;
+}
+[data-lesson-body] > h4::before {
+  content: counter(lesson-h2) "." counter(lesson-h3) "." counter(lesson-h4) " ";
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3, #71717a);
+  font-weight: 500;
+  margin-right: 0.15em;
+}
+
+@layer components {
+  .room {
+    width: 100%;
+    max-width: 88rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 3rem);
+  }
+
+  .kicker {
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  /* The horizon: a hairline with the lamp where the lighthouse stands on home. */
+  .horizon {
+    position: relative;
+    height: 1px;
+    background: var(--rule);
+  }
+  .horizon::after {
+    content: "";
+    position: absolute;
+    left: 76.5%;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: var(--lamp);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--lamp) 16%, transparent);
+    transform: translate(-50%, -50%);
+  }
+
+  .text-link {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--rule);
+    text-underline-offset: 0.3em;
+    transition: text-decoration-color 0.2s ease, color 0.2s ease;
+  }
+  .text-link:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+
+  .btn-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--ink) 70%, transparent);
+    padding: 0.7rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease,
+      border-color 0.25s ease;
+  }
+  .btn-line:hover {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+  .btn-line .arrow {
+    transition: transform 0.25s ease;
+  }
+  .btn-line:hover .arrow {
+    transform: translateX(3px);
+  }
+
+  /* The one lit button on a page: lamp glass, warm glow. */
+  .btn-lamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--lamp) 78%, #fff6dc), var(--lamp));
+    padding: 0.85rem 1.45rem;
+    color: #17110a;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 0 0 1px color-mix(in srgb, var(--lamp) 60%, #5a3a0c),
+      0 14px 36px -10px color-mix(in srgb, var(--lamp) 85%, transparent);
+    transition:
+      box-shadow 0.3s ease,
+      transform 0.3s ease,
+      filter 0.3s ease;
+  }
+  .btn-lamp:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.5),
+      0 0 0 1px color-mix(in srgb, var(--lamp) 60%, #5a3a0c),
+      0 18px 48px -8px color-mix(in srgb, var(--lamp) 100%, transparent);
+  }
+  .btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.85rem 0.25rem;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    cursor: pointer;
+  }
+  .btn-lamp .arrow,
+  .btn-quiet .arrow {
+    transition: transform 0.25s ease;
+  }
+  .btn-lamp:hover .arrow {
+    transform: translateX(3px);
+  }
+  .btn-quiet:hover .arrow {
+    transform: translateY(3px);
+  }
+}
+
+/*
+ * Home lede. ShoreHero writes --beam-x / --beam-a as the lamp sweeps.
+ * Letters are solid bodies that punch through the cone; lit faces face the
+ * lighthouse (right) with a warm fill + a specular glint on the incident edge.
+ */
+.beam-lit > span {
+  position: relative;
+  color: var(--ink);
+  isolation: isolate;
+}
+:root.dark .beam-lit > span {
+  /* Dim body so lit faces can climb; dark stroke + left cast so the cone stops at the glyph. */
+  color: #6a757c;
+  -webkit-text-stroke: 0.055em #080c10;
+  paint-order: stroke fill;
+  /* Shadow falls away from the lamp (left): letters block the beam. */
+  filter: drop-shadow(-5px 0 6px rgb(0 0 0 / 0.55))
+    drop-shadow(-10px 0 14px rgb(0 0 0 / 0.28));
+}
+/* Warm lit face under the band — the letter catching lamp light. */
+.beam-lit > span::before {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  /* Soft on the left of the band (shadow side), hotter toward the right (incident). */
+  background: linear-gradient(
+      85deg,
+      transparent calc(var(--beam-x, -50%) - 28%),
+      #9a5a22 calc(var(--beam-x, -50%) - 14%),
+      #e8a848 calc(var(--beam-x, -50%) - 4%),
+      #fff0c4 calc(var(--beam-x, -50%) + 6%),
+      #fff8e0 calc(var(--beam-x, -50%) + 12%),
+      transparent calc(var(--beam-x, -50%) + 26%)
+    )
+    no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: calc(var(--beam-a, 0) * 0.98);
+}
+/* Specular from the right (lighthouse): hot glint on the incident edge. */
+.beam-lit > span::after {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  /* Narrow white core biased to the right of the strike — lamp-facing face. */
+  background: linear-gradient(
+      68deg,
+      transparent calc(var(--beam-x, -50%) - 4%),
+      transparent calc(var(--beam-x, -50%) + 4%),
+      rgb(255 236 180 / 0.55) calc(var(--beam-x, -50%) + 10%),
+      #ffffff calc(var(--beam-x, -50%) + 16%),
+      #ffffff calc(var(--beam-x, -50%) + 19%),
+      transparent calc(var(--beam-x, -50%) + 26%)
+    )
+    no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: var(--beam-a, 0);
+  /* Reflection spills off the right edge toward the lamp. */
+  filter: drop-shadow(2px 0 0 rgb(255 255 250 / 1))
+    drop-shadow(3.5px 0 1px rgb(255 240 200 / 0.9))
+    drop-shadow(6px 0 8px rgb(255 180 70 / 0.5));
+}
+
+.shore-rise {
+  animation: shore-rise 1.15s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 0.35s;
+}
+.shore-lede > .shore-rise:nth-child(3) {
+  animation-delay: 0.85s;
+}
+.shore-lede > .shore-rise:nth-child(4) {
+  animation-delay: 1.05s;
+}
+.beam-lit > .shore-rise:nth-child(1) {
+  animation-delay: 0.5s;
+}
+.beam-lit > .shore-rise:nth-child(2) {
+  animation-delay: 0.68s;
+}
+@keyframes shore-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.5em, 0);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.shore-dawn {
+  animation: shore-dawn 1.4s ease 0.1s both;
+}
+@keyframes shore-dawn {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.shore-cue::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 40%;
+  background: linear-gradient(180deg, transparent, var(--lamp));
+  animation: shore-cue 2.2s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+@keyframes shore-cue {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(260%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shore-rise,
+  .shore-cue::after {
+    animation: none;
+  }
+  .shore-dawn {
+    display: none;
+  }
+}
+
+/* Home plate before WebGL (or without it): a CSS stand-in for the beam-lit grade. */
+.plate-poster {
+  transition: filter 1.2s ease;
+}
+:root:not(.dark) .plate-poster {
+  filter: brightness(1.75) saturate(0.5) contrast(0.82);
+}
+
+/* Route changes crossfade: every room shares the same light. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 @keyframes confetti-fall {

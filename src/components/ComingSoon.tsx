@@ -1,24 +1,25 @@
-import Link from "next/link";
+import type { ReactNode } from "react";
+import { PageIntro } from "@/components/PageIntro";
 
 type ComingSoonProps = {
+  kicker: string;
   title: string;
-  crumb: string;
+  lede: ReactNode;
+  children?: ReactNode;
 };
 
-export function ComingSoon({ title, crumb }: ComingSoonProps) {
+export function ComingSoon({ kicker, title, lede, children }: ComingSoonProps) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-6 py-16">
-      <p className="text-sm text-zinc-500">
-        <Link href="/" className="hover:text-black">
-          Home
-        </Link>
-        <span className="mx-2 text-zinc-300">/</span>
-        {crumb}
-      </p>
-      <h1 className="text-3xl font-semibold tracking-tight">
-        {title}{" "}
-        <span className="font-normal text-zinc-500">Coming soon.</span>
-      </h1>
+    <main className="flex flex-1 flex-col pb-24 sm:pb-32">
+      <PageIntro kicker={kicker} title={title}>
+        {lede}
+      </PageIntro>
+      <div className="room pt-12 sm:pt-16">
+        <p className="font-display text-[clamp(1.75rem,3vw,2.4rem)] italic leading-tight text-ink-2">
+          Coming soon.
+        </p>
+        {children}
+      </div>
     </main>
   );
 }

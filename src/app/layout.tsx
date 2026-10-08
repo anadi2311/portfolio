@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Instrument_Serif, Inter } from "next/font/google";
+import { Caveat, Geist_Mono, Instrument_Serif, Inter } from "next/font/google";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import "./globals.css";
+import { auth } from "@/auth";
 import { SiteChrome } from "@/components/SiteChrome";
+import { AuthSessionProvider } from "@/components/AuthSessionProvider";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -24,6 +26,14 @@ const instrument = Instrument_Serif({
   display: "swap",
 });
 
+/** Hand-drawn labels for Learn SVG diagrams — same family as product Figma PNGs. */
+const caveat = Caveat({
+  variable: "--font-caveat",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Anadi Pandharkar",
   description:
@@ -36,23 +46,32 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const session = await auth();
+
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${geistMono.variable} ${instrument.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} h-full antialiased`}
     >
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground">
         <RootProvider
           theme={{
             enabled: true,
-            defaultTheme: "light",
+            // Night with the lamp on until the visitor picks Day; their choice is remembered.
+            defaultTheme: "dark",
+            enableSystem: false,
             attribute: "class",
+            // Theme changes ease through the palette; the home beam relies on it.
+            disableTransitionOnChange: false,
+            hotKey: false,
           }}
           search={{ enabled: false }}
         >
-          <SiteChrome>{children}</SiteChrome>
+          <AuthSessionProvider session={session}>
+            <SiteChrome>{children}</SiteChrome>
+          </AuthSessionProvider>
         </RootProvider>
       </body>
     </html>

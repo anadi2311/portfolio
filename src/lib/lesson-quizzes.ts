@@ -480,16 +480,16 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
   "engineering/frontend": {
     lessonHeading: "Eng 5 · Frontend",
     question:
-      "This site’s cinematic home uses a client component, breakpoints, and a GSAP cuboid. Which review question matches how it was built?",
+      "This site’s shore home shipped a toy lighthouse after a vision-only brief. Which review question matches how to brief the next pass?",
     options: [
       {
         id: "accept",
         label:
-          "What is the first-viewport job, which widths change nav and pathways, what runs only in the browser, and what happens under reduced motion?",
+          "What is the first-viewport job, which drawing medium (Canvas 2D vs film plate vs WebGL/Three.js), what to kill, and what reduced-motion and LCP require?",
       },
       {
         id: "webgl",
-        label: "Start in Three.js so the brand feels premium from day one",
+        label: "Start in Three.js so the brand feels premium from day one, with no fallback",
       },
       {
         id: "screenshot",
@@ -499,7 +499,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       {
         id: "pixels",
         label:
-          "Comment only on pixel spacing and leave empty, loading, and error states to QA",
+          "Say “make it more realistic” and leave the medium to the coding agent",
       },
     ],
     correctOptionId: "accept",
@@ -508,38 +508,228 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
     nextLessonLabel: "Eng 6 · APIs",
     readAgainHref: "/learn/engineering/frontend#lesson-top",
     readAgainHint:
-      "Re-read the cinematic home specimen: layers, breakpoints, client state, and the cuboid.",
+      "Re-read the shore home specimen: layers, Canvas vs WebGL vs Three.js, and why the brief must name the medium.",
   },
   "engineering/apis": {
     lessonHeading: "Eng 6 · APIs",
     question:
-      "In an API review, which brief lets eng choose between REST, gRPC, GraphQL, and webhooks?",
+      "Which set is the minimum for healthy API operations after launch?",
     options: [
       {
-        id: "caller",
+        id: "ops",
         label:
-          "Who the caller is, payload and p95 appetite, what a retry must not do, and whether this is pull or push",
+          "Per-route success rate and latency, clear 4xx/5xx split, saturation behind the API, and tests that catch breaking contract changes before merge",
       },
       {
         id: "grpc",
         label: "Pick gRPC because it is faster and more modern",
       },
       {
-        id: "endpoints",
-        label: "The number of endpoints on the wiki",
+        id: "healthz",
+        label: "Only monitor /healthz; if the process is up, callers are fine",
       },
       {
-        id: "json",
-        label: "Always JSON in the browser, for every internal call too",
+        id: "wiki",
+        label: "The number of endpoints on the wiki",
       },
     ],
-    correctOptionId: "caller",
+    correctOptionId: "ops",
     successMessage: "Great. Next is auth and identity.",
     nextLessonHref: "/learn/engineering/auth-identity",
     nextLessonLabel: "Eng 7 · Auth and identity",
     readAgainHref: "/learn/engineering/apis#lesson-top",
     readAgainHint:
-      "Re-read who the caller is, the four styles, and the API-review questions.",
+      "Re-read operating the promise (monitoring) and testing the contract.",
+  },
+  "engineering/auth-identity": {
+    lessonHeading: "Eng 7 · Auth and identity",
+    question:
+      "A reader selects lesson text to save a highlight while logged out. What should the product do?",
+    options: [
+      {
+        id: "modal",
+        label:
+          "Show a non-trapping modal: sign in to keep the highlight, or dismiss and keep reading free. Never paywall the lesson body",
+      },
+      {
+        id: "block",
+        label: "Hide the lesson until they create an account",
+      },
+      {
+        id: "cookie",
+        label: "Save it under ap_vid and call that a full account",
+      },
+      {
+        id: "tls",
+        label: "Rely on HTTPS alone; no AuthN needed for cross-device notes",
+      },
+    ],
+    correctOptionId: "modal",
+    successMessage: "Great. Next is data, databases, and pipelines.",
+    nextLessonHref: "/learn/engineering/data-and-databases",
+    nextLessonLabel: "Eng 8 · Data, databases, and pipelines",
+    readAgainHref: "/learn/engineering/auth-identity#lesson-top",
+    readAgainHint:
+      "Re-read TLS vs AuthN/AuthZ, the three login methods, Network tab, and the highlight specimen.",
+  },
+  "engineering/data-and-databases": {
+    lessonHeading: "Eng 8 · Data, databases, and pipelines",
+    question:
+      "Jordan claps a lesson. You want a Superset chart of finishes by lesson without slowing login. Where does the clap write, and how do analytics get the fact?",
+    options: [
+      {
+        id: "pg-cdc",
+        label:
+          "Write only to Postgres on the click; CDC (WAL → Debezium → Kafka → ClickHouse) copies the row for charts that may lag",
+      },
+      {
+        id: "dual-kafka",
+        label:
+          "Insert into Postgres and produce to Kafka in the same API handler so the chart is never late",
+      },
+      {
+        id: "redis-only",
+        label: "Store the clap only in Redis so Superset can read it in real time",
+      },
+      {
+        id: "spark-click",
+        label: "Call Spark inside POST …/reactions before returning 201",
+      },
+    ],
+    correctOptionId: "pg-cdc",
+    successMessage: "Great. Next: who presses dbt run, and how Superset charts the mart.",
+    nextLessonHref: "/learn/engineering/data-orchestration-and-bi",
+    nextLessonLabel: "Eng 9 · Orchestration and BI",
+    readAgainHref: "/learn/engineering/data-and-databases#lesson-top",
+    readAgainHint:
+      "Re-read three desks, the CDC specimen (Neon → Kafka → ClickHouse → dbt marts), and why the clap path must not double-write.",
+  },
+  "engineering/data-orchestration-and-bi": {
+    lessonHeading: "Eng 9 · Orchestration and BI",
+    question:
+      "Finish rate lives in marts.fct_lesson_engagement. You want an author dashboard. Which is the right pairing?",
+    options: [
+      {
+        id: "superset-mart",
+        label:
+          "Chart the dbt mart in Superset (or Looker/Hex); keep the metric definition in git — not a one-off SQL Lab calc on raw.*",
+      },
+      {
+        id: "grafana-raw",
+        label: "Point Grafana at raw.lesson_starts for the product finish-rate slide",
+      },
+      {
+        id: "actions-localhost",
+        label:
+          "Schedule hourly dbt on GitHub Actions against Docker Desktop ClickHouse at localhost:8123",
+      },
+      {
+        id: "pie-raw",
+        label: "Build a pie chart in Superset that recomputes finishes/starts from raw every 30 seconds",
+      },
+    ],
+    correctOptionId: "superset-mart",
+    successMessage: "Great. Next: package this app with Docker.",
+    nextLessonHref: "/learn/engineering/docker",
+    nextLessonLabel: "Eng 10 · Docker and containers",
+    readAgainHref: "/learn/engineering/data-orchestration-and-bi#lesson-top",
+    readAgainHint:
+      "Re-read runners (Airflow vs Actions), then Superset vs Grafana, chart marts not raw, and grain/fact/dim.",
+  },
+  "engineering/docker": {
+    lessonHeading: "Eng 10 · Docker and containers",
+    question:
+      "You package this Next app in Docker so prod matches the build. Where should DATABASE_URL live, and why?",
+    options: [
+      {
+        id: "runtime-env",
+        label:
+          "Inject it at container run time (--env-file / orchestrator env); never COPY .env into image layers",
+      },
+      {
+        id: "copy-env",
+        label:
+          "COPY .env into the Dockerfile so every environment gets the same Neon password baked in",
+      },
+      {
+        id: "browser-env",
+        label: "Put DATABASE_URL in next.config so the browser can open Neon directly",
+      },
+      {
+        id: "compose-only",
+        label:
+          "Skip building an image; Compose alone is the production deploy path for GKE",
+      },
+    ],
+    correctOptionId: "runtime-env",
+    successMessage: "Great. Next: run that image on Kubernetes (kind/k3s, then GKE).",
+    nextLessonHref: "/learn/engineering/kubernetes-networking",
+    nextLessonLabel: "Eng 11 · Kubernetes and VPC networking",
+    readAgainHref: "/learn/engineering/docker#lesson-top",
+    readAgainHint:
+      "Re-read image vs container, the Dockerfile stages, and why secrets stay out of the image.",
+  },
+  "engineering/helm-git-cicd": {
+    lessonHeading: "Eng 15 · Helm, Git, and CI/CD",
+    question:
+      "A PR turns the GitHub Actions check green (lint + TypeScript). What has the team proved, and what should the PM still do?",
+    options: [
+      {
+        id: "lint-accept",
+        label:
+          "Proved lint and types pass on that branch; PM (or designee) still verifies acceptance on a preview or prod URL before calling the ticket done",
+      },
+      {
+        id: "done",
+        label: "Green CI means the ticket is done; skip opening any URL",
+      },
+      {
+        id: "etl",
+        label: "Green CI means the nightly highlights warehouse job succeeded",
+      },
+      {
+        id: "helm",
+        label: "Green CI means Helm upgraded production on GKE automatically",
+      },
+    ],
+    correctOptionId: "lint-accept",
+    successMessage: "Great. Next is monitoring and observability.",
+    nextLessonHref: "/learn/engineering/observability",
+    nextLessonLabel: "Eng 16 · Monitoring and observability",
+    readAgainHref: "/learn/engineering/helm-git-cicd#lesson-top",
+    readAgainHint:
+      "Re-read CI vs CD vs cron, the test ladder, and what .github/workflows/ci.yml proves today.",
+  },
+  "engineering/observability": {
+    lessonHeading: "Eng 16 · Monitoring and observability",
+    question:
+      "Support pastes an X-Request-Id from a failed clap. Which desk do they open first, and what is Prometheus for instead?",
+    options: [
+      {
+        id: "loki-prom",
+        label:
+          "Search logs (Loki) for that request id; use Prometheus for rates and p95 over time, not one-id lookup",
+      },
+      {
+        id: "prom-id",
+        label: "Query Prometheus by request id; Loki is only for product finish rate",
+      },
+      {
+        id: "pg-ops",
+        label: "Read api_request_log in Postgres; skip Grafana entirely",
+      },
+      {
+        id: "sentry-only",
+        label: "Open Sentry for every slow request even when there was no exception",
+      },
+    ],
+    correctOptionId: "loki-prom",
+    successMessage: "Great. You can revisit APIs for what to measure, or Learn for the full rail.",
+    nextLessonHref: "/learn",
+    nextLessonLabel: "Learn hub",
+    readAgainHref: "/learn/engineering/observability#lesson-top",
+    readAgainHint:
+      "Re-read three desks, how logApiRequest + recordHttpMetric wire clap, and Loki push vs Prom remote write.",
   },
 };
 

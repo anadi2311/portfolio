@@ -7,16 +7,23 @@ import { Confetti } from "./Confetti";
 
 type LessonQuizProps = {
   quiz: LessonQuiz;
+  /** Learn slug e.g. engineering/data-and-databases — records lesson_finish on correct Check. */
+  slug?: string;
   variant?: "sidebar" | "inline" | "toc";
 };
 
 type Result = "correct" | "incorrect" | null;
 
-export function LessonQuiz({ quiz, variant = "sidebar" }: LessonQuizProps) {
+export function LessonQuiz({
+  quiz,
+  slug,
+  variant = "sidebar",
+}: LessonQuizProps) {
   const [open, setOpen] = useState(false);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [result, setResult] = useState<Result>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const finishSent = useRef(false);
 
   const reset = useCallback(() => {
     setPickedId(null);
@@ -59,17 +66,23 @@ export function LessonQuiz({ quiz, variant = "sidebar" }: LessonQuizProps) {
   const pick = (optionId: string) => {
     if (result !== null) return;
     setPickedId(optionId);
-    setResult(
-      optionId === quiz.correctOptionId ? "correct" : "incorrect",
-    );
+    const correct = optionId === quiz.correctOptionId;
+    setResult(correct ? "correct" : "incorrect");
+    if (correct && slug && !finishSent.current) {
+      finishSent.current = true;
+      void fetch(`/api/lessons/${slug}/finishes`, {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    }
   };
 
   const buttonClass =
     variant === "toc"
-      ? "shrink-0 rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs font-medium text-zinc-800 shadow-sm transition hover:border-zinc-300 hover:bg-zinc-50"
+      ? "inline-flex w-full items-center justify-center rounded-md border border-fd-border bg-fd-card px-2.5 py-1.5 text-xs font-medium text-fd-foreground shadow-sm transition hover:bg-fd-accent"
       : variant === "sidebar"
-        ? "w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-800 shadow-sm transition hover:border-zinc-300 hover:bg-zinc-50"
-        : "rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-800 shadow-sm transition hover:border-zinc-300 hover:bg-zinc-50";
+        ? "w-full rounded-lg border border-fd-border bg-fd-card px-3 py-2 text-sm font-medium text-fd-foreground shadow-sm transition hover:bg-fd-accent"
+        : "rounded-lg border border-fd-border bg-fd-card px-4 py-2 text-sm font-medium text-fd-foreground shadow-sm transition hover:bg-fd-accent";
 
   return (
     <>

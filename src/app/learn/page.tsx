@@ -3,44 +3,29 @@ import { formatLessonHeading, getLessonsByTrack, type LessonMeta } from "@/lib/l
 
 function LessonList({ lessons }: { lessons: LessonMeta[] }) {
   return (
-    <ol className="flex flex-col gap-4">
+    <ol className="border-t border-rule">
       {lessons.map((lesson) => {
         const heading = formatLessonHeading(lesson.order, lesson.title);
-        const inner = (
-          <>
-            <span className="flex flex-1 flex-col gap-1">
-              <span className="font-medium text-zinc-900">{heading}</span>
-              <span className="text-sm leading-6 text-zinc-600">
-                {lesson.summary}
-              </span>
-              <span className="text-xs text-zinc-500">
-                {lesson.readingTime.label} read · {lesson.audience}
-                {lesson.status === "coming" ? " · coming soon" : ""}
-              </span>
-            </span>
-          </>
-        );
-
-        if (lesson.status === "published") {
-          return (
-            <li key={lesson.slug}>
-              <Link
-                href={`/learn/${lesson.slug}`}
-                className="flex gap-4 rounded-lg border border-zinc-200 px-4 py-4 hover:border-zinc-400"
-              >
-                {inner}
-              </Link>
-            </li>
-          );
-        }
+        const coming = lesson.status !== "published";
 
         return (
-          <li key={lesson.slug}>
+          <li key={lesson.slug} className="border-b border-rule">
             <Link
               href={`/learn/${lesson.slug}`}
-              className="flex gap-4 rounded-lg border border-dashed border-zinc-200 px-4 py-4 text-zinc-500 hover:border-zinc-400"
+              className="group flex flex-col gap-1 py-5 sm:py-6"
             >
-              {inner}
+              <span
+                className={`font-medium transition-colors group-hover:text-lamp-ink ${
+                  coming ? "text-ink-2" : "text-ink"
+                }`}
+              >
+                {heading}
+              </span>
+              <span className="text-sm leading-6 text-ink-2">{lesson.summary}</span>
+              <span className="font-mono text-[0.6875rem] leading-5 text-ink-3">
+                {lesson.readingTime.label} read · {lesson.audience}
+                {coming ? " · coming soon" : ""}
+              </span>
             </Link>
           </li>
         );
@@ -54,23 +39,33 @@ export default function LearnPage() {
   const engineering = getLessonsByTrack("engineering");
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-16">
-      <div className="flex flex-col gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Learn</h1>
-        <p className="max-w-xl text-lg leading-8 text-zinc-600">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-16 px-6 pb-24 pt-16 sm:pt-24">
+      <header className="flex flex-col">
+        <p className="kicker">Lessons</p>
+        <h1 className="mt-5 font-display text-[clamp(3rem,7vw,5rem)] font-normal leading-[0.95] tracking-[-0.02em] text-ink">
+          Learn
+        </h1>
+        <p className="mt-6 max-w-xl text-[1.0625rem] leading-7 text-ink-2">
           Product management first, then product engineering on the same site.
         </p>
-      </div>
+        <div className="horizon mt-12" />
+      </header>
 
-      <section className="flex flex-col gap-4">
-        <h2 className="text-sm font-medium text-zinc-900">
+      <section aria-labelledby="track-product" className="flex flex-col gap-5">
+        <h2
+          id="track-product"
+          className="font-display text-[2rem] font-normal leading-none text-ink"
+        >
           Product management
         </h2>
         <LessonList lessons={product} />
       </section>
 
-      <section className="flex flex-col gap-4">
-        <h2 className="text-sm font-medium text-zinc-900">
+      <section aria-labelledby="track-engineering" className="flex flex-col gap-5">
+        <h2
+          id="track-engineering"
+          className="font-display text-[2rem] font-normal leading-none text-ink"
+        >
           Product engineering
         </h2>
         <LessonList lessons={engineering} />

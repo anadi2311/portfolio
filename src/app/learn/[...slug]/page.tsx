@@ -3,8 +3,9 @@ import { createRelativeLink } from "fumadocs-ui/mdx";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LessonDocsShell } from "@/components/lesson-quiz/LessonDocsShell";
-import { getMDXComponents } from "@/components/mdx";
+import { getMDXComponents, loadLessonDiagrams } from "@/components/mdx";
 import { formatLessonHeading } from "@/lib/lessons";
+import { withOutlineNumbers } from "@/lib/lessons/outline-numbers";
 import { getReadingTime } from "@/lib/reading-time";
 import { getLessonQuiz } from "@/lib/lesson-quizzes";
 import { source } from "@/lib/source";
@@ -46,15 +47,17 @@ export default async function LessonPage({ params }: PageProps) {
   if (page.data.status === "coming") {
     return (
       <DocsPage>
-        <p className="text-sm text-fd-muted-foreground">
-          {readingTime.label} read · {page.data.audience} · {trackLabel} ·{" "}
-          {priceLabel}
-        </p>
-        <DocsTitle>{lessonHeading}</DocsTitle>
-        <DocsDescription>{page.data.summary}</DocsDescription>
-        <DocsBody>
-          <p>This lesson is not written yet.</p>
-        </DocsBody>
+        <>
+          <p className="text-sm text-fd-muted-foreground">
+            {readingTime.label} read · {page.data.audience} · {trackLabel} ·{" "}
+            {priceLabel}
+          </p>
+          <DocsTitle>{lessonHeading}</DocsTitle>
+          <DocsDescription>{page.data.summary}</DocsDescription>
+          <DocsBody>
+            <p>This lesson is not written yet.</p>
+          </DocsBody>
+        </>
       </DocsPage>
     );
   }
@@ -62,18 +65,27 @@ export default async function LessonPage({ params }: PageProps) {
   const MDX = page.data.body;
   const slugPath = slug.join("/");
   const quiz = getLessonQuiz(slugPath);
+  const diagrams = await loadLessonDiagrams(slugPath);
 
   return (
     <LessonDocsShell
-      toc={page.data.toc}
+      toc={withOutlineNumbers(page.data.toc ?? [])}
       full={page.data.full}
       quiz={quiz}
+      reactionSlug={slugPath}
       metaLine={
         <p
           id="lesson-top"
           className="scroll-mt-24 text-sm text-fd-muted-foreground"
         >
           {readingTime.label} read · {page.data.audience} · {trackLabel} · Free
+          {" · "}
+          <a
+            href="#lesson-reaction"
+            className="text-fd-foreground/80 underline-offset-2 hover:underline"
+          >
+            Clap for this lesson ↓
+          </a>
         </p>
       }
       title={lessonHeading}
@@ -81,6 +93,7 @@ export default async function LessonPage({ params }: PageProps) {
     >
       <MDX
         components={getMDXComponents({
+          ...diagrams,
           a: createRelativeLink(source, page),
         })}
       />

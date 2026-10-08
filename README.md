@@ -6,7 +6,7 @@ The product spec is in [docs/PRODUCT.md](docs/PRODUCT.md).
 
 ## v1
 
-Public home + Learn shell, passwordless auth, and two free lessons. Paid tracks, Stripe, Kafka, and Kubernetes come later.
+Public home + Learn shell, multi-method auth (password, magic link, Google when configured), highlights, comments, and free lessons. Paid tracks, Stripe, Kafka, and Kubernetes come later.
 
 ## Run locally
 

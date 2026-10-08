@@ -1,0 +1,46 @@
+import type { MDXComponents } from "mdx/types";
+import {
+  AuthPasswordSwimlaneDiagram,
+  AuthMagicLinkSwimlaneDiagram,
+  AuthOauthSwimlaneDiagram,
+  AuthTlsVsAppDiagram,
+  AuthTlsHandshakeDiagram,
+  AuthCertificateSpecimenDiagram,
+  AuthSessionRevokeDiagram,
+  AuthBearerJwtDiagram,
+  AuthTokenStorageDiagram,
+  AuthnAuthzDiagram,
+} from "@/components/lesson-diagrams/AuthDiagrams";
+import {
+  AuthLoginPageFigure,
+  AuthRegisterFilledFigure,
+  AuthAccountAfterPasswordFigure,
+  AuthCookiePanelFigure,
+  AuthJwtClaimsFigure,
+  AuthSessionApiFigure,
+  AuthNetworkFlowFigure,
+  AuthMethodDiffsFigure,
+  AuthCheckEmailFigure,
+} from "@/components/lesson-diagrams/AuthSpecimenFigures";
+
+export const components = {
+  AuthPasswordSwimlaneDiagram,
+  AuthMagicLinkSwimlaneDiagram,
+  AuthOauthSwimlaneDiagram,
+  AuthTlsVsAppDiagram,
+  AuthTlsHandshakeDiagram,
+  AuthCertificateSpecimenDiagram,
+  AuthSessionRevokeDiagram,
+  AuthBearerJwtDiagram,
+  AuthTokenStorageDiagram,
+  AuthnAuthzDiagram,
+  AuthLoginPageFigure,
+  AuthRegisterFilledFigure,
+  AuthAccountAfterPasswordFigure,
+  AuthCookiePanelFigure,
+  AuthJwtClaimsFigure,
+  AuthSessionApiFigure,
+  AuthNetworkFlowFigure,
+  AuthMethodDiffsFigure,
+  AuthCheckEmailFigure,
+} satisfies MDXComponents;

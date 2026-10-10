@@ -11,72 +11,77 @@
 @property --paper {
   syntax: "<color>";
   inherits: true;
-  initial-value: #eef0ec;
+  initial-value: #0a0f12;
 }
 @property --paper-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #e3e7e2;
+  initial-value: #111a1e;
 }
 @property --ink {
   syntax: "<color>";
   inherits: true;
-  initial-value: #0f1416;
+  initial-value: #e6e9e4;
 }
 @property --ink-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #465055;
+  initial-value: #a3adb0;
 }
 @property --ink-3 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #636d72;
+  initial-value: #7d888c;
 }
 @property --rule {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgb(15 20 22 / 0.14);
+  initial-value: rgb(230 233 228 / 0.12);
 }
 @property --lamp {
   syntax: "<color>";
   inherits: true;
-  initial-value: #d49a36;
+  initial-value: #f2c46b;
 }
 @property --lamp-ink {
   syntax: "<color>";
   inherits: true;
-  initial-value: #83540d;
+  initial-value: #e9bf6d;
 }
 @property --sky-top {
   syntax: "<color>";
   inherits: true;
-  initial-value: #b8c1c0;
+  initial-value: #05090c;
 }
 @property --sky-low {
   syntax: "<color>";
   inherits: true;
-  initial-value: #e6e9e5;
+  initial-value: #141d22;
 }
 
-:root {
-  --paper: #eef0ec;
-  --paper-2: #e3e7e2;
-  --ink: #0f1416;
-  --ink-2: #465055;
-  --ink-3: #636d72;
-  --rule: rgb(15 20 22 / 0.14);
-  --lamp: #d49a36;
-  --lamp-ink: #83540d;
-  --sky-top: #b8c1c0;
-  --sky-low: #e6e9e5;
+/*
+ * Night-first: :root matches defaultTheme dark so the first paint is not light paper.
+ * Day uses :root.light (next-themes class). :root.dark keeps the same night tokens.
+ */
+:root,
+:root.dark {
+  --paper: #0a0f12;
+  --paper-2: #111a1e;
+  --ink: #e6e9e4;
+  --ink-2: #a3adb0;
+  --ink-3: #7d888c;
+  --rule: rgb(230 233 228 / 0.12);
+  --lamp: #f2c46b;
+  --lamp-ink: #e9bf6d;
+  --sky-top: #05090c;
+  --sky-low: #141d22;
 
   --background: var(--paper);
   --foreground: var(--ink);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --default-font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  color-scheme: light;
+  color-scheme: dark;
   transition:
     --paper 1.2s ease,
     --paper-2 1.2s ease,
@@ -90,19 +95,19 @@
     --sky-low 1.2s ease;
 }
 
-:root.dark {
-  --paper: #0a0f12;
-  --paper-2: #111a1e;
-  --ink: #e6e9e4;
-  --ink-2: #a3adb0;
-  --ink-3: #7d888c;
-  --rule: rgb(230 233 228 / 0.12);
-  --lamp: #f2c46b;
-  --lamp-ink: #e9bf6d;
-  --sky-top: #05090c;
-  --sky-low: #141d22;
+:root.light {
+  --paper: #eef0ec;
+  --paper-2: #e3e7e2;
+  --ink: #0f1416;
+  --ink-2: #465055;
+  --ink-3: #636d72;
+  --rule: rgb(15 20 22 / 0.14);
+  --lamp: #d49a36;
+  --lamp-ink: #83540d;
+  --sky-top: #b8c1c0;
+  --sky-low: #e6e9e5;
 
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 /* The moon beat is night even when the lamp last left the page in daylight. */

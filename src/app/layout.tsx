@@ -55,6 +55,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${inter.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} h-full antialiased`}
     >
+      <head>
+        {/* Before paint: night unless the visitor saved Day (avoids light-paper flash). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("theme");if(t==="light")document.documentElement.classList.add("light");else document.documentElement.classList.add("dark");}catch(e){document.documentElement.classList.add("dark");}})();`,
+          }}
+        />
+      </head>
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground">
         <RootProvider
           theme={{

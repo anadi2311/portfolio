@@ -480,66 +480,68 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
   "engineering/frontend": {
     lessonHeading: "Eng 5 · Frontend",
     question:
-      "This site’s shore home shipped a toy lighthouse after a vision-only brief. Which review question matches how to brief the next pass?",
+      "How does this portfolio Next.js app get HTML to visitors in production?",
     options: [
       {
-        id: "accept",
+        id: "standalone",
         label:
-          "What is the first-viewport job, which drawing medium (Canvas 2D vs film plate vs WebGL/Three.js), what to kill, and what reduced-motion and LCP require?",
+          "A Node process from output: \"standalone\" serves pages and /api; some Learn paths can be baked at build, but this is not a static-only export",
       },
       {
-        id: "webgl",
-        label: "Start in Three.js so the brand feels premium from day one, with no fallback",
+        id: "export",
+        label:
+          "output: \"export\" uploads only HTML/JS/CSS to a CDN; no server code of ours runs at visit time",
       },
       {
-        id: "screenshot",
+        id: "browser-only",
         label:
-          "Paste a screenshot into an AI tool and ship the output as the design system",
+          "The browser invents the HTML with no download; Node is never involved",
       },
       {
-        id: "pixels",
+        id: "webgl-only",
         label:
-          "Say “make it more realistic” and leave the medium to the coding agent",
+          "Three.js on the home page means every Learn lesson must be client-rendered only",
       },
     ],
-    correctOptionId: "accept",
+    correctOptionId: "standalone",
     successMessage: "Great. Next is APIs.",
     nextLessonHref: "/learn/engineering/apis",
     nextLessonLabel: "Eng 6 · APIs",
     readAgainHref: "/learn/engineering/frontend#lesson-top",
     readAgainHint:
-      "Re-read the shore home specimen: layers, Canvas vs WebGL vs Three.js, and why the brief must name the medium.",
+      "Re-read what happens when you open a URL, what Node.js is, and how this site is rendered (standalone vs export).",
   },
   "engineering/apis": {
     lessonHeading: "Eng 6 · APIs",
-    question:
-      "Which set is the minimum for healthy API operations after launch?",
+    question: "On this site, where does POST /api/comments run?",
     options: [
       {
-        id: "ops",
+        id: "route-ts",
         label:
-          "Per-route success rate and latency, clear 4xx/5xx split, saturation behind the API, and tests that catch breaking contract changes before merge",
+          "In src/app/api/comments/route.ts inside the same Next.js Node process that serves the Learn pages",
       },
       {
-        id: "grpc",
-        label: "Pick gRPC because it is faster and more modern",
+        id: "browser-js",
+        label:
+          "Only in the visitor's browser JavaScript, so no server file is involved",
       },
       {
-        id: "healthz",
-        label: "Only monitor /healthz; if the process is up, callers are fine",
+        id: "cdn-file",
+        label: "As a static JSON file on a CDN with no Node process",
       },
       {
-        id: "wiki",
-        label: "The number of endpoints on the wiki",
+        id: "postgres-only",
+        label:
+          "Inside Postgres itself; Next.js never sees the HTTP request",
       },
     ],
-    correctOptionId: "ops",
+    correctOptionId: "route-ts",
     successMessage: "Great. Next is auth and identity.",
     nextLessonHref: "/learn/engineering/auth-identity",
     nextLessonLabel: "Eng 7 · Auth and identity",
     readAgainHref: "/learn/engineering/apis#lesson-top",
     readAgainHint:
-      "Re-read operating the promise (monitoring) and testing the contract.",
+      "Re-read where the API lives on this site (route.ts = URL), the Nest extract section (when to split), and the reactions specimen.",
   },
   "engineering/auth-identity": {
     lessonHeading: "Eng 7 · Auth and identity",
@@ -668,6 +670,40 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
     readAgainHref: "/learn/engineering/docker#lesson-top",
     readAgainHint:
       "Re-read image vs container, the Dockerfile stages, and why secrets stay out of the image.",
+  },
+  "engineering/kubernetes-networking": {
+    lessonHeading: "Eng 11 · Kubernetes and VPC networking",
+    question:
+      "Maya’s Portfolio Docker image is fine, but a single VM docker run keeps dying overnight. What should she put on the cluster, and what does it watch?",
+    options: [
+      {
+        id: "deploy-replicas",
+        label:
+          "A Deployment that names the image tag and replica count; the control plane keeps that many Pods running across nodes",
+      },
+      {
+        id: "restart-only",
+        label:
+          "Only Docker restart=always on one VM; Kubernetes is optional once the container restarts on that host",
+      },
+      {
+        id: "istio-first",
+        label:
+          "Install Istio first so a single Learn website gets a service mesh before any Deployment",
+      },
+      {
+        id: "bake-env",
+        label:
+          "COPY .env into the image so Pods on GKE do not need Secret mounts",
+      },
+    ],
+    correctOptionId: "deploy-replicas",
+    successMessage: "Great. Next: declare the cloud land with Terraform.",
+    nextLessonHref: "/learn/engineering/terraform",
+    nextLessonLabel: "Eng 12 · Terraform and infrastructure as code",
+    readAgainHref: "/learn/engineering/kubernetes-networking#lesson-top",
+    readAgainHint:
+      "Re-read Practice on kind, Ingress vs controller vs load balancer, and etcd/ConfigMap/Secret/RBAC in the deeper lab.",
   },
   "engineering/helm-git-cicd": {
     lessonHeading: "Eng 15 · Helm, Git, and CI/CD",

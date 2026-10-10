@@ -8,6 +8,16 @@ order: 6
 
 A button click is a person talking to your product. An **API** (application programming interface) is software talking to your product: the mobile app, a partner's billing system, another team's service. The user never sees the JSON. They feel the latency, the missing field, and the charge that ran twice.
 
+[Frontend](/learn/engineering/frontend) covered the first trip: the browser downloads HTML (and CSS/JS) so a human can see a page. An API call is often a **second trip** after that page is already open: JavaScript asks the server for data or to save something, and the server answers with structured text (usually **JSON**), not a full new HTML document.
+
+```text
+First trip (open the lesson)
+  Browser ──GET /learn/...──► Next.js ──► HTML page
+
+Second trip (tap Clap)
+  Browser JS ──POST /api/.../reactions──► same Next.js ──► JSON { count, created }
+```
+
 [System design](/learn/engineering/system-design) decided whether work lives in one program or many. Those pieces still have to agree on a message. **API engineering** is that agreement: design the surface, operate the promise, prove it with tests, watch it in production. How callers and servers shape that conversation (readable resources over HTTP, compact service calls, client-picked fields, or push events) is one purchase inside that craft. **Ways to talk** names those styles.
 
 This page also **is** a specimen. Scroll to **Did this lesson land?** (or use [API docs](/api-docs)): a real clap and view API (Postgres ledger, Redis count cache and rate limits). Use it when you practice the Network tab.
@@ -18,6 +28,7 @@ By the end you can:
 - read one request in the Network tab
 - tell unit, integration, contract, end-to-end browser, and load tests apart
 - know which signals mean a healthy API
+- contrast this site’s Next `route.ts` BFF with a separate Nest (or similar) API process, and name when to extract
 
 Open **Optional details** for traces and payloads. Auth and TLS: [auth and identity](/learn/engineering/auth-identity). Schemas: [data and databases](/learn/engineering/data-and-databases). Cluster gateways: platform and Kubernetes lessons.
 
@@ -31,7 +42,7 @@ The kitchen can change recipes. It cannot change published dish names without te
 
 For instance, take Stripe's payments API. A partner's app often retries a charge when the network drops mid-request. Without a rule, two retries can bill the card twice. Stripe requires an **idempotency key**: a token the client generates and sends on every attempt of the same charge. If two POSTs arrive with the same key, Stripe charges once and returns the same result. The PM owns that rule in the contract; it is not optional backend trivia.
 
-Ask in the room: who calls this, from where (browser, phone, another service, a partner cron)? What must never happen twice? Which fields may we add without paging every caller?
+who calls this, from where (browser, phone, another service, a partner cron)? What must never happen twice? Which fields may we add without paging every caller?
 
 ## What a tech PM owns
 
@@ -46,7 +57,7 @@ Engineering picks libraries and frameworks. You own the promise the caller build
 - **Docs and time-to-first-call.** A partner who cannot get a 200 from the sandbox in an afternoon will churn or open a support ticket. The docs are part of the product.
 - **Signals in production.** Error rate, latency, saturation, and "did the partner get our push when the event fired" are scoreboard lines, not eng hobbies.
 
-Good tech PMs measure themselves by time-to-first-successful-call, tickets caused by breaking changes, and whether a partner can ship against the docs. Bad tech PMs measure themselves by the number of endpoints on the wiki.
+Track how fast a partner gets a real 200 from the docs, how many tickets a breaking change caused, and whether someone can ship against the written contract. A long wiki of endpoints does not answer those questions.
 
 ## The path of a request
 
@@ -61,7 +72,7 @@ One browser click becomes a chain. Each hop can fail, add latency, or change the
 
 Picture an iOS lesson app that must show clap count, "have I clapped," and related lessons. Without a thin API shaped for that screen, the app fires five internal calls, one hop fails, and the phone shows a blank screen even though four hops succeeded. That thin API shaped for one client family is a **BFF** (backend for frontend). A **public partner API** is a harder product: stable docs, versioning, support, and a sandbox.
 
-Ask in the room: which hop owns the p95 wait time we promised the user? The browser only shows one row: slow POST to `/api/lessons/.../reactions`. That row does not say whether the time was TLS, the edge, the app, Postgres, or Redis. If the edge is fine and Postgres is saturated, support still hears "the API is slow." Split the chain; fix the hop that missed the budget.
+which hop owns the p95 wait time we promised the user? The browser only shows one row: slow POST to `/api/lessons/.../reactions`. That row does not say whether the time was TLS, the edge, the app, Postgres, or Redis. If the edge is fine and Postgres is saturated, support still hears "the API is slow." Split the chain; fix the hop that missed the budget.
 
 <ApiRequestPathDiagram />
 
@@ -93,6 +104,168 @@ Our worker
 Edge names (Ingress, Traefik, mesh) live in [Kubernetes and networking](/learn/engineering/kubernetes-networking). Here: something in front terminates TLS and forwards; something behind runs your code.
 
 </TechDepth>
+
+## Where the API lives on this site
+
+On this product the API is not a second application you deploy beside the website. It is more routes inside the **same Next.js Node process** that serves the pages. [Frontend](/learn/engineering/frontend) walks that process and how HTML reaches the browser. Here is the API door.
+
+In the App Router, the **folder path is the URL**. An API file must be named `route.ts`. A UI file is named `page.tsx`.
+
+| File on disk | URL |
+|---|---|
+| `src/app/page.tsx` | `/` (home) |
+| `src/app/learn/[...slug]/page.tsx` | `/learn/engineering/apis` |
+| `src/app/api/comments/route.ts` | `/api/comments` |
+| `src/app/api/comments/[id]/route.ts` | `/api/comments/<id>` |
+| `src/app/api/lessons/[track]/[lesson]/reactions/route.ts` | `/api/lessons/engineering/apis/reactions` |
+
+```text
+Visitor browser
+      │
+      │  GET /learn/...          POST /api/comments
+      ▼
+┌─────────────────────────────────────────┐
+│  One Next.js process (Node.js)          │
+│                                         │
+│  page.tsx  → HTML for humans            │
+│  route.ts  → JSON for the UI or curl    │
+│                                         │
+│  Shared on the server:                  │
+│    auth(), Postgres, Redis, Zod checks  │
+└─────────────────────────────────────────┘
+```
+
+What a `route.ts` file is: you export functions named after HTTP methods (`GET`, `POST`, `DELETE`). Next.js calls the matching function when that URL is hit. That file is the receptionist. There is no separate "controller" folder on this site.
+
+What does the work: validation (often **Zod** schemas in the same file), `auth()` when the caller must be signed in, Drizzle queries against Postgres, helpers under `src/lib/api/` (request id, rate limit, logging). Some domains keep a thin store under `src/lib/reactions` or similar. The handler returns `NextResponse.json(...)`.
+
+Why this shape fits **this** product: a handful of routes (comments, highlights, reactions, views, metrics, auth). One author. One deployable. A large separate API service with modules, controllers, and services pays off when the API *is* the product for many clients. Learn glue does not need that ceremony yet.
+
+The obvious move is to put the clap secret or the rate-limit decision only in browser JavaScript. The browser can be modified. Gatekeeping stays in `route.ts` on the server.
+
+if we later expose a public partner API with versioning and a sandbox, do we still keep it inside this Next app, or extract a service? Name the caller and the support burden before you name the framework.
+
+## Same product, separate Nest API (when and how)
+
+For instance, take Jordan Spec tapping Clap on this lesson. Today the browser sends `POST /api/.../reactions` to the **same** Next.js Node process that already sent him the HTML page. The handler in `route.ts` talks to Postgres and Redis and returns JSON. That is how production works on this site.
+
+That layout is a choice we made for this product. It is not the only valid layout. Many teams keep Next (or another UI app) for pages and put the same HTTP jobs in a **second** Node process. A common toolkit for that second process is **NestJS**. Express, Fastify, Spring Boot, and Go services are the same *kind* of split in other stacks. This section shows that two-process shape so you can spot it in a design review and try it in the optional exercise. Live Clap on this site still uses one process.
+
+### What NestJS is
+
+**NestJS** is a Node.js framework for building APIs (and sometimes full backends) with a fixed folder story: **modules** group a feature, **controllers** map HTTP paths to methods, **services** hold the business rules and talk to the database. It runs as its **own** Node process (often `node dist/main.js` on port 3001). It is still JavaScript/TypeScript on Node. It is not a browser framework and not a replacement for React pages.
+
+| Piece | Plain job | Rough Next `route.ts` cousin |
+|---|---|---|
+| Controller | Receives HTTP, returns status + JSON | Exported `GET` / `POST` in `route.ts` |
+| Service | Auth checks, Postgres insert, Redis cache | Helpers you call from the handler (`src/lib/...`) |
+| Module | Wires controller + service + DB for one domain | A folder under `src/app/api/...` plus shared libs |
+| Main / bootstrap | Starts the Nest process and listens on a port | `node server.js` for the whole Next app |
+
+Nest does not invent a new HTTP. Callers still send `POST /reactions` and get JSON. The change is **who owns the process** and **how eng organizes the code**.
+
+### Two process shapes for the same clap
+
+**Shape A (this site today):** one Next process serves HTML and JSON.
+
+```text
+Browser
+  ├─ GET /learn/.../apis     → Next page.tsx  → HTML
+  └─ POST /api/.../reactions → Next route.ts  → JSON
+         (same Node process, same deploy, cookies stay same-origin)
+```
+
+**Shape B (same product jobs, Nest extracted):** Next still paints Learn pages. Nest owns the API.
+
+```text
+Browser
+  ├─ GET /learn/.../apis          → Next (UI / MDX)     :3000 → HTML
+  └─ POST /api/.../reactions      → Nest controller     :3001 → JSON
+                                      │
+                                      ├─ ReactionsService
+                                      ├─ Postgres (ledger)
+                                      └─ Redis (count cache, rate limit)
+
+Optional later: a reverse proxy (Caddy, nginx, cloud load balancer) presents one host
+  https://yoursite.com/learn/...  → Next
+  https://yoursite.com/api/...    → Nest
+so the browser still sees one origin for cookies.
+```
+
+Jordan still opens the lesson, taps Clap, and sees the count go up. Eng now runs two builds, two health checks, and two places for env vars (`DATABASE_URL` on Nest; Next may only need public URL config for that path).
+
+After that path, picture one dining room with the kitchen through the same door (Shape A), versus a dining room and a separate kitchen with a pass-through window (Shape B). Same dish; different staffing.
+
+### Clap route mapped onto Nest
+
+You do not need to memorize Nest syntax. You need the map from this repo's ideas to Nest's nouns.
+
+| Job on this specimen | Next today | Nest-shaped split |
+|---|---|---|
+| URL + method | `src/app/api/lessons/[track]/[lesson]/reactions/route.ts` → `POST` | `ReactionsController` `@Post('lessons/:track/:lesson/reactions')` |
+| Validate body / params | Zod in the handler | Zod or `class-validator` data-transfer object (DTO) on the controller |
+| Visitor cookie `ap_vid` | Set/read in route | Guard or middleware on Nest; cookie parser enabled |
+| Idempotent insert | Drizzle / SQL in lib called from route | `ReactionsService.create(...)` talks to Postgres |
+| Rate limit + count cache | Redis helpers from route | Same Redis calls inside the service |
+| Response shape | `NextResponse.json({ created, count })` | `return { created, count }` (Nest serializes JSON) |
+
+```text
+Nest process (sketch)
+
+  ReactionsModule
+    ├─ ReactionsController   ← HTTP only
+    └─ ReactionsService      ← Postgres + Redis + idempotency
+
+  AuthModule / HighlightsModule / CommentsModule  ← same pattern per domain
+```
+
+The obvious move sounds like this: "Nest replaces Postgres." Nest is the HTTP layer and the code organization. The ledger is still Postgres; the cache is still Redis. [Data and databases](/learn/engineering/data-and-databases) does not change because the framework folder names changed.
+
+### When to keep Next `route.ts` (this specimen)
+
+Prefer one process when most of these are true:
+
+- Few routes, mostly for **this** website's UI (a backend for frontend, or **BFF**: an API shaped for your own pages, not a partner platform)
+- One deployable and one on-call brain on Friday night
+- Cookie session and page HTML want the **same origin** with no proxy work
+- The API is not yet a product other teams or partners build against every week
+
+That is why **this** Learn site stays on Next handlers.
+
+### When to extract a Nest API process
+
+Extract when a real product force shows up, not when a blog post praises Nest:
+
+| Force | What a second process gives you |
+|---|---|
+| **Many callers** | iOS, Android, partner batch jobs, and the website all need a stable public API with its own versioning and docs |
+| **Team boundary** | An API squad owns releases on a different cadence than the content/UI squad |
+| **Support burden** | Sandbox keys, partner service-level agreements (SLAs), deprecation calendars; the API *is* the product |
+| **Runtime split** | UI wants edge or static where possible; API needs long-lived connections, heavier workers, or a language the UI team should not own |
+| **Scale independently** | Clap and write traffic needs more replicas than MDX page serving (or the reverse) |
+
+Nest fits well in the Node world when you want **modules, controllers, guards**, and **dependency injection** (the framework wires services into controllers for you) as the house style for that second process. Express can do the same split with less structure. Spring Boot or a Go service is the same kind of extract in another language. Name the force before you name Nest.
+
+### Costs to decide before you extract
+
+Moving clap (and the other `/api` jobs) into Nest adds real work. In a design review, the team should be able to answer these five:
+
+1. **Two deploys.** If Next is green and Nest is red, the lesson page loads and Clap fails. Who gets paged?
+2. **Env and secrets.** `DATABASE_URL` and Redis tokens move to the API process. Next must not ship them to the browser either way; after the split, Next often stops needing them at all for clap.
+3. **Cookies and CORS.** Same-origin today is easy. Two hosts (`app.example.com` + `api.example.com`) need cookie `Domain` / `SameSite` rules and cross-origin resource sharing (**CORS**) allowlists. A reverse proxy that keeps `/api` on one host avoids most of that pain.
+4. **Contract ownership.** OpenAPI becomes the handshake between UI and API. Contract tests gate merges so a Nest rename does not break the Clap button.
+5. **Local dev.** You run Next **and** Nest (or Compose). Document both ports.
+
+Which force would make us extract Nest this quarter, and which of those five costs are we taking on day one?
+
+### What stays the same either way
+
+- HTTP methods, status codes, idempotency (`201` vs `200` + `created`), rate limits, cache headers
+- Postgres ledger + Redis cache/rate-limit jobs
+- AuthN/AuthZ rules ([auth](/learn/engineering/auth-identity))
+- Product questions: who calls, what must not happen twice, which GET may be public-cached
+
+Framework choice changes **file layout and process count**, not the clap contract you practiced in the Network tab.
 
 ## Designing the surface
 
@@ -256,7 +429,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…
 
 With a valid proof, the write runs. With a missing or bad proof, the server returns **401** and does not change data.
 
-Contrast: a public `GET` of clap **count** needs no Authorization. A partner write that changes billing always does.
+A public `GET` of clap **count** needs no Authorization. A partner write that changes billing always does.
 
 Picture the header as a badge the waiter checks before the kitchen starts cooking.
 
@@ -287,9 +460,9 @@ Cache-Control: public, max-age=30, stale-while-revalidate=60
 
 With `max-age=30`, a reload in that window can skip the API. With `no-store`, every call hits origin.
 
-Contrast: `GET .../reactions` (shared count) can be `public`. `GET .../reactions/me` (depends on your cookie) must stay `private, no-store`.
+`GET .../reactions` (shared count) can be `public`. `GET .../reactions/me` (depends on your cookie) must stay `private, no-store`.
 
-Picture a sticky note on the box that says "good for 30 seconds" or "never put this in the shared warehouse."
+`Cache-Control` is that instruction on the response: reuse for thirty seconds, or never store this body on a shared cache.
 
 Wrong rules leave a stale catalog on screen or leak session JSON onto a shared cache. The next section, **Caching on the wire**, walks the hops.
 
@@ -315,13 +488,11 @@ If-None-Match: "4"
 
 When the fingerprint matches, the client keeps its copy and skips downloading the JSON again. When the count moved, the server returns **200** and a new body.
 
-Contrast: `Cache-Control: max-age=30` means "do not even ask for 30 seconds." ETag means "you may ask, but I can answer with an empty 304 if nothing changed."
-
-Picture a coat-check stub. If the stub still matches the coat on the rack, the attendant nods and sends you back empty-handed.
+`Cache-Control: max-age=30` means "do not even ask for 30 seconds." ETag means "you may ask, but I can answer with an empty 304 if nothing changed."
 
 **Retry-After** belongs with rate limits below: the server says how long to wait after **429** or **503**.
 
-Ask in the room: which headers must every client send? Which do we promise on every error response, including 500?
+which headers must every client send? Which do we promise on every error response, including 500?
 
 ## Reading the Network tab
 
@@ -402,11 +573,11 @@ A **quota** is the cousin for a longer period: day or billing cycle (for example
 
 Under the ceiling, callers get normal **200** / **201**. Over the ceiling, the server refuses the work with **429 Too Many Requests** instead of letting one loop take the site down.
 
-Contrast: **idempotency** stops the same visitor from double-counting one clap. A rate limit stops many calls (or many cleared cookies) from flooding Postgres even when each call is "new."
+**Idempotency** stops the same visitor from double-counting one clap. A rate limit stops many calls (or many cleared cookies) from flooding Postgres even when each call is "new."
 
 Picture a bouncer with a clicker. After N entries this minute, the door stays shut until the window resets.
 
-Ask in the room: if one partner's integration bugs into a tight loop, do paying customers on other tenants still get 200s?
+if one partner's integration bugs into a tight loop, do paying customers on other tenants still get 200s?
 
 <ApiRateLimitDiagram />
 
@@ -506,7 +677,7 @@ A **CDN** (content delivery network) is not your app server and not Redis. It is
 
 With a warm CDN copy of the public catalog, Person B in NYC can get the same JSON Person A already fetched, and your API stays quiet. Without it, every visitor hits origin.
 
-Contrast: a **load balancer** spreads *live* traffic across healthy app instances so one box is not crushed. Caching stores a *copy*. The same front door often does both jobs; do not treat "we have a load balancer" as "responses are cached."
+A **load balancer** spreads *live* traffic across healthy app instances so one box is not crushed. Caching stores a *copy*. The same front door often does both jobs; do not treat "we have a load balancer" as "responses are cached."
 
 Picture neighborhood lockers that already hold the public flyer. Your warehouse only reprints when the locker is empty or the flyer expired.
 
@@ -551,7 +722,7 @@ On the clap routes, `Cache-Control` and `ETag` show up like this.
 
 **GET** may be HTTP-cached when you opt in. **POST**, **PUT**, **PATCH**, and **DELETE** must not be cached as success pages. Caching is a product lie if the UI shows stale money, permissions, or "already clapped" from someone else's session.
 
-For instance, take Obol's Launchpad (operator UI) and the partner-facing Obol APIs beside it: one product, two surfaces. Launchpad static assets and public catalog GETs are a natural **browser + CDN** combo. A partner call that returns **this operator's** cluster state skips shared edge cache and hits origin. Same split as our public clap count vs `GET .../reactions/me`.
+Same split shows up on this site: the public clap **count** GET can sit in a shared cache for ~30 seconds. `GET .../reactions/me` (did *this* visitor already clap?) must stay private and hit origin, because the answer depends on the cookie.
 
 #### Invalidation (drop the copy early)
 
@@ -565,7 +736,7 @@ For instance, take Obol's Launchpad (operator UI) and the partner-facing Obol AP
 
 After a purge (or expiry), the next reader gets a fresh build from origin. Until then, they may still see the old flyer.
 
-Contrast: Postgres records the clap immediately; Redis count cache is dropped or refilled on write; the **public HTTP** count can still look old for ~30 seconds because browser and edge honor `max-age`. Fine for claps. Wrong for balances.
+Postgres records the clap immediately; Redis count cache is dropped or refilled on write; the **public HTTP** count can still look old for ~30 seconds because browser and edge honor `max-age`. Fine for claps. Wrong for balances.
 
 Picture someone ripping the flyer out of the neighborhood locker early, instead of waiting for the "good until" date.
 
@@ -650,7 +821,7 @@ An **SLA** (service level agreement) is the **contractual cousin** you sell part
 
 With an SLO you know when to page. Without one, every blip becomes a debate.
 
-Contrast: `/healthz` green while checkout SLI burns is a false calm. Page when the error budget burns fast, not on a single blip.
+`/healthz` green while checkout SLI burns is a false calm. Page when the error budget burns fast, not on a single blip.
 
 Picture the speedometer (SLI), the speed limit you accept (SLO), and the ticket you owe if you sold that limit (SLA).
 
@@ -720,7 +891,7 @@ Tests prove the menu still matches the kitchen before callers find out in produc
 
 **Load testing** runs a named mix of real product calls at a target rate and watches error rate and latency. For instance, take a launch that only hammered `/healthz` at 10× traffic. The load balancer stayed green; checkout still melted on day one. Name the mix (90% GET count, 10% POST clap), the target RPS, and the abort condition (error rate or p95). The PM owns that mix; a health-check-only test does not prove the product.
 
-Ask in the room: which test would have caught the last API incident? If the answer is "none," add that layer before the next partner launch.
+which test would have caught the last API incident? If the answer is "none," add that layer before the next partner launch.
 
 <TechDepth>
 
@@ -778,7 +949,7 @@ Those services need a **remote procedure call (RPC)**. An RPC is not a public UR
 
 Both sides agree on the function name and argument types before runtime. A renamed field can fail at **build** time instead of Friday night in production.
 
-Contrast: REST exposes resources over HTTP that a human can paste into Slack. RPC exposes procedures that usually need generated stubs to call.
+REST exposes resources over HTTP that a human can paste into Slack. RPC exposes procedures that usually need generated stubs to call.
 
 Picture calling a coworker on a private hotline with a shared script, not ordering off a public menu.
 
@@ -824,7 +995,7 @@ For instance, take a mobile lesson list that only needs `id` and `title`, but a 
 
 the phone downloads only the fields it asked for. What you take on: a graph you must protect, and harder URL-level HTTP caching than REST.
 
-Contrast: REST usually returns a fixed shape per path. GraphQL lets each screen ask for a custom slice.
+REST usually returns a fixed shape per path. GraphQL lets each screen ask for a custom slice.
 
 Picture ordering à la carte instead of every set menu on the table.
 
@@ -846,7 +1017,7 @@ For instance, take a partner who needs to know when a lesson gets a new clap. Wi
 - **Prefer webhooks when:** the consumer can accept seconds of delay and can expose a URL.
 - **Avoid webhooks when:** the user is blocked on the result in the same request.
 
-Ask in the room: who sets the shape, the client or the server? Must a human read the wire during an incident? Is this a pull (they call us) or a push (we call them)?
+who sets the shape, the client or the server? Must a human read the wire during an incident? Is this a pull (they call us) or a push (we call them)?
 
 ## Public, partner, and internal
 
@@ -999,7 +1170,8 @@ Same lesson as Caching above: shared bytes → browser + edge; cookie-scoped byt
 
 | Concern | Now |
 |---|---|
-| Style | REST JSON on Next.js route handlers |
+| Style | REST JSON on Next.js `route.ts` handlers in this same app |
+| Where it runs | Same Node process as the Learn pages (not a second deployable). Nest extract is taught above as a classroom twin, not live here. |
 | Visitor | `ap_vid` HttpOnly cookie (anonymous, not login) |
 | Idempotency | Postgres unique `(visitor, lesson)`; 201 vs 200 + `created` |
 | Rate limit | Fixed window in Redis (30/min reactions, 60/min views, per IP) |
@@ -1009,7 +1181,7 @@ Same lesson as Caching above: shared bytes → browser + edge; cookie-scoped byt
 | Docs | OpenAPI + Swagger at `/api-docs` |
 | Monitoring | JSON logs + Prometheus `/api/metrics`; Grafana/Loki/Sentry in [observability](/learn/engineering/observability) |
 
-Ask in the room: after a clap POST, why might GET count still look old for ~30 seconds, and is that OK here? Which hop owns that lag: browser, edge, or Redis count cache?
+after a clap POST, why might GET count still look old for ~30 seconds, and is that OK here? Which hop owns that lag: browser, edge, or Redis count cache?
 
 ## Common mistakes
 
@@ -1027,6 +1199,8 @@ Ask in the room: after a clap POST, why might GET count still look old for ~30 s
 | Load test hits the health check | You proved the load balancer can say OK |
 | No contract test on OpenAPI | A renamed field ships; mobile crashes next Friday |
 | Network tab ignored in QA | The UI looked fine; three duplicate POSTs charged twice |
+| Nest (or any second API) because it looks "more backend" | No force named; you paid for two deploys and CORS for Learn glue |
+| Extract Nest but keep secrets and rate limits only in Next | The new process cannot enforce the contract; browsers can skip Next |
 
 ## Exercise
 
@@ -1043,9 +1217,20 @@ Use the live reactions API on this lesson (or another published slug):
 9. Pick REST, gRPC, GraphQL, or webhooks for this job, and name the force that justifies it.
 10. Circle one field you must never rename without a deprecation date once a mobile client ships.
 
+**Optional assignment (same clap on a Nest process).** Only if you want to **build** the extract path. This site's production Clap stays on Next; your Nest app is a learning twin.
+
+1. **Freeze the contract first.** Copy from [/api-docs](/api-docs) or this lesson: `GET/POST …/reactions`, `GET …/reactions/me`, status codes (`200` / `201` / `429`), JSON fields (`created`, `count`, `reacted`), and cache headers (public count vs private me). Do not invent a new menu.
+2. **Scaffold Nest** in a separate folder or repo (`nest new clap-api` or the Nest CLI equivalent). One module is enough: `ReactionsModule` + controller + service.
+3. **Map the jobs.** Controller = HTTP. Service = Postgres insert (unique visitor+lesson), Redis rate limit + count cache. Reuse the same env names mentally: `DATABASE_URL`, Upstash Redis URL/token. PGlite or a local Postgres is fine for class.
+4. **Prove parity with curl.** Hit Nest on `:3001` (or your port) with the same bodies you used against Next. Same `created` behavior on second POST. Same idea for 429 if you implement the limit.
+5. **Write the split diagram** (Next for HTML, Nest for JSON) and name **one force** that would justify merging this into a real deploy, plus **one cost** (cookies/CORS, two health checks, or two deploys) you accept.
+6. **Stop rule.** You do not need to wire the Learn Clap button to Nest or change this portfolio’s production. Done means: contract match + diagram + force/cost sentence.
+
+Stretch (optional): put Caddy or a Next rewrite in front so the browser calls `/api/...` on one host while Nest serves the handler behind it. Note what that does for cookies.
+
 ## Check
 
-> Caller ___. Path ___. Status on first react ___. Status on second tap same visitor ___. `created` values ___. Cache rule for public count ___. Rate-limit key ___. Test that gates merge ___. Monitor that wakes us ___. Style ___, because ___.
+> Caller ___. Path ___. Status on first react ___. Status on second tap same visitor ___. `created` values ___. Cache rule for public count ___. Rate-limit key ___. Test that gates merge ___. Monitor that wakes us ___. Style ___, because ___. This site’s API process today: ___. Nest extract when ___; cost I would freeze first: ___.
 
 <InlineLessonQuiz slug="engineering/apis" />
 
@@ -1056,6 +1241,7 @@ Use the live reactions API on this lesson (or another published slug):
 | HTTP as a contract | MDN, [HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP) | Methods, status codes, headers, in the words the browser uses. |
 | REST as a style | [MDN REST](https://developer.mozilla.org/en-US/docs/Glossary/REST) | Resources and verbs without interview trivia. |
 | OpenAPI | [OpenAPI Specification](https://swagger.io/specification/) | Machine-readable menus, codegen, contract tests. |
+| NestJS (separate API process) | [NestJS docs](https://docs.nestjs.com/) | Controllers, providers, modules; use with the optional Nest assignment above. |
 | gRPC and protobuf | [gRPC](https://grpc.io/docs/what-is-grpc/introduction/), [Protocol Buffers](https://protobuf.dev/overview/) | Schemas, stubs, streaming. |
 | GraphQL | [graphql.org](https://graphql.org/learn/) | Queries, types, client-shaped payloads. |
 | Idempotent writes | Stripe, [Idempotent requests](https://docs.stripe.com/api/idempotent_requests) | Retry rules in a live API. |

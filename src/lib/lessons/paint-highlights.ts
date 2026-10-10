@@ -120,8 +120,14 @@ function ensureHighlightStyles() {
 }
 
 function ensureOverlay(root: Element): HTMLElement {
-  const host =
-    root.parentElement instanceof HTMLElement ? root.parentElement : root;
+  const host: HTMLElement =
+    root.parentElement instanceof HTMLElement
+      ? root.parentElement
+      : root instanceof HTMLElement
+        ? root
+        : (() => {
+            throw new Error("highlight root must sit under an HTMLElement");
+          })();
   if (getComputedStyle(host).position === "static") {
     host.style.position = "relative";
   }

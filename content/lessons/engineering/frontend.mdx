@@ -1,6 +1,6 @@
 ---
 title: "Frontend: how apps are built"
-summary: "How screens move from flow to Figma to React, how to read a UI codebase, and how motion and 3D budgets show up in cost and craft."
+summary: "How the browser loads a page, how this Next.js site mixes server and client work, how screens move from Figma to React, and how motion and 3D budgets show up in cost and craft."
 audience: Both
 status: published
 order: 5
@@ -12,7 +12,63 @@ Open this site's home and you are looking at the product a person can point at: 
 
 <Key>Frontend is the product the user can point at.</Key> Backend and APIs matter when something must be saved or fetched. Trust is still won or lost on the page.
 
+## What happens when you open a URL
+
+Before React and Figma, you need the trip every website takes. Type `https://…/learn/engineering/frontend` (or click a link). Here is the path in plain order.
+
+```text
+You (browser)
+  → ask the internet for the site's address (DNS)
+  → open a secure connection (HTTPS / TLS)
+  → send: "GET this path"
+  → a computer running our app answers
+  → browser receives files (HTML, then CSS, JS, images…)
+  → browser draws the page and runs scripts
+```
+
+**DNS** (Domain Name System) is the phone book step: your laptop knows a name like `example.com`, not a numeric machine address. It asks the network for that address, then connects.
+
+**HTTPS** means the talk between browser and server is encrypted on the wire. [Auth](/learn/engineering/auth-identity) owns TLS in more depth. Here you only need: the request is not plain text on café Wi‑Fi.
+
+**HTML** is the document the browser downloads first: headings, paragraphs, buttons, links. It is text marked up with tags (`<h1>`, `<button>`). The browser turns that text into boxes on screen. Without HTML, there is nothing to paint.
+
+**CSS** arrives as one or more stylesheets (or style blocks). It says how those boxes look: font, color, spacing, layout on a phone vs a laptop.
+
+**JavaScript** arrives as scripts. The browser runs them so the page can react: theme toggle, clap button, shore canvas. Until JS runs, some controls may look right but do nothing.
+
+Picture the post office delivering a letter (HTML), a style guide (CSS), and a set of instructions (JS). The reader (browser) lays out the letter, dresses it with the guide, then follows the instructions.
+
+**Node.js** is a program that runs JavaScript **on a server** (or your laptop), not inside the visitor's browser tab. Same language family as browser JS; different place.
+
+| Place | What runs JavaScript |
+|---|---|
+| Visitor's browser | React UI, shore scene, theme toggle |
+| Our host (Docker / laptop `npm run dev`) | **Node.js** running Next.js: build HTML, run `/api/...`, talk to Postgres |
+
+This Learn product is a **Next.js** app. Next.js is a toolkit on top of React that knows about URLs, HTML generation, and API routes. In production we set `output: "standalone"` in `next.config.ts` and run **one Node process** (`node server.js` in the Docker image). That process is the shop that answers both page visits and API calls.
+
+```text
+One Next.js Node process (our server)
+┌──────────────────────────────────────────┐
+│  GET  /learn/...     → page.tsx  → HTML  │
+│  POST /api/comments  → route.ts  → JSON  │
+│  auth(), Postgres, Redis on the server   │
+└──────────────────────────────────────────┘
+         ▲
+         │ HTTPS
+         │
+   Visitor's browser
+```
+
+**Process** means one running program. Pages and APIs here are not two different apps. They are different doors into the same Node program.
+
+A site that is only static files on a CDN has **no** Node process of ours at visit time. Every visitor gets pre-made files. That pattern is called a **static export** (`output: "export"` in Next). This portfolio is **not** that. We need a server for login sessions, comments, and `/api/...`.
+
+The obvious move sounds like this: "Next.js always means a static brochure." Spot the mode in config and in whether `src/app/api` exists.
+
 ## What the browser is doing
+
+A **browser** (Chrome, Safari, Firefox, Edge) is the program on the visitor's device that fetches those files, paints them on screen, and runs JavaScript. You are reading this lesson inside one. The browser is not our Next.js server; it is the client that talks to that server over the network.
 
 Three layers show up in almost every web UI.
 
@@ -28,11 +84,11 @@ Three layers show up in almost every web UI.
 | Components | Reference `color-bg` instead of hard-coding `#0a0a0a` |
 | Ship | One token change updates every screen that uses it |
 
-What changes: brand stays consistent when eng swaps a token. Without tokens, "make it warmer" means hunting hex codes across files.
+Brand stays consistent when eng swaps a token. Without tokens, "make it warmer" means hunting hex codes across files.
 
-Contrast: a one-off hex on a marketing experiment is fine. The third copy of that hex belongs in the token set.
+A one-off hex on a marketing experiment is fine. The third copy of that hex belongs in the token set.
 
-Mental model: a shared paint chart on the wall of the shop, not a unique mix for every door.
+Picture a shared paint chart on the wall of the shop, not a unique mix for every door.
 
 See [design vision](/learn/product/design-vision-branding).
 
@@ -48,11 +104,11 @@ See [design vision](/learn/product/design-vision-branding).
 | Browser | Paints that HTML first |
 | JavaScript (when it arrives) | Attaches interactivity to the markup already on screen |
 
-What changes: with SSR, the first paint can include real content even on a slow phone. Without it, the user may stare at a blank shell until JS runs.
+With SSR, the first paint can include real content even on a slow phone. Without it, the user may stare at a blank shell until JS runs.
 
-Contrast: pure **client rendering** sends a thin shell and builds the UI only after JavaScript runs in the browser. Interactive widgets lean that way; content pages lean server-first.
+Pure **client rendering** sends a thin shell and builds the UI only after JavaScript runs in the browser. Interactive widgets lean that way; content pages lean server-first.
 
-Mental model: the kitchen plates the dish before it leaves; the diner is not handed an empty plate and a recipe card.
+Picture the kitchen plating the dish before it leaves; the diner is not handed an empty plate and a recipe card.
 
 **SSG** (static site generation) is a cousin of SSR. The HTML is **baked once at deploy time** and served as a file (or from a CDN) instead of rebuilt on every request.
 
@@ -62,11 +118,11 @@ Mental model: the kitchen plates the dish before it leaves; the diner is not han
 | CDN / host | Serves those files fast |
 | Browser | Same first paint story as SSR for that HTML |
 
-What changes: traffic spikes do not re-run your page code for every visitor of an unchanged lesson. What you give up: content that must be unique per request (personalized "you clapped") cannot live only in the baked file.
+Traffic spikes do not re-run your page code for every visitor of an unchanged lesson. What you give up: content that must be unique per request (personalized "you clapped") cannot live only in the baked file.
 
-Contrast: SSR rebuilds per request (or per cache miss). SSG reprints the flyer at publish time.
+SSR rebuilds per request (or per cache miss). SSG reprints the flyer at publish time.
 
-Mental model: printing the menu each morning and stacking copies at the door, not writing a fresh menu for every diner.
+Picture printing the menu each morning and stacking copies at the door, not writing a fresh menu for every diner.
 
 **Hydration** is what happens after SSR or SSG HTML arrives. The browser already shows the words. JavaScript then **attaches event handlers and React state** to that existing markup so buttons and forms work. Hydration is not a third way to fetch HTML. It is the handoff from "static-looking page" to "live app."
 
@@ -76,11 +132,54 @@ Mental model: printing the menu each morning and stacking copies at the door, no
 | Browser JS | Walks that DOM and wires clicks, state, effects |
 | Mismatch | If server HTML and client React disagree, you get warnings or a flash of wrong UI |
 
-What changes: before hydration finishes, the page may look right but ignore clicks. After hydration, the Clap button and theme controls respond.
+Before hydration finishes, the page may look right but ignore clicks. After hydration, the Clap button and theme controls respond.
 
-Contrast: a pure client-rendered widget has nothing useful to show until JS runs. A hydrated lesson already shows text; JS only wakes the interactive bits.
+A pure client-rendered widget has nothing useful to show until JS runs. A hydrated lesson already shows text; JS only wakes the interactive bits.
 
-Mental model: the stage set is already built; hydration is the actors walking on and picking up their props.
+Picture a stage set already built; hydration is the actors walking on and picking up their props.
+
+**How this site is rendered.** Brochure vs counter:
+
+- A **static export** is a printed brochure. Build once, upload files, no server code of ours when someone visits. Secrets cannot live in that brochure; everything shipped is visible in the browser.
+- **This site** is a counter with a back office. A Node process can check who is signed in, talk to Postgres, and run `/api/comments`. Lesson text can still be prepared ahead of time, but the shop stays open.
+
+How to spot the mode in this repo:
+
+| Signal | What it means here |
+|---|---|
+| `output: "standalone"` in `next.config.ts` | Node server bundle, not `output: "export"` |
+| Files under `src/app/api/**/route.ts` | HTTP APIs that need that server |
+| Root `layout.tsx` calls `auth()` | Server can see the session |
+| Docker runs `node server.js` | A process stays up after deploy |
+| Learn `generateStaticParams` in `src/app/learn/[...slug]/page.tsx` | Known lesson URLs can be baked at build (SSG), still served by Node |
+
+Four modes, App Router names, on this product:
+
+| Mode | When HTML or data is made | How you spot it here |
+|---|---|---|
+| **CSR** (client-side) | In the browser after load | `"use client"`, `useEffect`, fetch (shore canvas, clap UI) |
+| **SSG** (static generation) | At build for known paths | `generateStaticParams` for Learn slugs |
+| **ISR** (incremental static) | Build, then refresh on a timer | Needs a server; we barely use it |
+| **SSR / dynamic server** | Per request or session-dependent | `auth()`, account pages, many API routes |
+
+Ask three questions about a surface, then pick a mode:
+
+1. Does rendering need a **secret** or a **per-request server check** (session, permission)? → Server path (SSR or an `/api` call), not a public baked file alone.
+2. Must the data be **in the HTML** for search engines or link previews, and does it change rarely? → SSG. If it changes constantly and must be in the HTML → SSR (or ISR).
+3. Is the data **personal** or **live in the browser** (theme, canvas, "did I clap")? → CSR after the shell loads.
+
+Applied to this product:
+
+| Surface | Fit | Why |
+|---|---|---|
+| Home shore | Server shell + CSR scene | Session and chrome from the server; beam and WebGL only in the browser |
+| Learn lesson body | SSG (+ client for comments / reactions) | Same MDX for everyone; interaction hits `/api/...` |
+| Account / highlights | Server + session | Personal; `auth()` |
+| `/api/comments` and friends | Server only | Writes, identity, database |
+
+Cost of our choice: we must run and secure a Node process. We cannot ship only an `out/` folder to a CDN and stop. Gain: one deployable for pages, Auth.js, and the BFF-style APIs in [APIs](/learn/engineering/apis).
+
+The obvious move is to treat `npm run dev` as proof of how production works. Dev always feels like a live server. Production here is still Node (`standalone`), but Learn HTML may already be prebuilt. Read the config and the route tree, not only the local feel.
 
 On this site, lesson bodies live in git; the shell is Next.js. The home hero is a **client component** because the shore canvas, beam timing, and theme coupling need browser APIs. Ask: what stays readable if JS is slow or broken?
 
@@ -102,7 +201,7 @@ For instance, take a waitlist. The flow is land → read one promise → enter e
 
 Much of a lesson page is **read-only content**. No custom API is required for the words. When the UI must create, update, or load live data, the frontend sends an **HTTP request**. Show loading while it runs; a recoverable error on failure; the new truth on success.
 
-Ask in the room: what are the empty, loading, success, and error states? Which screens survive a slow or down API? Is this click allowed to feel slow (export) or must it feel instant (typing)?
+what are the empty, loading, success, and error states? Which screens survive a slow or down API? Is this click allowed to feel slow (export) or must it feel instant (typing)?
 
 ## React enough to read the code
 
@@ -197,11 +296,11 @@ A **client component** is marked with `"use client"`. It **may run in the browse
 | Server component | Server (default in App Router) | No |
 | Client component | Browser (after JS) | Yes |
 
-What changes: moving a leaf to `"use client"` pulls that module (and often its children) into the client bundle. The split is where code is allowed to run, not whether the user sees UI.
+Moving a leaf to `"use client"` pulls that module (and often its children) into the client bundle. The split is where code is allowed to run, not whether the user sees UI.
 
-Contrast: SSR/SSG describe when HTML is produced. Server vs client components describe which files may touch the browser.
+SSR/SSG describe when HTML is produced. Server vs client components describe which files may touch the browser.
 
-Mental model: kitchen staff (server) vs floor staff with a tablet (client). Both serve the diner; only the floor staff can tap the tablet.
+Picture kitchen staff (server) vs floor staff with a tablet (client). Both serve the diner; only the floor staff can tap the tablet.
 
 `ShoreHero` is a client component. Lesson MDX can stay mostly on the server.
 
@@ -330,9 +429,9 @@ SVG keeps icons sharp. Raster needs sized widths (and often `srcset`) so phones 
 | Browser | Paints pixels on a `<canvas>` |
 | GPU | May help, but you are not driving a mesh/lighting pipeline |
 
-What changes: you can ship a fake lighthouse from polygons in a day. What you cannot get cheaply: real water, meshes, and lighting.
+You can ship a fake lighthouse from polygons in a day. What you cannot get cheaply: real water, meshes, and lighting.
 
-Contrast: WebGL below. Mental model: crayons on graph paper.
+WebGL below. Picture crayons on graph paper.
 
 **WebGL** is the browser's **low-level GPU path** for real-time 2D/3D. It is not a scene editor. You (or a library) talk to the GPU with buffers, shaders, and draw calls.
 
@@ -342,9 +441,9 @@ Contrast: WebGL below. Mental model: crayons on graph paper.
 | Your code or a library | Sets up programs, buffers, textures |
 | User device | Pays battery and heat for every frame |
 
-What changes: real lighting and meshes become possible. What you take on: a lot of plumbing if you write WebGL by hand, plus a performance budget on phones.
+Real lighting and meshes become possible. What you take on: a lot of plumbing if you write WebGL by hand, plus a performance budget on phones.
 
-Contrast: Canvas 2D draws a bitmap with a simple API; WebGL drives the GPU. Mental model: the raw power outlet behind the wall.
+Canvas 2D draws a bitmap with a simple API; WebGL drives the GPU. Picture the raw power outlet behind the wall.
 
 **Three.js** is a **library on top of WebGL**. It gives you scene, camera, meshes, lights, and glTF loaders so you do not write raw WebGL for every hero.
 
@@ -373,11 +472,11 @@ Ship checklist: purpose (enter, feedback, or continuity), max weight on 4G, `pre
 | App bundle / CDN | Ships the file plus a small player runtime |
 | Browser | Player paints vectors each frame (play, reverse, seek) |
 
-What changes: you can scrub to a frame or change tempo without re-exporting a movie. What you still ship: instructions plus a runtime, not an H.264 clip.
+You can scrub to a frame or change tempo without re-exporting a movie. What you still ship: instructions plus a runtime, not an H.264 clip.
 
-Contrast: a muted MP4 is pixels in time. Lottie is a score the player performs.
+A muted MP4 is pixels in time. Lottie is a score the player performs.
 
-Mental model: sheet music versus a recording. The JSON is the score. The player is the musician.
+Picture sheet music versus a recording. The JSON is the score. The player is the musician.
 
 **.lottie (dotLottie)** is a zip package of that JSON plus a manifest, often much smaller than the raw JSON. Teams put `.lottie` on the critical path when weight matters, and keep the readable JSON in the repo for design review.
 
@@ -389,7 +488,7 @@ This site's theme control is **not** a Lottie asset today. `ThemeSwitch` in `src
 - **Prefer Lottie when:** motion design already lives in After Effects, you need crisp vectors at any size, and interaction is mostly play / reverse / seek.
 - **Avoid when:** CSS can do the job (opacity, color, simple transform), as on this site's Night / Day switch, or the control must branch on many inputs (then look at Rive).
 
-Ask in the room: is this motion feedback or decoration? What is the max KB on 4G? What does reduced-motion show?
+is this motion feedback or decoration? What is the max KB on 4G? What does reduced-motion show?
 
 <TechDepth>
 
@@ -434,11 +533,11 @@ Hosting on Vercel or Cloudflare is often free or a few dollars a month until tra
 | Visitor's phone | Data plan and time-to-interactive |
 | Your team | Eng hours to compress, lazy-load, and cache |
 
-What changes: a 20 MB hero on every visit multiplies cost with traffic. A compressed poster plus a short loop does not.
+A 20 MB hero on every visit multiplies cost with traffic. A compressed poster plus a short loop does not.
 
-Contrast: the monthly "hosting" invoice can stay tiny while egress and eng hours dominate.
+The monthly "hosting" invoice can stay tiny while egress and eng hours dominate.
 
-Mental model: the warehouse ships boxes; egress is the shipping weight on every order.
+Picture the warehouse shipping boxes; egress is the shipping weight on every order.
 
 Numbers below are order-of-magnitude bands for a marketing landing, not a finance model.
 
@@ -533,7 +632,7 @@ If you do not know the words, it is hard to refuse that path. You say “more re
 | **React Three Fiber** | Three.js in React | Same scene graph as components. |
 | **Filmed plate + beam** | Video or photo of a real shore, beam composited | Photoreal water and rock without a full 3D world. |
 
-Ask in the room: are we drawing icons, compositing film, or running a real-time 3D scene? What is the fallback if the heavy path fails?
+are we drawing icons, compositing film, or running a real-time 3D scene? What is the fallback if the heavy path fails?
 
 ### Weak follow-up vs named medium
 
@@ -593,6 +692,8 @@ Product read: literacy is not so you can write shaders yourself. It is so you ca
 
 | Mistake | What is going wrong |
 |---|---|
+| Assuming Next always means a static export | This repo is `standalone` + `/api`; secrets and session live on the server |
+| Treating `npm run dev` as the production model | Dev is always a live server; still read `next.config` and the route tree |
 | Briefing pixels without states | Eng ships the happy path; QA finds empty and error |
 | Screenshot AI with no system | A third visual language beside Figma and code |
 | Vision-only “make it 3D” with no medium | Agent ships Canvas 2D shapes; you argue about taste instead of stack |
@@ -608,14 +709,15 @@ Product read: literacy is not so you can write shaders yourself. It is so you ca
 ## Exercise
 
 1. Open `/`. Name the first-viewport job in one sentence and two refusals this landing chose.
-2. Open `ShoreHero.tsx` and `shore-scene.ts`. Is the scenery Canvas 2D, video, or WebGL/Three.js? How can you tell from the code?
-3. Write a one-line “more realistic” prompt, then rewrite it so it names the medium, kill criteria, and fallback.
-4. On ~390px and desktop, check pathway CTAs and reduced-motion behavior.
-5. Optional: sketch a plate+beam vs Three.js cost line using the landing cost bands table.
+2. In `next.config.ts`, what does `output: "standalone"` tell you that `output: "export"` would not? Name one folder under `src/app/api` that proves a server is required.
+3. Open `ShoreHero.tsx` and `shore-scene.ts`. Is the scenery Canvas 2D, video, or WebGL/Three.js? How can you tell from the code?
+4. Write a one-line “more realistic” prompt, then rewrite it so it names the medium, kill criteria, and fallback.
+5. On ~390px and desktop, check pathway CTAs and reduced-motion behavior.
+6. Optional: sketch a plate+beam vs Three.js cost line using the landing cost bands table.
 
 ## Check
 
-> Frontend is ___. On this home page, `"use client"` is required because ___. A weak AI prompt names ___; a strong one also names the ___. Canvas 2D is ___; WebGL is ___; Three.js sits ___. Landing cost bands compare ___, not only the hosting invoice. Lottie is ___ plus a ___; this Learn theme control uses ___. Cookies belong in the ___ lesson, not in layout craft.
+> Frontend is ___. Opening a URL downloads ___ first; ___ and ___ follow. Node.js runs JavaScript on the ___, not only in the browser. This site uses `output: "___"`, not a static export. On this home page, `"use client"` is required because ___. A weak AI prompt names ___; a strong one also names the ___. Canvas 2D is ___; WebGL is ___; Three.js sits ___. Landing cost bands compare ___, not only the hosting invoice. Lottie is ___ plus a ___; this Learn theme control uses ___. Cookies belong in the ___ lesson, not in layout craft.
 
 <InlineLessonQuiz slug="engineering/frontend" />
 

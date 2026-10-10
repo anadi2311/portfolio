@@ -8,6 +8,8 @@ order: 2
 
 Engineers reach for data structures and algorithms when a feature has a speed, memory, cost, or correctness problem. If all you hear is "we need to optimize," you cannot choose between shipping the slow version now and paying for the fast one.
 
+A **data structure** is how you arrange values in memory so later work is cheap or expensive (a list, a map of keys to values, a queue). An **algorithm** is the step-by-step recipe that reads or changes that arrangement (scan every item, look up by key, sort, shortest path). Picture a filing system (structure) and the procedure for finding a folder (algorithm). Wrong structure makes even a simple recipe slow at product scale.
+
 Every term is defined the first time it appears, and every idea carries the product decision it belongs to. By the end you can:
 
 - name `n`, the metric at risk, and the appetite
@@ -74,7 +76,7 @@ Engineers call that size `n`: users, rows, lessons, cart lines, or graph edges, 
 | Code / algorithm choice | Compare two approaches before writing either |
 | Profiling tools | Later measure real milliseconds; Big-O only predicted the curve |
 
-Without a growth story, "make export faster" has no design target. With Big-O language, "O(n) over two million rows on the click path" is an obvious reject; move the work to a background job. A near miss is treating Big-O as a promise of "fast": an O(1) lookup on a cold disk can still feel slow in wall-clock time. Mental model: a weather forecast for the storm as the city grows, not today's thermometer.
+Without a growth story, "make export faster" has no design target. With Big-O language, "O(n) over two million rows on the click path" is an obvious reject; move the work to a background job. A near miss is treating Big-O as a promise of "fast": an O(1) lookup on a cold disk can still feel slow in wall-clock time. Picture a weather forecast for the storm as the city grows, not today's thermometer.
 
 | Shape | Meaning | Product feel |
 |---|---|---|
@@ -437,7 +439,7 @@ A large account export can take several minutes. Making the customer hold the pa
 3. A **worker**, a program that processes queued jobs, takes the oldest job.
 4. The product emails a download link when the file is ready.
 
-The customer gets immediate confirmation while the server does expensive work separately. A near miss is blocking the browser until the file finishes: the queue never gets a chance to help. Mental model: take a deli ticket; cook in the back; text when ready. The same pattern handles emails, notifications, video processing, and print jobs.
+The customer gets immediate confirmation while the server does expensive work separately. A near miss is blocking the browser until the file finishes: the queue never gets a chance to help. Picture take a deli ticket; cook in the back; text when ready. The same pattern handles emails, notifications, video processing, and print jobs.
 
 A **deque**, pronounced "deck," is a double-ended queue. It adds and removes items at either end. One use is a **sliding window**, a moving group such as "events from the last five minutes." As time moves forward, new events enter one end and expired events leave the other.
 
@@ -738,7 +740,7 @@ A **cache** is a temporary copy of data so the application can reuse it instead 
 
 A small desk can hold only five documents while a filing cabinet holds hundreds. Keep recently used documents on the desk. When a sixth document arrives, return the document untouched for the longest time to the cabinet. The desk is the cache; the filing cabinet remains the original source.
 
-Without a cache, every gallery swipe re-downloads the same image. With an LRU image cache, recently viewed images stay ready; an image nobody has opened for a long time leaves the desk. Returning to the previous product feels instant; opening an old product downloads its image again. A near miss is caching a balance or permission decision with no refresh rule: a stale hit can show the wrong charge or access. Mental model: sticky notes on a small desk; the filing cabinet still owns the truth.
+Without a cache, every gallery swipe re-downloads the same image. With an LRU image cache, recently viewed images stay ready; an image nobody has opened for a long time leaves the desk. Returning to the previous product feels instant; opening an old product downloads its image again. A near miss is caching a balance or permission decision with no refresh rule: a stale hit can show the wrong charge or access. The desk holds temporary copies; the filing cabinet remains the source of truth.
 
 The product trade-off has three parts:
 
@@ -1254,9 +1256,9 @@ Recursion becomes expensive when several paths ask for the same smaller answer.
 | Request / job | Runs the algorithm once for a checkout or schedule |
 | Durable cache / DB | Different job: reuse across requests or users |
 
-Memoization is the sticky-note version: write each solved answer down, and when the same question appears again, read the note instead of solving it again. Dynamic programming is the worksheet version: complete it from the smallest known answers upward. Each new row uses answers already written above it, so the work and its order are predictable.
+Memoization stores each solved sub-answer the first time you compute it, then reuses that answer when the same question appears again. Dynamic programming fills a table from the smallest known answers upward. Each new cell uses answers already written, so the work and its order are predictable.
 
-Without memoization, overlapping recursive paths recompute the same sub-question thousands of times and explode toward O(2ⁿ). With it, each unique sub-question is paid once. A near miss is caching a wrong key (forgetting the remaining budget in the key) so two different questions collide and the discount math lies. Mental model: sticky notes on the worksheet; the next time the same blank appears, read the note.
+Without memoization, overlapping recursive paths recompute the same sub-question thousands of times and explode toward O(2ⁿ). With it, each unique sub-question is paid once. A near miss is caching a wrong key (forgetting the remaining budget in the key) so two different questions collide and the discount math lies. When the same sub-question appears again, read the stored answer instead of recomputing.
 
 <RecursionToDpDiagram />
 
@@ -1706,7 +1708,7 @@ An **index** is a separate data structure the database keeps on disk (and often 
 | Query planner | Chooses scan vs index for each query |
 | Application code | Asks for rows; usually does not build the index by hand |
 
-Without an index on email, login cost grows with every new customer. With an index, lookup follows the map and stays closer to O(log n) or better for exact keys. A near miss is indexing every column "just in case": each write must update every index, so you buy disk and write latency without helping a real path. Mental model: the book index at the back; the chapters are still the source.
+Without an index on email, login cost grows with every new customer. With an index, lookup follows the map and stays closer to O(log n) or better for exact keys. A near miss is indexing every column "just in case": each write must update every index, so you buy disk and write latency without helping a real path. Picture the book index at the back; the chapters are still the source.
 
 Database indexing applies the same key-to-location idea as a hash map in memory, with a different home. Hash maps in your app also serve profiles, caches, counters, sessions, and duplicate detection. A database may choose a **hash index** for exact lookups such as `user_id = 123`, or a **B-tree index** when it also needs values in order or ranges such as accounts created between Monday and Friday.
 
@@ -1725,8 +1727,7 @@ The product question is which customer action needs this query to stay fast as r
 
 Martin Kleppmann's *Designing Data-Intensive Applications* explains four useful storage shapes:
 
-- **Hash-index model:** a coat-check ticket maps one claim number to one hook. Staff jump to that hook without searching every coat, but the ticket numbers do not help them retrieve coats checked between two times.
-- **LSM-tree model:** a mailroom accepts new letters into a small sorted tray, periodically files that tray as one sorted bundle, then merges bundles during quieter periods.
+- **Hash-index model:** one key maps to one slot for a direct lookup. That is fast for equality, but the keys do not by themselves support “every value between A and B” without another structure.- **LSM-tree model:** a mailroom accepts new letters into a small sorted tray, periodically files that tray as one sorted bundle, then merges bundles during quieter periods.
 - **B-tree model:** a filing cabinet uses labelled guide cards. Each guide sends you to a smaller range of folders until you reach the page containing the requested key.
 - **Column-storage model:** instead of keeping each person's complete form together, keep all ages in one cabinet, all countries in another, and all purchase totals in a third. An analytics question reading only country and total avoids opening unrelated fields.
 

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { LottieThemeSwitch } from "@/components/LottieThemeSwitch";
 
-/** Learn docs: theme switch + account status, top-right of the page chrome. */
+/** Learn docs: Lottie day/night control + account status, top-right of the page chrome. */
 export function LearnThemeToggle() {
   const { data: session, status } = useSession();
   const pathname = usePathname();
@@ -48,7 +48,7 @@ export function LearnThemeToggle() {
             …
           </span>
         )}
-        <ThemeSwitch className="ml-1" />
+        <LottieThemeSwitch className="ml-0.5 inline-flex h-9 w-[4.5rem] items-center justify-center overflow-hidden rounded-full bg-transparent p-0" />
       </div>
     </div>
   );

@@ -2,7 +2,8 @@
 export const shoreClock = {
   time: 0,
   angle: 0,
-  exposure: 1,
+  /** 0 = night (site default). Was 1 and flashed a day sky before next-themes resolved. */
+  exposure: 0,
   reduced: false,
   /** 0..1: how squarely the beam sits on the lede — cone dims here; letters take the light. */
   onWords: 0,

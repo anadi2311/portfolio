@@ -38,9 +38,9 @@ Engineering picks libraries (Passport, Auth.js, Clerk, a hand-rolled session tab
 - **Support and recovery.** Locked-out users, stolen phones, and phishing are product load, not only eng tickets.
 - **Compliance and trust.** "We encrypt in transit" and "we never store your password in plain text" are promises you make to buyers and reviewers.
 
-Good tech PMs measure themselves by account takeover rate, time-to-recover, and whether a leaked key can wipe a tenant. Bad tech PMs measure themselves by how many OAuth logos sit on the login page.
+Track account takeover rate, time-to-recover, and whether a leaked key can wipe a tenant. More OAuth logos on the login page do not make those numbers better.
 
-Ask in the room: if this credential leaks tonight, what can an attacker do in five minutes? Which jobs stay usable without an account?
+if this credential leaks tonight, what can an attacker do in five minutes? Which jobs stay usable without an account?
 
 ## TLS: encrypting the trip
 
@@ -91,7 +91,7 @@ For instance, take a checkout team that "fixed security" by buying a certificate
 | Attacker already has the session cookie | Not TLS; session design and device logout |
 | Phishing site with a lookalike name | Not TLS alone; user education + brand cues + optional passkeys |
 
-Ask in the room: who terminates TLS in our deploy, and who gets paged when the cert is seven days from expiry?
+who terminates TLS in our deploy, and who gets paged when the cert is seven days from expiry?
 
 <AuthTlsHandshakeDiagram />
 
@@ -99,7 +99,7 @@ Ask in the room: who terminates TLS in our deploy, and who gets paged when the c
 
 For instance, take the café reader again. TLS covers the bytes on the hop from their browser to the place that terminates TLS (often your load balancer or host edge). Passwords, cookies, and JSON bodies stay private from that café observer. The browser shows a lock when the certificate checks out for that hostname.
 
-TLS does not cover a stolen laptop with a logged-in session, a phishing site with a similar name, or a bug that returns another user's data. Those failures need AuthN, AuthZ, and careful product design after the tunnel ends. Ask in the room: which of those failures would TLS have prevented for our last incident?
+TLS does not cover a stolen laptop with a logged-in session, a phishing site with a similar name, or a bug that returns another user's data. Those failures need AuthN, AuthZ, and careful product design after the tunnel ends. Which of those failures would TLS have prevented for our last incident?
 
 <AuthTlsVsAppDiagram />
 
@@ -183,6 +183,16 @@ Freeze both in the API review. A silent 200 that returns `{ "ok": false }` for "
 
 For instance, take this site's highlight save. Logged out → **401** (or a modal that offers sign-in). Logged in as Alice trying to delete Bob's comment → **403**. Same cookie machinery; different decision after the user id is known.
 
+```text
+Browser holds a cookie (small note the server set earlier)
+  → every later request to this site can send that cookie
+  → server looks up: which user? (AuthN)
+  → server checks: may this user save a highlight? (AuthZ)
+  → 201 ok  |  401 not signed in  |  403 signed in but forbidden
+```
+
+A **cookie** is a small name=value string the server asks the browser to store and send back on later requests to the same site. It is not a password by itself; it is a ticket the server issued after a successful login (or, for anonymous claps, a visitor id). Details of session cookies vs tokens come next.
+
 For instance, take a support tool that ships three named jobs: `user` can read their own tickets, `agent` can reply, `admin` can refund. Eng stores those labels on the account and checks the label before each action.
 
 **RBAC** (role-based access control) is a rule: a named **role** on the account decides which actions are allowed. Coarse roles decide the menu. This specimen uses `user` / `admin` the same way.
@@ -195,7 +205,7 @@ For instance, take a support tool that ships three named jobs: `user` can read t
 
 When one role matrix lies, teams add facts about the request: which tenant owns the row, whether the caller is the resource owner, which department may see PII. That is **ABAC** (attribute-based access control): decisions use attributes of the user, the resource, and the request, not only a single role label. Start with RBAC; graduate when "everyone with role X" keeps granting the wrong people.
 
-Ask in the room: which roles exist, and can role A read role B's data?
+which roles exist, and can role A read role B's data?
 
 <AuthnAuthzDiagram />
 
@@ -205,7 +215,7 @@ Reviews mix three proofs. Pick by caller, not by fashion.
 
 ### Session cookies
 
-Picture a coat-check tag. After you prove who you are once, the server stores a **session** (a row: session id → user id, expiry) and sends the browser a **cookie** that holds only the opaque id. On the next request the browser sends the cookie; the server looks up the row.
+After you prove who you are once, the server stores a **session** (a row: session id → user id, expiry) and sends the browser a **cookie** that holds only the opaque id. On the next request the browser sends the cookie; the server looks up the row. The cookie is a claim check for that row, not a copy of your password.
 
 A cookie is a small note the **server** asks the browser to keep and send back later. It is not a password the user types each time. You see it created in a response header named `Set-Cookie`.
 
@@ -332,7 +342,7 @@ For instance, take Stripe's secret key in a backend. The server sends a long ran
 - **Prefer API keys when:** one tenant, one integration, clear rate limits and audit logs per key.
 - **Avoid shipping secret keys inside browser or mobile apps** when a public key or a backend proxy can take the blast.
 
-Ask in the room: is the caller a browser user, a mobile app, or a partner machine? What is the expiry? What do we revoke on logout or suspected theft?
+is the caller a browser user, a mobile app, or a partner machine? What is the expiry? What do we revoke on logout or suspected theft?
 
 <TechDepth>
 
@@ -388,7 +398,7 @@ Same habit as [APIs](/learn/engineering/apis): open DevTools → Network, then r
 | `GET /api/auth/session` → `null` | Logged out (valid JSON, not an error) |
 | Cert warning interstitial | TLS / hostname problem before your app code runs |
 
-Ask in the room: which cookie proves a person, and which only sticks a browser for claps?
+which cookie proves a person, and which only sticks a browser for claps?
 
 ## OAuth, OIDC, SAML, and identity providers
 
@@ -493,7 +503,7 @@ Adapter links account → JWT cookie
 
 Magic links sit between passwords and full OAuth. You email a one-time URL; the click proves inbox control. No password database, still need solid token expiry and "link already used" rules.
 
-Ask in the room: if Google is down for two hours, can password or magic link still save a highlight?
+if Google is down for two hours, can password or magic link still save a highlight?
 
 ## Three login methods on one product
 
@@ -521,7 +531,7 @@ For instance, take a reader who wants highlights on their laptop and phone witho
 | Server (`bcryptjs` here, cost 12) | Hashes on register; `bcrypt.compare` on sign-in |
 | Database `passwordHash` column | Stores the hash, never the clear password |
 
-Contrast: fast hashes like SHA-256 alone are wrong for passwords. Attackers can try huge lists quickly. Never log the password field.
+Fast hashes like SHA-256 alone are wrong for passwords. Attackers can try huge lists quickly. Never log the password field.
 
 1. **Register** on `/login`: email + password (min 8). Server bcrypt-hashes (cost 12), inserts `user`, sets `role` from `ADMIN_EMAILS` if matched.
 2. **Sign in**: `authorize` loads the row, `bcrypt.compare`, returns user claims into the JWT.
@@ -617,7 +627,7 @@ You do not invent ciphers. You must know which tool fits which job. Each row bel
 
 **JWKS** (JSON Web Key Set) is the IdP's published public keys. Your app downloads them to verify that Google signed an ID token, without calling Google on every request. Still validate `aud`, `iss`, and `exp`.
 
-Ask in the room: where do we store `AUTH_SECRET` and client secrets, and what is the rotation drill if one leaks?
+where do we store `AUTH_SECRET` and client secrets, and what is the rotation drill if one leaks?
 
 ## Libraries on this specimen (and the usual suspects)
 
@@ -649,7 +659,7 @@ You do not need to be a red-team. You do need to freeze the scoreboard for abuse
 
 For instance, take Cloudflare's public postmortems on leaked tokens and customer impact. The pattern is the same every time: a secret escaped, blast radius was too wide, rotation was slow. The PM owns blast radius and rotation time as product requirements.
 
-Ask in the room: how fast can we revoke a session or key after support confirms theft?
+how fast can we revoke a session or key after support confirms theft?
 
 ## Operating identity
 
@@ -978,7 +988,7 @@ Tap Clap → `ap_vid` on reactions. Sign in → `authjs.session-token`. Sticky a
 | Store | Postgres if `DATABASE_URL`; else in-memory PGlite |
 | TLS | Host edge on deploy; localhost HTTP in dev |
 
-Ask in the room: which job needs Jordan's id, and which only needs a sticky browser? If Google is down, can password or magic link still save a highlight?
+which job needs Jordan's id, and which only needs a sticky browser? If Google is down, can password or magic link still save a highlight?
 
 ## Common mistakes
 

@@ -15,6 +15,7 @@
     "kubernetes-networking",
     "terraform",
     "platform-gcp",
+    "cdn-edge",
     "helm-git-cicd",
     "observability"
   ]

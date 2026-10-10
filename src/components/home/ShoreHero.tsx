@@ -11,11 +11,11 @@ const TAU = Math.PI * 2;
 /** One full turn of the lamp at its watch pace. */
 const PERIOD = 32;
 const OMEGA = TAU / PERIOD;
-/** On landing the lamp swings fast across the words, then settles to its watch pace. */
-const INTRO_BOOST = 2.6;
-const INTRO_EASE = 2.4;
-/** Radians short of the words the beam starts, so its first pass crosses them. */
-const INTRO_LEAD = 0.95;
+/** Mild settle into watch pace (no fast first swing across the lede — that washed the sky bright). */
+const INTRO_BOOST = 0.35;
+const INTRO_EASE = 3.2;
+/** Start already past the words, beam out to sea, so the vault opens on steady dark night. */
+const INTRO_LEAD = -1.35;
 /** How far either side of the words the beam still lights them (radians). */
 const WORD_REACH = 0.6;
 /** Where the beam rests when motion is paused: square on the lede. */
@@ -114,7 +114,14 @@ export function ShoreHero({
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
       last = now;
       const { theme, reduced: still } = live.current;
-      if (!theme) return;
+      // Until next-themes resolves, stay on night so the canvas never flashes a day sky.
+      if (!theme) {
+        if (angle === null) angle = ON_WORDS - INTRO_LEAD;
+        publish(0, angle, 0, still);
+        lightWords(section, angle, 1);
+        if (inView && !document.hidden) raf = requestAnimationFrame(frame);
+        return;
+      }
       // The theme is the only switch: night = lamp on, day = lamp off and sun up.
       const target = theme === "light" ? 1 : 0;
       // Read from storage so a pause click lands this frame, not after React re-renders.
@@ -228,16 +235,15 @@ export function ShoreHero({
         <section
           ref={sectionRef}
           aria-label="Introduction"
-          className={`relative isolate flex flex-col overflow-hidden bg-[#3a1e28] ${
+          className={`relative isolate flex flex-col overflow-hidden bg-[#0e2c4c] ${
             reduced
               ? "h-svh min-h-[36rem]"
               : "sticky top-0 h-svh min-h-[36rem]"
           }`}
         >
           <ShoreView />
-          {/* The house lights come up: also hides the first WebGL frame. */}
-          <div aria-hidden className="shore-dawn pointer-events-none absolute inset-0 z-[5] bg-[#0b0f14]" />
-          {reduced ? (
+          {/* Cover matches settled night fog so the first paint is not a brighter sky. */}
+          <div aria-hidden className="shore-dawn pointer-events-none absolute inset-0 z-[5] bg-[#0e2c4c]" />          {reduced ? (
             <div
               aria-hidden
               className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[22%] bg-[linear-gradient(180deg,transparent_0%,var(--paper)_100%)]"

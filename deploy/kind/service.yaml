@@ -1,0 +1,15 @@
+# Stable name inside the cluster (ClusterIP). Aim here — not at a Pod IP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: portfolio
+  labels:
+    app: portfolio
+spec:
+  selector:
+    app: portfolio
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
+  type: ClusterIP

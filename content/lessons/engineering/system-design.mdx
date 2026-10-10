@@ -8,13 +8,27 @@ order: 3
 
 [DS&A fundamentals](/learn/engineering/cs-fundamentals) covered structures and algorithms inside a problem. **System design** is what happens when the product spans many machines, data stores, and failure modes. The feature still has an `n`. Now load, faults, and human change cost sit in the room with you.
 
-One hash map in one process is a decision a single engineer makes in an afternoon. A product that stores millions of sessions, fans out notifications, feeds a warehouse, survives a dead disk, and lets forty engineers deploy without coordinating is a decision a team lives inside for years. The choices are less about cleverness and more about what you are willing to pay: in latency, in money, in operational pain, and in the cost of changing your mind later.
+A **process** is one running program (for example the Next.js Node process that serves this site). A **machine** (or host) is the computer that runs one or more processes. One hash map in one process is a decision a single engineer makes in an afternoon. A product that stores millions of sessions, fans out notifications, feeds a warehouse, survives a dead disk, and lets forty engineers deploy without coordinating is a decision a team lives inside for years. The choices are less about cleverness and more about what you are willing to pay: in latency, in money, in operational pain, and in the cost of changing your mind later.
 
 Martin Kleppmann's *Designing Data-Intensive Applications* (DDIA) supplies the spine for the data chapters. **Optional details** panels hold mechanisms, so the product argument stays readable if you skip them. Where a technology deserves a full treatment of its own, later lessons on this track take it, and this lesson stops at the decision that picks it.
 
 ## From one algorithm to a system
 
 Eng draws boxes: clients, API, cache, primary DB, replicas, workers, queue, search. Your job in that review is to say what the user must feel, how much load the feature carries, what happens when one of those boxes dies, which architecture you are buying and why, and how expensive the next change will be.
+
+```text
+Simplest product shape (this Learn site is close to this):
+
+  Browser (client)
+       │ HTTPS
+       ▼
+  Next.js process (API + pages)
+       │
+       ├─► Postgres (must-keep facts)
+       └─► Redis   (optional fast copy)
+
+Add boxes only when a force (load, latency, blast radius, team) makes the simple shape fail.
+```
 
 Four forces push a design away from the simple version. Name which force is pushing before you add a box:
 
@@ -53,7 +67,7 @@ Reliable systems **expect** faults. They recover or degrade. Unreliable systems 
 
 Words you will hear: retries (careful with double side effects), **idempotent** writes (retrying pay must not charge twice), backups, redundancy, graceful degradation (read-only mode, cached homepage).
 
-Ask in the room: if this path is down, what do we show, what do we log, and what money or trust is at risk?
+if this path is down, what do we show, what do we log, and what money or trust is at risk?
 
 </TechDepth>
 
@@ -113,7 +127,7 @@ That is the cost of the next feature. A clever path only one engineer understand
 
 Accidental complexity is complexity the problem did not require. Essential complexity is real business rules (pricing, permissions, tax). PMs create accidental complexity when they demand five special cases with no default path.
 
-Ask in the room: if the author of this path leaves, can someone else change the ranking rule in a week?
+if the author of this path leaves, can someone else change the ranking rule in a week?
 
 </TechDepth>
 
@@ -221,7 +235,7 @@ Hot lesson pages, session blobs, and "popular this week" often live here. The co
 | CDN / edge cache | Helps many visitors with the same public bytes | Must not hold cookie-scoped private JSON |
 | Redis / in-app cache | Holds hot copies the API needs (cached clap count, session blob) | Is not "HTTP for the continent" |
 
-Before the cache, every page open hits the database. After it, a hit returns the copy; a miss pays the database cost and usually fills the copy. That win costs you **invalidation** (knowing when the copy went stale) and **stampede** (the copy expires and every request hits the database at once). Picture a sticky note on the desk; the filing cabinet is still the source of truth.
+Before the cache, every page open hits the database. After it, a hit returns the copy; a miss pays the database cost and usually fills the copy. That win costs you **invalidation** (knowing when the copy went stale) and **stampede** (the copy expires and every request hits the database at once). The cache is a temporary copy; the database remains the source of truth.
 
 Ask how stale an answer is acceptable, and what the page shows when the cache is empty. [APIs](/learn/engineering/apis) walks the HTTP headers for this path.
 
@@ -360,7 +374,7 @@ The gain is decoupling: email being slow does not block the join response. The c
 - **Prefer events when:** several independent jobs must react to one fact, and the user can accept a short delay on the side paths.
 - **Avoid events when:** the user is waiting on the result of the downstream work in the same request (checkout confirmation, permission check).
 
-Ask in the room: which of the four forces is pushing us, load, latency, blast radius, or team throughput? If you cannot name it, stay with the simpler style.
+which of the four forces is pushing us, load, latency, blast radius, or team throughput? If you cannot name it, stay with the simpler style.
 
 ## Copying and splitting data
 
@@ -459,11 +473,11 @@ There is no universal right answer. There is a freshness rule per path:
 - A lesson catalog, a feed, or "how many people joined today?" can lag by seconds. That is **eventual consistency**: copies catch up, and the product is honest about the delay.
 - Analytics can lag by minutes or hours if the promise is a daily number, not a live ticker.
 
-A near miss is applying feed-level lag to checkout: the confirmation page and the charge disagree, and support cannot tell which is true. Picture sticky notes on different desks; decide which desks must get the new note before the user moves on.
+A near miss is applying feed-level lag to checkout: the confirmation page and the charge disagree, and support cannot tell which is true. Name which screens must see the write before the user moves on, and which may lag.
 
 For instance, take a ride-hailing ping. The driver's location on the map can be a second behind. The charge at drop-off cannot. Same company, two freshness rules.
 
-Ask in the room: after this write, which screens must see it, and how stale may the others be? If you cannot answer, you will fight lag in production and call it a database bug.
+after this write, which screens must see it, and how stale may the others be? If you cannot answer, you will fight lag in production and call it a database bug.
 
 ## Moving data
 
@@ -534,7 +548,7 @@ CDC is how you add a derived store without rewriting every write path. The cost 
 - **Prefer CDC when:** the application already writes the truth to a database, and several consumers need the same facts.
 - **Avoid CDC when:** the event has meaning the row does not (a "user intended to invite a teammate" that never became a row), or you do not yet have a consumer that would use it.
 
-Ask in the room: who is allowed to be late, and by how much? If the answer is "nobody," you do not have a pipeline yet. You have a second write on the click path.
+who is allowed to be late, and by how much? If the answer is "nobody," you do not have a pipeline yet. You have a second write on the click path.
 
 ## Operating the promise
 
@@ -592,7 +606,7 @@ A **paved road** is the default way to do a job (deploy, log, authenticate) that
 - **Prefer a shared multi-tenant platform when:** the job is the same across teams and you can name isolation and quota rules.
 - **Avoid forcing a platform when:** two teams do not share a job, or you cannot staff the on-call and the migration.
 
-Ask in the room: who is the customer of this service, what do they do after a 500, and what would make them bypass us?
+who is the customer of this service, what do they do after a 500, and what would make them bypass us?
 
 ## Running the design review
 

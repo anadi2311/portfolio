@@ -1,6 +1,6 @@
 ---
 title: "The stack for the app"
-summary: "A stack is the toolkit for a product job. Rails, MERN, FastAPI, Spring Boot, Go, and Rust each show up for different shapes of work. This Learn site bought Next.js and Fumadocs so one person can teach and ship content fast."
+summary: "A stack is the toolkit for a product job. Rails, MERN, FastAPI, Spring Boot, Go, and Rust each show up for different shapes of work. This Learn site bought Next.js (Node process for pages and APIs) and Fumadocs so one person can teach and ship content fast."
 audience: Both
 status: published
 order: 4
@@ -56,7 +56,7 @@ Laravel (PHP) and Django (Python) sit in the same neighborhood: batteries-includ
 
 ### MERN and the JavaScript full stack
 
-**MERN** means MongoDB, Express, React, Node.js: a JavaScript story from the browser to the server. In practice, many teams now say "JS full stack" and mean **React** (or Next.js) on the front, **Node** on the server, and **Postgres** instead of Mongo for anything relational. The shared idea is one language across the UI and the API, and a huge hiring pool.
+**MERN** means MongoDB, Express, React, Node.js: a JavaScript story from the browser to the server. **Node.js** is the program that runs JavaScript on a server (or your laptop), not inside the visitor's tab. **Express** is a thin library that sits on Node and maps HTTP URLs to handler functions. In practice, many teams now say "JS full stack" and mean **React** (or Next.js) on the front, **Node** on the server, and **Postgres** instead of Mongo for anything relational. The shared idea is one language across the UI and the API, and a huge hiring pool.
 
 This is the default for a lot of startups building interactive web apps: dashboards, collaboration tools, consumer sites with rich clients. **Next.js** sits in this family. It gives you a structured way to choose *where* each page becomes HTML.
 
@@ -168,6 +168,19 @@ Crypto surfaces need different languages than a content MVP. **Solidity** is the
 | **Tailwind CSS** | Style without a second design-system repo in v1 |
 | **Fumadocs** | Learn chrome and MDX pipeline so curriculum files become routes |
 | **Poppins** (Latin + Devanagari) | Readable body type; Hindi can land later without a second display face |
+
+How this Next app is shaped in production: `output: "standalone"` in `next.config.ts`, then a **Node.js** process (`node server.js`) serves both `page.tsx` routes (HTML) and `src/app/api/**/route.ts` (JSON). That is not a static-only brochure.
+
+```text
+This specimen's kitchen (one Node process):
+
+  Browser ──GET /learn/...──► page.tsx  ──► HTML
+  Browser ──POST /api/...──► route.ts  ──► JSON
+                     │
+                     └─► Postgres / Redis (server-side only)
+```
+
+[Frontend](/learn/engineering/frontend) walks the browser trip, what Node is, and when this site uses SSG vs server work. [APIs](/learn/engineering/apis) walks how `route.ts` maps to URLs inside that same process, and when the same clap jobs would move to a **separate NestJS** (or similar) API server instead.
 
 This is the JavaScript full-stack neighborhood, tilted toward **content and teaching**, not toward a MERN tutorial that starts with Mongo for its own sake. Lessons are files. The waitlist is a public form. Login, highlights, and comments are live; [auth](/learn/engineering/auth-identity) owns that path, and [data](/learn/engineering/data-and-databases) owns how durable records sit. Anonymous claps use Redis. Lesson events at volume belong with [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store). Deploy for real belongs with platform and CI lessons.
 

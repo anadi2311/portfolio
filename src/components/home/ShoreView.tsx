@@ -9,13 +9,14 @@ import * as THREE from "three";
 import { shoreClock, shoreSmooth } from "./shore-clock";
 
 const NIGHT = {
-  skyTop: new THREE.Color("#020814"),
-  skyLow: new THREE.Color("#0a3268"),
-  water: new THREE.Color("#0e4a86"),
-  fog: new THREE.Color("#071e3a"),
-  hemiSky: new THREE.Color("#1a5ea8"),
-  hemiGround: new THREE.Color("#0a1c28"),
-  horizon: new THREE.Color(0.04, 0.13, 0.3),
+  // Steady dark night (the look after the old first-swing flash). Ambient never rides the beam.
+  skyTop: new THREE.Color("#0a1c38"),
+  skyLow: new THREE.Color("#1a4a88"),
+  water: new THREE.Color("#1c5c9e"),
+  fog: new THREE.Color("#0e2c4c"),
+  hemiSky: new THREE.Color("#2a78c8"),
+  hemiGround: new THREE.Color("#142838"),
+  horizon: new THREE.Color(0.08, 0.22, 0.45),
 };
 const LIT = {
   skyTop: new THREE.Color("#4a2f62"),
@@ -29,8 +30,8 @@ const LIT = {
 };
 
 const ROCK_AT = new THREE.Vector2(2.72, -0.05);
-/** Low evening sun: just over 1 so bloom catches the core while tone mapping keeps its colour. */
-const SUN_HOT = new THREE.Color(1.75, 0.64, 0.2);
+/** Low evening sun: well over the sky so bloom catches the disc and it reads against the haze. */
+const SUN_HOT = new THREE.Color(2.6, 1.45, 0.62);
 /** Water plane height and half its depth: the sea's far edge is the horizon the sun sits on. */
 const SEA_Y = 0.14;
 const SEA_HALF_DEPTH = 24;
@@ -409,26 +410,47 @@ const skyFrag = /* glsl */ `
     vec3 dir = normalize(vDir);
     float h = dir.y;
     float up = smoothstep(-0.08, 0.78, h);
-    vec3 night = mix(vec3(0.03, 0.14, 0.34), vec3(0.02, 0.05, 0.14), up);
-    // Sunset: warm horizon, rose-violet vault.
+    vec3 night = mix(vec3(0.07, 0.22, 0.45), vec3(0.04, 0.1, 0.26), up);
     vec3 day = mix(vec3(0.98, 0.52, 0.28), vec3(0.28, 0.2, 0.42), up);
     vec3 col = mix(night, day, uExposure);
     float horizon = exp(-pow(h * 2.8, 2.0));
     vec3 duskBand = vec3(1.0, 0.42, 0.18);
-    vec3 nightBand = vec3(0.03, 0.1, 0.22);
-    col += mix(nightBand, duskBand, uExposure) * horizon * mix(0.12, 0.42, uExposure);
+    vec3 nightBand = vec3(0.08, 0.18, 0.36);
+    col += mix(nightBand, duskBand, uExposure) * horizon * mix(0.28, 0.42, uExposure);
     // Soft magenta lift just above the sun line.
     float belt = exp(-pow((h - 0.08) * 5.5, 2.0));
     col += vec3(0.55, 0.18, 0.32) * belt * uExposure * 0.22;
-    // Evening sun scattered through haze: a wide amber halo hugging the horizon,
-    // a tighter golden corona, and a hot core the disc sits in.
+    // Evening sun scattered through haze: a wide amber halo hugging the horizon and a
+    // tighter corona. Kept soft — a hot sky core blew out to the disc's brightness and hid it.
     float toSun = max(dot(dir, uSunDir), 0.0);
     float hug = exp(-pow(max(h, 0.0) * 6.0, 2.0));
     // Low green keeps the haze under the bloom threshold: amber glow, not a yellow blowout.
-    col += vec3(0.9, 0.22, 0.06) * pow(toSun, 6.0) * hug * 0.3 * uSunAmt;
-    col += vec3(1.0, 0.3, 0.08) * pow(toSun, 30.0) * 0.16 * uSunAmt;
-    col += vec3(1.0, 0.42, 0.14) * pow(toSun, 400.0) * 0.22 * uSunAmt;
+    col += vec3(0.9, 0.22, 0.06) * pow(toSun, 6.0) * hug * 0.14 * uSunAmt;
+    col += vec3(1.0, 0.3, 0.08) * pow(toSun, 30.0) * 0.07 * uSunAmt;
     gl_FragColor = vec4(toLinear(col), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+const GERSTNER_N = /* glsl */ `
+  vec3 gerstnerN(vec2 xz, vec2 dir, float steep, float length, float speed, float t) {
+    float k = 6.2831853 / length;
+    float c = sqrt(9.8 / k);
+    vec2 d = normalize(dir);
+    float f = k * (dot(d, xz) - c * speed * t);
+    float wa = steep;
+    return vec3(-d.x * wa * cos(f), 1.0, -d.y * wa * cos(f));
+  }
+  // Swell normal per pixel: per-vertex normals showed the mesh grid through the shading.
+  vec3 swellNormal(vec2 xz, float t) {
+    vec3 n = gerstnerN(xz, vec2(0.9, 0.12), 0.045, 16.0, 0.16, t);
+    n += gerstnerN(xz, vec2(-0.25, 0.95), 0.032, 9.1, 0.24, t + 4.2);
+    n += gerstnerN(xz, vec2(0.6, -0.75), 0.024, 5.7, 0.37, t + 1.6);
+    n += gerstnerN(xz, vec2(-0.85, -0.3), 0.018, 3.4, 0.51, t + 7.1);
+    n += gerstnerN(xz, vec2(0.2, 0.35), 0.012, 2.1, 0.68, t + 2.4);
+    // Wave space runs along the plane's local xy; world z is local -y.
+    return vec3(n.x, 1.0, -n.z);
   }
 `;
 
@@ -436,6 +458,7 @@ const waterVert = /* glsl */ `
   uniform float uTime;
   varying vec3 vWorld;
   varying float vHeight;
+  varying vec2 vWave;
 
   vec3 gerstner(vec2 xz, vec2 dir, float steep, float length, float speed, float t) {
     float k = 6.2831853 / length;
@@ -445,16 +468,6 @@ const waterVert = /* glsl */ `
     float a = steep / k;
     return vec3(d.x * (a * cos(f)), a * sin(f), d.y * (a * cos(f)));
   }
-  vec3 gerstnerN(vec2 xz, vec2 dir, float steep, float length, float speed, float t) {
-    float k = 6.2831853 / length;
-    float c = sqrt(9.8 / k);
-    vec2 d = normalize(dir);
-    float f = k * (dot(d, xz) - c * speed * t);
-    float wa = steep;
-    return vec3(-d.x * wa * cos(f), 1.0, -d.y * wa * cos(f));
-  }
-
-  varying vec3 vNormal;
 
   void main() {
     vec3 p = position;
@@ -465,13 +478,7 @@ const waterVert = /* glsl */ `
     g += gerstner(xz, vec2(0.6, -0.75), 0.024, 5.7, 0.37, t + 1.6);
     g += gerstner(xz, vec2(-0.85, -0.3), 0.018, 3.4, 0.51, t + 7.1);
     g += gerstner(xz, vec2(0.2, 0.35), 0.012, 2.1, 0.68, t + 2.4);
-    vec3 n = gerstnerN(xz, vec2(0.9, 0.12), 0.045, 16.0, 0.16, t);
-    n += gerstnerN(xz, vec2(-0.25, 0.95), 0.032, 9.1, 0.24, t + 4.2);
-    n += gerstnerN(xz, vec2(0.6, -0.75), 0.024, 5.7, 0.37, t + 1.6);
-    n += gerstnerN(xz, vec2(-0.85, -0.3), 0.018, 3.4, 0.51, t + 7.1);
-    n += gerstnerN(xz, vec2(0.2, 0.35), 0.012, 2.1, 0.68, t + 2.4);
-    // Wave space runs along the plane's local xy; world z is local -y.
-    vNormal = normalize(vec3(n.x, 1.0, -n.z));
+    vWave = xz;
     p.x += g.x;
     p.y += g.z;
     p.z += g.y;
@@ -484,6 +491,7 @@ const waterVert = /* glsl */ `
 
 const waterFrag = /* glsl */ `
   ${TO_LINEAR}
+  ${GERSTNER_N}
   uniform float uTime;
   uniform float uExposure;
   uniform vec3 uNight;
@@ -499,21 +507,29 @@ const waterFrag = /* glsl */ `
   uniform float uBeamAmt;
   varying vec3 vWorld;
   varying float vHeight;
-  varying vec3 vNormal;
+  varying vec2 vWave;
 
   // Fine chop the big swells can't carry: it breaks the sun into glitter.
+  // Directions sit off-axis and never parallel, so crossings don't line up into a lattice.
+  vec2 chop(vec2 p, vec2 d, float f, float s, float t) {
+    return d * cos(dot(d, p) * f + t * s);
+  }
   vec3 ripple(vec2 p, float t) {
-    vec2 a = vec2(
-      sin(p.x * 7.1 + t * 1.3) + sin(p.y * 9.3 - t * 1.7) * 0.6 + sin((p.x + p.y) * 13.7 + t * 2.1) * 0.35,
-      cos(p.y * 6.7 - t * 1.1) + cos(p.x * 10.9 + t * 1.9) * 0.6 + cos((p.x - p.y) * 15.1 - t * 2.4) * 0.35
-    );
-    return vec3(a.x, 0.0, a.y) * 0.075;
+    vec2 g = chop(p, vec2(0.956, 0.292), 6.3, 1.3, t) * 0.05;
+    g += chop(p, vec2(0.326, 0.946), 8.9, -1.7, t) * 0.04;
+    g += chop(p, vec2(-0.391, 0.921), 11.7, 2.1, t) * 0.035;
+    g += chop(p, vec2(-0.857, 0.515), 14.9, -2.4, t) * 0.028;
+    g += chop(p, vec2(0.799, 0.602), 19.3, 2.9, t) * 0.022;
+    g += chop(p, vec2(-0.656, 0.755), 7.7, -1.1, t) * 0.045;
+    return vec3(g.x, 0.0, g.y);
   }
 
   void main() {
     vec3 deep = mix(uNight, uLit, uExposure);
     float crest = smoothstep(-0.03, 0.04, vHeight);
-    vec3 col = mix(deep * 0.62, deep * 1.12, crest);
+    // Night keeps more of the base blue so the sea is readable; day still deepens troughs.
+    float trough = mix(0.78, 0.62, uExposure);
+    vec3 col = mix(deep * trough, deep * 1.12, crest);
     // Soft gold kiss on wave tops under sunset — not a red wash on the whole sea.
     vec3 duskGlint = vec3(1.0, 0.72, 0.48);
     col = mix(col, mix(col, duskGlint, 0.35), crest * uExposure * 0.28);
@@ -522,8 +538,10 @@ const waterFrag = /* glsl */ `
     float fleck = sin(vWorld.x * 2.4 + uTime * 0.6) * sin(vWorld.z * 1.8 - uTime * 0.45);
     col = mix(col, deep * 1.35, shore * smoothstep(0.2, 0.85, fleck * 0.5 + 0.5) * 0.22);
 
-    vec3 N = normalize(vNormal + ripple(vWorld.xz, uTime));
     vec3 V = normalize(cameraPosition - vWorld);
+    // Chop thins out with distance: far ripples go sub-pixel and shimmer into moire.
+    float chopFade = mix(1.0, 0.3, smoothstep(10.0, 34.0, length(cameraPosition - vWorld)));
+    vec3 N = normalize(normalize(swellNormal(vWave, uTime)) + ripple(vWorld.xz, uTime) * chopFade);
     // The far sea mirrors the horizon; the near sea stays deep.
     float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
     col = mix(col, uSky, clamp(fres * 0.6, 0.0, 0.42));
@@ -548,6 +566,8 @@ const waterFrag = /* glsl */ `
     col += vec3(1.0, 0.86, 0.62) * (pool * 0.32 + lampSpec * pool * 3.0) * uBeamAmt;
 
     gl_FragColor = vec4(toLinear(col), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -589,6 +609,8 @@ const starFrag = /* glsl */ `
     float a = smoothstep(0.5, 0.12, d) * vAlpha;
     if (a < 0.01) discard;
     gl_FragColor = vec4(0.97, 0.95, 0.9, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -615,6 +637,8 @@ const moonFrag = /* glsl */ `
     float facing = clamp(vN.z, 0.0, 1.0);
     col *= mix(0.94, 1.0, pow(facing, 0.22));
     gl_FragColor = vec4(toLinear(col), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -628,6 +652,8 @@ const beamFrag = /* glsl */ `
     float fade = exp(-vAlong * 1.7);
     float a = (soft * 0.28 + core * 0.55) * fade * uStrength;
     gl_FragColor = vec4(0.95, 0.9, 0.78, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -751,26 +777,27 @@ function ShoreWorld() {
     return tex;
   }, []);
 
+  // Night defaults (0): a day init flashed a bright sky for a frame before useFrame ran.
   const skyUniforms = useMemo(
     () => ({
-      uExposure: { value: 1 },
+      uExposure: { value: 0 },
       uSunDir: { value: new THREE.Vector3(0, 0.02, -1) },
       uSunAmt: { value: 0 },
     }),
     [],
   );
-  const starUniforms = useMemo(() => ({ uTime: { value: 0 }, uExposure: { value: 1 } }), []);
+  const starUniforms = useMemo(() => ({ uTime: { value: 0 }, uExposure: { value: 0 } }), []);
   const moonUniforms = useMemo(() => ({ uMap: { value: moonMap } }), [moonMap]);
   const waterUniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uExposure: { value: 1 },
+      uExposure: { value: 0 },
       uNight: { value: NIGHT.water },
       uLit: { value: LIT.water },
       uRock: { value: ROCK_AT },
-      uSky: { value: new THREE.Color() },
+      uSky: { value: NIGHT.horizon.clone() },
       uSun: { value: new THREE.Vector3(0, 1, -30) },
-      uSunAmt: { value: 1 },
+      uSunAmt: { value: 0 },
       uMoon: { value: new THREE.Vector3(0, 4, -30) },
       uMoonAmt: { value: 0 },
       uLamp: { value: new THREE.Vector3() },
@@ -854,24 +881,22 @@ function ShoreWorld() {
     if (lanternLight.current) lanternLight.current.intensity = 4 * lamp;
     {
       const shade = 0.48 + 0.52 * e;
-      // Warm the rock faces in sunset light.
       stoneMat.color.setRGB(shade, shade * (0.94 + 0.06 * (1 - e)), shade * (0.88 + 0.12 * (1 - e)));
     }
     if (towerMat.current) towerMat.current.emissiveIntensity = 0.03 + 0.1 * (1 - e);
     if (key.current) {
       key.current.intensity = 0.55 + 0.95 * e;
       key.current.color.copy(keyColor.setRGB(1, 0.72, 0.48).lerp(new THREE.Color("#f4f0e6"), 1 - e));
-      // Follow the setting sun a little — lower and warmer as dusk deepens.
       const sunDrop = 1 - e;
       key.current.position.set(-8 - sunDrop * 2, 10 - sunDrop * 7, 2 + sunDrop * 4);
     }
     if (hemi.current) {
-      hemi.current.intensity = 0.18 + 0.4 * e;
+      hemi.current.intensity = 0.3 + 0.35 * e;
       hemi.current.color.copy(hemiSky.copy(NIGHT.hemiSky).lerp(LIT.hemiSky, e));
       hemi.current.groundColor.copy(hemiGround.copy(NIGHT.hemiGround).lerp(LIT.hemiGround, e));
     }
     if (fill.current) {
-      fill.current.intensity = 0.1 + 0.22 * e;
+      fill.current.intensity = 0.18 + 0.2 * e;
       fill.current.color.copy(fillColor.set("#c5d4e0").lerp(new THREE.Color("#ff9a6a"), e));
     }
     if (stars.current) {
@@ -883,7 +908,7 @@ function ShoreWorld() {
       state.scene.fog.color.copy(fogColor);
     }
     state.gl.setClearColor(fogColor, 1);
-    state.gl.toneMappingExposure = 0.78 + 0.28 * e;
+    state.gl.toneMappingExposure = 0.92 + 0.22 * e;
     const aspect = state.size.width / Math.max(1, state.size.height);
     const portrait = aspect < 0.9;
     const pan = shoreSmooth(0.12, 0.5, j);
@@ -918,11 +943,12 @@ function ShoreWorld() {
       // A low sun on the sea's far edge. The water plane hides its lower part, so it sits
       // on the horizon instead of floating; it sinks fully behind it for night.
       const far = 50;
-      const radius = far * (portrait ? 0.022 : 0.018);
+      const radius = far * (portrait ? 0.026 : 0.022);
       const seaEdge = Math.max(8, cam.position.z + SEA_HALF_DEPTH);
       const horizonDrop = ((cam.position.y - SEA_Y) / seaEdge) * far;
       const horizonY = cam.position.y - horizonDrop;
-      const yUp = horizonY + radius * 0.6;
+      // Most of the disc clears the swell line; the water still clips its lower edge.
+      const yUp = horizonY + radius * 0.85;
       const yDown = horizonY - radius * 1.4;
       const halfW = Math.tan(THREE.MathUtils.degToRad(15)) * far * aspect;
       sunRig.current.position.copy(cam.position).addScaledVector(viewDir, far);
@@ -964,26 +990,26 @@ function ShoreWorld() {
     if (moonRig.current) wu.uMoon.value.copy(moonRig.current.position);
     wu.uMoonAmt.value = rise * (1 - e * 0.8);
 
-    // The lamp's glare when the beam swings round to face you: the moment the shore turns.
+    // Cone on the water only — keep wash/glare low so the vault does not brighten with the swing.
     if (beamRig.current) beamRig.current.getWorldPosition(lampWorld);
     wu.uLamp.value.copy(lampWorld);
     coneDir.set(beamDir.x, 0, beamDir.z).normalize();
     wu.uBeam.value.set(coneDir.x, coneDir.z);
     const landed = 1 - shoreSmooth(0.02, 0.3, j);
-    wu.uBeamAmt.value = lamp * landed * (1 - 0.75 * shoreClock.onWords);
+    wu.uBeamAmt.value = 0.35 * lamp * landed * (1 - 0.75 * shoreClock.onWords);
     toCam.copy(cam.position).sub(lampWorld).setY(0).normalize();
     const facing = Math.max(0, coneDir.dot(toCam));
-    const glare = Math.pow(facing, 18) * landed * lamp * (1 - 0.85 * shoreClock.onWords);
+    const glare = Math.pow(facing, 22) * landed * lamp * (1 - 0.9 * shoreClock.onWords) * 0.2;
     if (flare.current) {
       const mat = flare.current.material as THREE.SpriteMaterial;
-      mat.opacity = 0.18 * lamp + 0.82 * glare;
-      const s = 0.5 + 3.2 * glare;
+      mat.opacity = 0.08 * lamp + 0.35 * glare;
+      const s = 0.4 + 1.4 * glare;
       flare.current.scale.set(s, s, 1);
     }
     if (streak.current) {
       const mat = streak.current.material as THREE.SpriteMaterial;
-      mat.opacity = 0.9 * glare;
-      streak.current.scale.set(0.4 + 9 * glare, 0.05 + 0.08 * glare, 1);
+      mat.opacity = 0.35 * glare;
+      streak.current.scale.set(0.3 + 4 * glare, 0.04 + 0.05 * glare, 1);
     }
   });
 
@@ -997,11 +1023,11 @@ function ShoreWorld() {
   });
   return (
     <>
-      <fog attach="fog" args={["#e8a878", 20, 46]} />
+      <fog attach="fog" args={["#0e2c4c", 20, 46]} />
       <object3D ref={target} />
-      <hemisphereLight ref={hemi} args={["#ffb888", "#8a4a38", 0.3]} />
-      <directionalLight ref={key} position={[-8, 10, 2]} intensity={0.9} color="#ffb060" />
-      <directionalLight ref={fill} position={[3, 2.5, 9]} intensity={0.2} color="#ff9a6a" />
+      <hemisphereLight ref={hemi} args={["#2a78c8", "#142838", 0.3]} />
+      <directionalLight ref={key} position={[-8, 10, 2]} intensity={0.55} color="#f4f0e6" />
+      <directionalLight ref={fill} position={[3, 2.5, 9]} intensity={0.18} color="#c5d4e0" />
 
       <mesh scale={70}>
         <sphereGeometry args={[1, 32, 20]} />
@@ -1221,17 +1247,17 @@ function ShoreFilm() {
   return (
     <EffectComposer multisampling={4}>
       {/* Threshold sits above the sky so only HDR sources (sun, lamp, glitter) bloom. */}
-      <Bloom mipmapBlur luminanceThreshold={1.05} luminanceSmoothing={0.25} intensity={0.9} radius={0.62} />
+      <Bloom mipmapBlur luminanceThreshold={1.15} luminanceSmoothing={0.25} intensity={0.55} radius={0.5} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <Vignette offset={0.32} darkness={0.48} />
+      <Vignette offset={0.28} darkness={0.32} />
       <Noise premultiply opacity={0.14} />
     </EffectComposer>
   );
 }
 
 export function ShoreView() {
-  // Weak GPUs drop the film pass and resolution before they drop frames.
-  const [film, setFilm] = useState(true);
+  // Weak GPUs drop resolution before they drop frames. The film pass stays: it owns tone
+  // mapping and MSAA, so dropping it recoloured the lamp and aliased the horizon.
   const [dpr, setDpr] = useState(1.5);
   return (
     <Canvas
@@ -1246,26 +1272,24 @@ export function ShoreView() {
       dpr={dpr}
       camera={{ position: [-1.7, 1.62, 13.4], fov: 30, near: 0.1, far: 90 }}
       gl={{
-        antialias: !film,
+        antialias: false,
         alpha: false,
         powerPreference: "high-performance",
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.08,
+        toneMappingExposure: 0.92,
+      }}
+      onCreated={({ gl, scene }) => {
+        gl.setClearColor(NIGHT.fog, 1);
+        scene.fog = new THREE.Fog(NIGHT.fog.getHex(), 20, 46);
       }}
     >
       <PerformanceMonitor
-        onDecline={() => {
-          if (dpr > 1) setDpr(1);
-          else setFilm(false);
-        }}
+        onDecline={() => setDpr((d) => Math.max(1, d - 0.25))}
         flipflops={2}
-        onFallback={() => {
-          setDpr(1);
-          setFilm(false);
-        }}
+        onFallback={() => setDpr(1)}
       >
         <ShoreWorld />
-        {film ? <ShoreFilm /> : null}
+        <ShoreFilm />
       </PerformanceMonitor>
     </Canvas>
   );

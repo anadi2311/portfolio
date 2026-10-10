@@ -1,4 +1,7 @@
-import type { MDXComponents } from "mdx/types";
+import type { ComponentType } from "react";
+
+/** Diagram map passed into `getMDXComponents` (avoids MDXComponents index clash). */
+type LessonDiagrams = Record<string, ComponentType<any>>;
 
 /**
  * Dynamically load only the diagram components the current lesson uses.
@@ -7,7 +10,7 @@ import type { MDXComponents } from "mdx/types";
  */
 export async function loadLessonDiagrams(
   slugPath: string,
-): Promise<MDXComponents> {
+): Promise<LessonDiagrams> {
   switch (slugPath) {
     case "engineering/data-and-databases":
       return (await import("./data-and-databases")).components;
@@ -23,6 +26,8 @@ export async function loadLessonDiagrams(
       return (await import("./system-design")).components;
     case "engineering/frontend":
       return (await import("./frontend")).components;
+    case "engineering/kubernetes-networking":
+      return (await import("./kubernetes-networking")).components;
     case "product/business-objective":
       return (await import("./business-objective")).components;
     case "product/design-vision-branding":

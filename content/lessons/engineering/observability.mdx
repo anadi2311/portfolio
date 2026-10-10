@@ -8,7 +8,7 @@ order: 16
 
 Jordan Spec taps Clap and gets a spinner. Support asks whether that request failed. You-the-author ask whether tech lessons are finishing. Those are three desks. Mixing them into one spreadsheet is how teams ship a green dashboard and a broken product in the same week.
 
-[APIs](/learn/engineering/apis) already taught **what** to measure: route, status, latency, request ids, service level indicators and objectives (SLIs and SLOs). This lesson owns **where** those signals live and how you chart and page on them. Product starts and finishes stay in Postgres ([data and databases](/learn/engineering/data-and-databases)). Warehouse copies for year-long scans wait for [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store). Cluster scrape YAML waits for platform and the infra repo.
+[APIs](/learn/engineering/apis) already taught **what** to measure: route, status, latency, request ids. Two short names show up in every ops review. An **SLI** (service level indicator) is the number you watch (for example, share of clap POSTs that return success under 400ms). An **SLO** (service level objective) is the promise you freeze for that number (for example, 99% of those POSTs meet the SLI over 30 days). This lesson owns **where** those signals live and how you chart and page on them. Product starts and finishes stay in Postgres ([data and databases](/learn/engineering/data-and-databases)). Warehouse copies for year-long scans wait for [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store). Cluster scrape YAML waits for platform and the infra repo.
 
 This page also **is** a specimen. Key Learn API routes emit structured JSON logs (for Loki), Prometheus metrics on `GET /api/metrics`, and optional Sentry errors when you set free-tier env vars. Grafana Cloud is the Neon-shaped host: managed Loki, Prometheus, and Grafana UI without running those boxes on your laptop.
 
@@ -35,9 +35,28 @@ For instance, take Monday morning. You open Grafana. Clap API p95 looks fine. Fi
 | Metric | How many requests, errors, p95? | Prometheus in process → `/api/metrics` and/or remote write → Grafana |
 | Error | Where did the exception throw? | Sentry (when `SENTRY_DSN` is set) |
 
-Good tech PMs freeze which desk answers which review question. Bad tech PMs treat a green API chart as proof the wedge is working.
+```text
+One clap POST can feed four desks (different questions):
 
-Ask in the room: if Support has one request id, which desk do they open? If you ask "are finishes rising?", which desk?
+  Browser ──POST /api/.../reactions──► Next.js
+                              │
+              ┌───────────────┼───────────────┐
+              ▼               ▼               ▼
+         Postgres        JSON log line    Prometheus
+      (product event)      → Loki         counters
+                              │               │
+                              └───────┬───────┘
+                                      ▼
+                                   Grafana
+                              (charts + alerts)
+                                      +
+                                   Sentry
+                              (stack if it threw)
+```
+
+Pick which desk answers which review question before the meeting starts. A green API chart is not proof the wedge is working.
+
+if Support has one request id, which desk do they open? If you ask "are finishes rising?", which desk?
 
 ## The stack names
 
@@ -66,7 +85,7 @@ Four products show up in every design review. They are tools for different jobs,
 | Grafana | Dashboards and alert rules | Can we see and page on the promise? |
 | Sentry | Exceptions | Which stack broke for which release? |
 
-Ask in the room: which tool would you refuse to buy first if the budget only covers two?
+which tool would you refuse to buy first if the budget only covers two?
 
 ## Specimen: this site and Grafana Cloud
 
@@ -86,7 +105,7 @@ Env names live in `.env.template` (`GRAFANA_WRITE_TOKEN` / `GRAFANA_READ_TOKEN`,
 
 **Product events stay in Postgres.** `lesson_start` and `lesson_finish` are not Prometheus counters of "HTTP 200." Finish rate is a product question. Chart it from SQL or a warehouse copy, not from API p95.
 
-Ask in the room: if Loki credentials are missing, do claps still work? (Yes. Ops push is best-effort.)
+if Loki credentials are missing, do claps still work? (Yes. Ops push is best-effort.)
 
 ## How this site wires logs and metrics
 
@@ -145,7 +164,7 @@ pushLogToLoki(line, { level: input.status >= 500 ? "error" : "info" });
 - A **counter** (`portfolio_http_requests_total`) that only goes up: how many requests.
 - A **histogram** (`portfolio_http_request_duration_seconds`) that buckets durations so you can ask for p95 later.
 
-**Labels** are tags on each number (`method`, `route`, `status`), like sticky notes on jars so you can ask "only `POST` clap with status 429."
+**Labels** are dimensions on each series (`method`, `route`, `status`) so you can filter: only `POST` clap with status 429.
 
 ```ts
 httpRequests().inc({ method, route, status: String(status) });
@@ -168,7 +187,7 @@ Two exits, both taught here:
 
 After each `recordHttpMetric`, the app schedules a debounced remote write (`src/lib/observability/remote-write.ts`): wait a few seconds, package the registry, POST to the Prometheus remote-write URL with basic auth. Same outbound idea as Loki. Grafana Cloud cannot scrape your `localhost`, so remote write is what fills Prom charts from a laptop.
 
-Ask in the room: which line Support searches by id (log), and which instrument answers "how many clap POSTs in five minutes" (counter)?
+which line Support searches by id (log), and which instrument answers "how many clap POSTs in five minutes" (counter)?
 
 ## Alerts versus charts
 
@@ -185,7 +204,7 @@ Freeze in the ticket:
 
 Grafana Cloud can host alert rules against Prometheus. Cluster Alertmanager → Slack is the later infra path. The PM still owns which routes earn an SLO and a page.
 
-Ask in the room: name one signal that should page tonight, and one that should only email weekly.
+name one signal that should page tonight, and one that should only email weekly.
 
 ## What stays elsewhere
 

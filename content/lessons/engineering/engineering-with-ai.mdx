@@ -10,7 +10,7 @@ Engineers who measure themselves only by how fast they type syntax feel behind. 
 
 Andrej Karpathy (OpenAI co-founder, former Tesla AI director) said he had never felt more behind as a programmer after agents got good enough to take **macro** work: implement a feature, refactor a subsystem, write and fix tests. The unit of work moved. The person who still only ships by hand-typing every line fights the new default.
 
-The craft now is engineering **with** AI tools (Claude Code, Cursor, Codex, and peers) without abandoning judgment. PMs need the same map: you will brief agents the way you brief engineers.
+The craft now is engineering **with** AI tools (Claude Code, Cursor, Codex, and peers) without abandoning judgment. An **agent** here is a coding assistant that can read your repo, edit files, and run commands under your direction, not only chat answers. PMs need the same map: you will brief agents the way you brief engineers.
 
 ## Vibe coding vs agentic engineering
 
@@ -67,9 +67,7 @@ Karpathy's sequence names how the *program* gets written:
 
 In **Software 3.0**, you steer a large language model through context: prompts, files, tools, examples, and project instructions. A **large language model (LLM)** is a model trained to predict and generate text (and, in coding tools, to edit files and call commands). It lives in the vendor's API or a local runtime. Your repo holds the instructions and files you feed it. You are not rewriting the weights for every feature. You are filling the model's working memory for this session. Product data still lives in your database; the model only sees what you put in context.
 
-### Context window and tokens
-
-The **context window** is the model's short-term working memory for one session: how much text it can see at once (your prompt, attached files, tool output, and prior turns). It is not infinite disk and not Postgres. It lives inside each model call. A full window drops older content out of view or fails the call.
+**Context window and tokens.** The **context window** is the model's short-term working memory for one session: how much text it can see at once (your prompt, attached files, tool output, and prior turns). It is not infinite disk and not Postgres. It lives inside each model call. A full window drops older content out of view or fails the call.
 
 That budget is counted in **tokens**: chunks of text the model measures and bills (pieces of words, not always whole words). Fill the window with the right repo map, rules, and checks, and the agent stays on house style. Flood it with noise and the agent degrades. Anthropic's Claude Code docs say the same: context fills fast; performance drops as it fills.
 

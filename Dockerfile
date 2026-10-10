@@ -18,6 +18,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 # Build needs enough heap for fumadocs / Learn MDX (same idea as npm run build locally).
 ENV NODE_OPTIONS="--max-old-space-size=8192"
+# `auth.ts` calls requireDb() at import time while Next collects page data.
+# Without DATABASE_URL the build loads PGlite via require(), which Turbopack
+# breaks ("c is not a function"). A throwaway Postgres URL constructs the
+# client without connecting; real secrets come from --env-file at run time.
+ENV DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build"
+ENV AUTH_SECRET="build-time-placeholder-not-for-runtime"
 RUN npm run build
 
 FROM node:20-alpine AS runner

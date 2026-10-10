@@ -32,9 +32,9 @@ Engineering picks GitHub Actions or another runner. You own blast radius and spe
 - **Who may break production.** Manual SSH deploys do not scale and do not leave an audit trail. Robots + reviews do.
 - **Cost of waiting.** Slow CI that takes forty minutes trains people to skip it. Fast, meaningful checks train people to trust the gate.
 
-Good tech PMs measure themselves by time from "bug filed" to "fix verified on a URL," and by how often a merge reaches users without a page. Bad tech PMs measure themselves by how many workflow logos sit in the README.
+Track time from "bug filed" to "fix verified on a URL," and how often a merge reaches users without someone getting paged. Workflow logos in the README do not measure that.
 
-Ask in the room: if this check is red, may we still merge? If it is green, what have we *not* proved yet?
+if this check is red, may we still merge? If it is green, what have we *not* proved yet?
 
 ## Enough Git to follow a change
 
@@ -50,11 +50,20 @@ For instance, take the highlight **401** bug. Eng creates a **branch** (a named 
 | **Pull request** | Ask to merge a branch; run CI; collect review |
 | **main** | The branch we treat as the source of releases (some teams say `master`; same idea) |
 
+**Git** is the tool that stores those snapshots on your laptop and on GitHub. Think of it as a careful undo history for the whole project, shared with the team.
+
+```text
+main  ──●──●──●──────────────────●──►  (releases come from here)
+             \                  /
+              ●──●──●── PR ──●──┘
+              fix/highlight-401
+```
+
 **Clone / pull / push** in one breath: copy the repo to a laptop (clone), download latest `main` (pull), upload your branch commits to GitHub (push). That is enough for this lesson.
 
 Deep Git (interactive rebase, bisect, submodule puzzles, recovering deleted commits) is deferred on purpose. PMs rarely need it in the review; eng reaches for it when history went sideways. Ask for a dedicated Git craft lesson when that pain shows up in the room.
 
-Ask in the room: which branch will production track, and who is allowed to merge to it?
+which branch will production track, and who is allowed to merge to it?
 
 ## CI, CD, and the nightly cron
 
@@ -105,7 +114,7 @@ For instance, take Jordan's bug. Unit tests will not catch a wrong cookie flag. 
 
 This repo's Actions workflow today runs **lint** and **TypeScript** (`npm run lint`, `npx tsc --noEmit`). That is a real gate. It is not a full ladder. When eng adds unit or E2E jobs, they hang on the same Actions conveyor; the PM still owns acceptance on preview or prod.
 
-Ask in the room: which rung would have caught the last incident, and which rung are we pretending green CI replaces?
+which rung would have caught the last incident, and which rung are we pretending green CI replaces?
 
 ## Specimen: GitHub Actions on this site
 
@@ -174,13 +183,26 @@ CI is one hop. The full path this curriculum maps:
 5. **Build an image.** [Docker](/learn/engineering/docker) packages the app.
 6. **Registry.** Image lands in GHCR (GitHub Container Registry) or similar.
 7. **Cluster sync.** [Argo CD](https://argo-cd.readthedocs.io/) (or host deploy) pulls the new image onto [GKE](/learn/engineering/kubernetes-networking).
-8. **DNS / edge.** Readers hit the load balancer; [platform](/learn/engineering/platform-gcp) and Cloudflare notes own the public name.
+8. **DNS / edge.** Readers hit the load balancer; [CDN, DNS, and the edge](/learn/engineering/cdn-edge) owns the public name (Cloudflare specimen).
 
 This Portfolio MVP may ship to a simpler host first (for example Vercel production from `main`) while the GKE path stays the teaching specimen for later. The PM still freezes: which URL is canonical, who verifies acceptance, and what rollback means (redeploy previous image or revert the merge).
 
 **Helm** is a package manager for Kubernetes: charts that describe deployments, services, and config as versioned templates. Teams use Helm so "install Learn" is not a pile of one-off `kubectl` YAML. You do not need a Helm chart to understand CI. When the cluster path is live, Helm (or plain manifests) sits next to the image tag CD promotes. Deep chart authoring belongs with Kubernetes practice, not as a blocker for green PR checks.
 
-Ask in the room: after merge, what is the first URL a human opens, and how do we roll back if that URL is wrong?
+### Still to teach (CD specimen — outline only)
+
+Full classroom for these bullets ships when the cluster and domains exist. Until then, treat them as the CD half of this map:
+
+- Build image on green `main` → **push registry** (GHCR) with tag = git SHA
+- Auto (or one-click) deploy that SHA to **dev** (`dev.portfolio.app` or equivalent)
+- PM **acceptance** on dev (highlight save, clap, login) — not only green CI
+- **Promote the same SHA** to **prod** (`portfolio.app`); do not rebuild “for production”
+- Separate GitHub Secrets / Secret Manager paths per env; never one shared prod DB for dev traffic
+- Who may press promote; rollback = redeploy previous SHA on prod
+- Optional: richer CI ladder (unit / integration / E2E) on the same Actions conveyor (LATER)
+- Wire to [Kubernetes](/learn/engineering/kubernetes-networking), [Terraform](/learn/engineering/terraform), [platform GCP](/learn/engineering/platform-gcp), and [CDN, DNS, and the edge](/learn/engineering/cdn-edge) for namespaces, infra, land, and DNS
+
+after merge, what is the first URL a human opens, and how do we roll back if that URL is wrong?
 
 ## Operating the conveyor
 

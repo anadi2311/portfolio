@@ -1,0 +1,11 @@
+# Practice ConfigMap for the kind classroom (contrast with Secret portfolio-runtime).
+# Deployment does not mount this object. Apply it so kubectl get/describe can print values safely.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portfolio-classroom
+  labels:
+    app: portfolio
+data:
+  lesson_env: kind
+  public_site_name: Portfolio Learn (classroom)

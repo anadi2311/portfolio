@@ -12,59 +12,21 @@ Jordan Spec can clap a lesson on your laptop with `npm run dev`. Eng's machine h
 
 <Key>Image holds the app. Runtime holds the secrets. Cluster comes after the image works.</Key>
 
-By the end you can:
-
-- tell an **image**, a **container**, and a **registry** apart
-- walk this repo's `Dockerfile` stage by stage and say what each stage is for
-- build and run the image with env vars injected at runtime (not baked into the image)
-- say when Compose is the right local tool, and what Kubernetes will do with the same image later
-
-## What's the problem
+## Why the laptop is not enough
 
 For instance, take a Friday deploy. Eng merges a highlight fix. On the laptop, `npm run build && npm run start` works. On the server, Node is older, a system library is missing, and the process crashes. Support hears "the site is down." The code was fine. The **runtime shape** was not the same.
 
-A **container image** freezes the runtime shape: Node version, OS packages, built Next.js output, the command that starts the server. You build once, run many times. That is the job Docker owns in this classroom.
+A **container image** freezes that shape: Node version, OS packages, built Next.js output, the start command. You build once, run many times. That is Docker’s job here.
 
-Ask in the room: if two machines run "the same repo," what still has to match for Jordan's clap to work?
+Two traps sit next to that story. Someone `COPY .env` into the Dockerfile “so it works,” and the database password ships with every pull. Someone else zips the project including `node_modules` to the server; binaries built for an Apple Silicon Mac fail on Linux, and tonight’s `.env.local` is still mixed into the app bits.
 
-## How a request travels (today vs container)
+So the path is a **Dockerfile** that builds a Linux image, and env vars supplied at **run** time: build the app into the image; inject secrets when the container starts.
 
-**Today on a laptop (dev):**
+## From the browser into the container
 
-1. You run `npm run dev` (or `npm run build && npm run start`).
-2. Node on the Mac starts Next.js.
-3. Browser hits `http://localhost:3000`.
-4. Next reads `DATABASE_URL` and Upstash keys from process env (`.env.local`). Secrets never go to the browser ([data and databases](/learn/engineering/data-and-databases), [auth](/learn/engineering/auth-identity)).
+The product path stays the same: browser → Next → database / Redis. Secrets never go to the browser ([data and databases](/learn/engineering/data-and-databases), [auth](/learn/engineering/auth-identity)).
 
-**After this lesson (same app, container):**
-
-1. You build an **image** from the `Dockerfile` in this repo.
-2. You start a **container** from that image and pass the same env names at **run** time.
-3. Browser still hits `http://localhost:3000` (port published from container to Mac).
-4. Inside the container, Next still calls `process.env.DATABASE_URL`. The values came from `--env-file` or Compose `environment:`, not from a secret file copied into the image layers.
-
-The product path (browser → Next → Neon / Redis) does not change. Only **who provides the Node process** changes: your Mac shell versus a container.
-
-## The hole
-
-Two failure modes show up before teams learn containers.
-
-**Hole A: "works on my machine."** Eng ships source. Prod has a different Node or missing native library. Build passes in CI with one image of the world; the host has another.
-
-**Hole B: secrets in the wrong layer.** Someone `COPY .env` into the Dockerfile "so it works." The image now contains the database password. Anyone who can pull the image can read the secret. Rotating the password means rebuilding and redeploying every copy of that image.
-
-Docker fixes hole A when you run the **same image** everywhere. Hole B is a discipline: **build the app into the image; inject secrets when the container starts.**
-
-## Wrong first idea: zip the laptop
-
-The first idea many people have: copy the whole project folder to the server, including `node_modules`, and run `node server.js`.
-
-The catch is that `node_modules` often contains binaries built for one operating system and CPU. A folder that works on an Apple Silicon Mac can fail on a Linux server. You also still have no clear boundary between "app bits" and "tonight's `.env.local`."
-
-The next wrong idea is baking `.env` into the image. That makes the demo easy and the breach worse.
-
-So we do the boring correct thing: a **Dockerfile** that builds a Linux image, and env vars supplied at **run** time.
-
+What changes is **who provides the Node process**. Today that is `npm run dev` (or build and start) on the Mac, with `.env.local` in process env. After this lesson it is `docker build` then `docker run` with the same env names from `--env-file` or Compose. The browser still hits `localhost:3000` (published from the container). Next still reads `process.env.DATABASE_URL`. Nothing secret is baked into image layers. [Frontend](/learn/engineering/frontend) defines that process; here you freeze it into an image.
 ## Image, container, registry
 
 | Word | What it is | On this specimen |
@@ -73,9 +35,27 @@ So we do the boring correct thing: a **Dockerfile** that builds a Linux image, a
 | **Container** | A running instance of an image (process + filesystem view + network). | `docker run … portfolio:local` |
 | **Registry** | A place that stores tagged images so other machines can pull them. | Later: GHCR; today you can keep the image only on your Docker Desktop |
 
-Tag images with something that points at git (for example a short commit SHA), not only `latest`. `latest` moves; a SHA pin tells you which code is running.
+Tag images with something that points at git (for example a short commit SHA). Prefer that over `latest`: `latest` moves; a SHA pin tells you which code is running.
 
-**Mental model:** the image is a sealed appliance. The container is turning that appliance on. The registry is the warehouse that shelves appliances for other machines.
+Picture the image as a sealed appliance, the container as turning that appliance on, and the registry as the warehouse that shelves appliances for other machines.
+
+```text
+Dockerfile
+  |
+  |  docker build
+  v
+Image (recipe frozen on disk)
+  |
+  |  docker run
+  v
+Container = one running Node process
+(+ its own filesystem view)
+  |
+  v
+Browser -> localhost:3000 -> Next.js
+```
+
+A container is still “one process of our app” in product terms ([Frontend](/learn/engineering/frontend)). Docker’s job is to make that process’s OS and Node version match everywhere, not to invent a second website.
 
 ## Walk the Dockerfile
 
@@ -161,7 +141,7 @@ If you omit `--env-file` and have no env in the shell, the app may fall back to 
 | `--env-file .env.local` | Inject runtime secrets (file stays on the host) |
 | `--rm` | Remove the container filesystem when it exits |
 
-Ask in the room: after a successful run, where did `DATABASE_URL` live (image layer vs process env), and who can read it?
+After a successful run, say where `DATABASE_URL` lived (image layer vs process env), and who can read it.
 
 ## Compose for local multi-service testing
 
@@ -189,7 +169,7 @@ Before you schedule pods, the coach checklist is short:
 4. No `.env` in the image (`docker history` / review Dockerfile + `.dockerignore`).
 5. You can name the tag you would push to a registry (SHA), even if you have not pushed yet.
 
-[Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) takes that image onto kind or k3s, then later GKE. [Terraform](/learn/engineering/terraform) and [platform GCP](/learn/engineering/platform-gcp) own cloud accounts, DNS, and Secret Manager. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) already mapped ticket → image → cluster; this lesson filled the image hop.
+[Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) takes that image onto kind or k3s, then later GKE (and **dev vs prod** namespaces). [Terraform](/learn/engineering/terraform) and [platform GCP](/learn/engineering/platform-gcp) own cloud accounts, DNS (`dev.` vs apex), and Secret Manager. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) maps ticket → image → registry → deploy dev → promote prod; this lesson filled the image hop.
 
 **Product decision**
 

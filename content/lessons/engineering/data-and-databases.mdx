@@ -121,13 +121,13 @@ Browser → Next.js route → server env vars → Postgres (ledger) + Redis (cac
 
 **Environment variables** are named values the process reads at runtime (`DATABASE_URL`, Upstash URL and token). The app code expects those names. How you *fill* them changes by environment: on a laptop you set them for local `next dev`; on a real deploy you inject them from a secret store so they never sit in git.
 
-For instance, take a Docker image of this app on Kubernetes (GKE). The connection string lives in **Google Secret Manager**. An **External Secrets** controller copies it into a Kubernetes Secret. The Deployment mounts that Secret as env vars into the container. Next.js still calls `process.env.DATABASE_URL`. The browser never sees the value. That inject path (Terraform for cloud resources, Helm chart for `ExternalSecret` + `envFrom`, Argo for sync) is the production pattern we will walk in [Platform and cloud land](/learn/engineering/platform-cloud), [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd), and [Docker](/learn/engineering/docker). This lesson only needs you to lock the names and the rule: secrets stay on the server.
+For instance, take a Docker image of this app on Kubernetes (GKE). The connection string lives in **Google Secret Manager**. An **External Secrets** controller copies it into a Kubernetes Secret. The Deployment mounts that Secret as env vars into the container. Next.js still calls `process.env.DATABASE_URL`. The browser never sees the value. That inject path (Terraform for cloud resources, Helm chart for `ExternalSecret` + `envFrom`, Argo for sync) is the production pattern we will walk in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud), [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd), and [Docker](/learn/engineering/docker). This lesson only needs you to lock the names and the rule: secrets stay on the server.
 
 **What you set up once (PM-visible checklist)**
 
 | Store | Setup outside the repo | Env vars the app reads | Who owns inject / host craft |
 |---|---|---|---|
-| Postgres | Create a Neon (or other) project; copy the connection string | `DATABASE_URL=postgresql://…` | [Platform and cloud land](/learn/engineering/platform-cloud) + Helm/K8s for Secret Manager → pod env; this lesson for the app wire |
+| Postgres | Create a Neon (or other) project; copy the connection string | `DATABASE_URL=postgresql://…` | [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) + Helm/K8s for Secret Manager → pod env; this lesson for the app wire |
 | Redis | Create an Upstash database; copy REST URL + token | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Same inject path; self-host Redis is a later platform topic |
 | Local demo DB | Nothing cloud | Leave `DATABASE_URL` unset → PGlite | Classroom only |
 
@@ -532,7 +532,7 @@ What you decide as the contract between eng and analytics:
 |---|---|---|
 | Publication tables | `portfolio_cdc` on start / finish / reaction / visit / highlight | Finish rate chart empty while product works |
 | Topic naming | prefix `portfolio` → `portfolio.public.lesson_finish` | ClickHouse listens to a topic nobody writes |
-| Warehouse land | database `raw`, MergeTree keyed like Postgres PKs | Double-count after Kafka retry |
+| Warehouse tables | database `raw`, MergeTree keyed like Postgres PKs | Double-count after Kafka retry |
 | Freshness | seconds to minutes OK for author charts | Support treats Superset as live clap UI |
 
 **Cast of parts (same clap, different jobs).** Names collide in hallway talk. Keep these four jobs distinct:
@@ -770,7 +770,7 @@ Pause stops WAL follow; Neon product writes still succeed. New Neon rows do **no
 
 `op`: `c` create, `u` update, `d` delete, `r` snapshot read. Deletes put the old row in `before` and leave `after` null. This specimen’s materialized views keep `c` / `r` / `u` and skip empty `after`.
 
-**ClickHouse raw land.** Pattern per table under `clickhouse/init/`:
+**ClickHouse raw tables.** Pattern per table under `clickhouse/init/`:
 
 1. Durable `ReplacingMergeTree` ordered by the Postgres primary key 
 2. Kafka engine table pulling `portfolio.public.<table>` from `redpanda:9092` 
@@ -1038,7 +1038,7 @@ Point Apache Superset at **`marts.fct_lesson_engagement`**, not at `raw.*`.
 
 **Cost.** Warehouses bill for bytes scanned. A bad `SELECT *` over three years is a finance meeting. Postgres bills for size and disk operations; a missing index is a latency meeting.
 
-**Personal data in the pipe.** Email columns in raw ELT land need access control and retention (personally identifiable information, or PII). Auth already hashed passwords; pipelines must not reintroduce clear text into Slack exports.
+**Personal data in the pipe.** Email columns in raw ELT tables need access control and retention (personally identifiable information, or PII). Auth already hashed passwords; pipelines must not reintroduce clear text into Slack exports.
 
 **Migrations in production.** Prefer a safe sequence: add a nullable column, deploy code that can write both old and new fields, backfill old rows, then remove the old column. Big-bang renames on Friday are how you cancel weekends.
 

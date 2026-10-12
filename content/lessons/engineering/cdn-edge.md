@@ -12,7 +12,7 @@ Coming soon. Outline of what this lesson will teach (no full classroom yet).
 
 - Why a **public name** and a **front door** exist after the image already runs in Docker / on GKE: readers type `portfolio.app`, not a cluster IP
 - **DNS for PMs:** A vs **CNAME**, apex vs `www`, what “point at origin” means, SSL pending / wrong target failure modes
-- What a **CDN** (content delivery network) is, how it differs from Redis and the origin app (reuse the clap / public-bytes story from [APIs](/learn/engineering/apis) and [system design](/learn/engineering/system-design); this lesson owns the **ops front door**)
+- What a **CDN** (content delivery network) is, how it differs from Redis and the origin app (reuse the clap / public-bytes story from [APIs](/learn/engineering/apis) and [system design](/learn/engineering/system-design); this lesson covers the **ops front door**)
 - **Edge** as machines near the reader: DNS + TLS termination + optional cache + coarse WAF. The edge does not rewrite the whole Product in Workers on this specimen
 - Specimen vendor: **Cloudflare** (or similar) in front of the real origin: orange-cloud proxy, certs, cache rules
 - Path picture: Browser → Cloudflare (DNS/TLS/CDN) → load balancer / Ingress → Node (`standalone`) → database / Redis
@@ -42,6 +42,6 @@ Coming soon. Outline of what this lesson will teach (no full classroom yet).
 - Whether a future Workers / Pages adapter ever earns a twin specimen (only if the product chooses edge origin; default remains Node on GKE)
 - Advanced WAF rules, bot scores, and rate limits at the edge vs app+Redis product limits ([APIs](/learn/engineering/apis) keeps the curl-able contract)
 
-Handoff: land and secrets stay on [Platform and cloud land](/learn/engineering/platform-cloud); cluster front door on [Kubernetes](/learn/engineering/kubernetes-networking); promote conveyor on [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd).
+Handoff: cloud accounts and secrets stay on [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud); cluster front door on [Kubernetes](/learn/engineering/kubernetes-networking); promote path on [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd).
 
-Previous: [Platform and cloud land](/learn/engineering/platform-cloud). Next: [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd).
+Previous: [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud). Next: [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd).

@@ -1,22 +1,22 @@
 ---
-title: Platform and cloud land
-summary: "From a Google account to a billable project, Terraform land, Secret Manager, cost literacy, and a path to a hostname, before Helm and the edge finish the ship."
+title: Cloud accounts, Terraform, and secrets
+summary: "From a Google account to a billable project: Terraform, Secret Manager, cost literacy, and a path to a hostname, before CI/CD and the edge finish the ship."
 audience: Both
 status: published
 order: 12
 ---
 
-For instance, take Maya after [Kubernetes](/learn/engineering/kubernetes-networking). On kind she can run the Portfolio Docker image, prove replicas, and open Learn behind Ingress. That cluster lives on her laptop. Strangers still have no durable **land**: who pays the cloud bill, which project is prod, where secrets live, and which public name (or temporary name) points at a load balancer.
+For instance, take Maya after [Kubernetes](/learn/engineering/kubernetes-networking). On kind she can run the Portfolio Docker image, prove replicas, and open Learn behind Ingress. That cluster lives on her laptop. Strangers still cannot reach a durable public site: who pays the cloud bill, which project is prod, where secrets live, and which public name (or temporary name) points at a load balancer.
 
-This lesson owns that land. The narrative tool is **gcloud** (the Google Cloud command-line tool) and **GCP** (Google Cloud Platform), because this specimen uses GCP free-trial credits. The same jobs exist on AWS or Azure under different product names. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) still owns the conveyor that puts an image tag on the cluster. [CDN, DNS, and the edge](/learn/engineering/cdn-edge) owns deep DNS and Cloudflare. Here you learn accounts, hierarchy, cost, Terraform, Secret Manager, and how to reach a URL before you own a polished domain.
+This page covers those cloud account and infrastructure decisions. We use **gcloud** (the Google Cloud command-line tool) and **GCP** (Google Cloud Platform) because this specimen uses GCP free-trial credits. The same jobs exist on AWS or Azure under different product names. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) covers putting an image tag on the cluster. [CDN, DNS, and the edge](/learn/engineering/cdn-edge) covers deep DNS and Cloudflare. Here you learn accounts, hierarchy, cost, Terraform, Secret Manager, and how to reach a URL before you own a polished domain.
 
-<Key>Declare land in files. Secrets stay in Secret Manager. The app image stays the same. Who pays and who may apply are product decisions.</Key>
+<Key>Declare cloud resources in files. Secrets stay in Secret Manager. The app image stays the same. Who pays and who may apply are product decisions.</Key>
 
 ## Why the cloud account is a product choice
 
 Maya can keep shipping on a laptop forever. Readers never get a URL. Or she can rent machines from a cloud, put the site on a platform-as-a-service host, or buy racks in a data center. Each choice changes cost, speed, and who gets paged at 2 a.m.
 
-A **cloud provider** rents compute, network, and managed services (Kubernetes control plane, secret stores, databases) and bills by use. **GCP**, **AWS**, and **Azure** are the usual three. This classroom uses GCP because a new Google account can start with **free credits** (a time-limited budget Google grants for learning and first projects). Credits are not free forever. When they end, the same resources hit a real card.
+A **cloud provider** rents compute, network, and managed services (Kubernetes control plane, secret stores, databases) and bills by use. **GCP**, **AWS**, and **Azure** are the usual three. This specimen uses GCP because a new Google account can start with **free credits** (a time-limited budget Google grants for learning and first projects). Credits are not free forever. When they end, the same resources hit a real card.
 
 **Platform as a service (PaaS)** means a vendor runs more of the platform for you. You push an app; they give you a URL. **Vercel** is a common PaaS for Next.js sites. You trade cluster control for speed.
 
@@ -27,11 +27,11 @@ Before you compare bills, name what the website is doing. A **static page** is H
 | Place | What you buy | Prefer when | Avoid when |
 |---|---|---|---|
 | **GCP (or AWS / Azure)** | Projects, GKE, Secret Manager, network; pay for what runs | You need a watched cluster, secret store, and credits or an existing cloud footprint | You refuse idle node cost and the app fits a simpler PaaS |
-| **PaaS (for example Vercel)** | Deploy + URL; less cluster land | Mostly static and SSR pages; preview URLs matter more than operating GKE | You need custom VPC peering, long workers, or the same ops story as in-cluster Postgres |
+| **PaaS (for example Vercel)** | Deploy + URL; less cluster ops | Mostly static and SSR pages; preview URLs matter more than operating GKE | You need custom VPC peering, long workers, or the same ops story as in-cluster Postgres |
 | **Bare metal / on-prem** | Hardware + your ops | Scale and compliance force it, and you can staff the floor | A teaching MVP still needs a stranger URL this month |
 | **Laptop only** | Zero bill | Local demos | Anyone outside your Wi‑Fi must use the product |
 
-This specimen chooses **GCP + free credits** for the land classroom, keeps **Neon/Upstash** as managed data stores for low ops cost, and keeps **Vercel** as a later origin option if the hostname should move. The **job** of land (who pays, secrets, private network) stays. The string on the load balancer can change.
+This specimen chooses **GCP + free credits** for the practice labs, keeps **Neon/Upstash** as managed data stores for low ops cost, and keeps **Vercel** as a later origin option if the hostname should move. Someone still has to decide who pays, where secrets live, and how the private network works. The string on the load balancer can change.
 
 ## Accounts, organizations, and projects
 
@@ -103,7 +103,7 @@ Maya owns the spend decisions that matter; eng owns the SKU names:
 gcloud beta billing projects describe YOUR_PROJECT_ID
 ```
 
-Ask in review: what is the monthly ceiling we page on? Who gets the email? What do we turn off first when credits drain, GKE nodes, or an idle load balancer?
+In review, answer: what is the monthly ceiling we page on? Who gets the email? What do we turn off first when credits drain, GKE nodes, or an idle load balancer?
 
 Idle **control plane** and **node** charges on GKE matter more for this specimen than micro-egress on a teaching site. Turn the cluster down when the lab sleeps if the budget is tight.
 
@@ -113,7 +113,7 @@ One path, several lessons:
 
 ```text
 gcloud account + project + billing
-  → Terraform declares land (network, IAM, Secret Manager slots, later GKE)
+  → Terraform declares network, IAM, Secret Manager slots, later GKE
   → Secret values live in Secret Manager (not git)
   → Cluster runs the Portfolio image ([Kubernetes](/learn/engineering/kubernetes-networking);
        promote via [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd))
@@ -131,7 +131,7 @@ gcloud account + project + billing
 
 ## Infrastructure as code with Terraform
 
-Clicking “create cluster” in a console works once. Six months later nobody knows who opened which firewall rule. **Infrastructure as code (IaC)** means the land is declared in files, reviewed like app code, and applied by a tool.
+Clicking “create cluster” in a console works once. Six months later nobody knows who opened which firewall rule. **Infrastructure as code (IaC)** means cloud resources are declared in files, reviewed like app code, and applied by a tool.
 
 **Terraform** is a common IaC tool. You write **.tf** files that describe desired resources. Terraform compares that desire to **state** (what it last applied), shows a **plan**, and on approval runs **apply**.
 
@@ -177,7 +177,7 @@ A **VPC** (virtual private cloud) is the private network for the project. **Subn
 
 Managed **Neon** and **Upstash** stay outside the VPC today so the specimen stays cheap. The app still reads `DATABASE_URL` and Redis URLs. When a team later runs **Cloud SQL** or in-cluster Postgres, the private-network rule from Kubernetes still applies; only the operator changes.
 
-## Secrets on the land
+## Secrets in the cloud
 
 On kind, Maya built a Kubernetes Secret from `.env.local`. That is fine for a laptop lab. On a shared cloud, the system of record for secret **values** should be a managed store.
 
@@ -214,7 +214,7 @@ The **job** is “dev hostname for acceptance.” The **string** is disposable. 
 
 When you own a domain (this product plans **anadi.space**), you create DNS records at the registrar (for example Hostinger) or at a DNS host like Cloudflare: point `dev.anadi.space` and `anadi.space` at the load balancer (or later at a PaaS origin). Deep A vs CNAME, apex rules, and TLS at the edge wait for [CDN, DNS, and the edge](/learn/engineering/cdn-edge). This lesson only decides: separate hostnames for dev and prod, separate secrets, same image SHA.
 
-**Moving the host** later (GKE → Vercel or the reverse) means changing DNS targets and re-checking TLS. The land lesson still matters: billing, IAM, and Secret Manager do not disappear because the front door string moved.
+**Moving the host** later (GKE → Vercel or the reverse) means changing DNS targets and re-checking TLS. Billing, IAM, and Secret Manager still matter after the front door string moves.
 
 ## Practice with gcloud
 
@@ -275,7 +275,7 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 
 <ProductDecision title="GCP with free credits for this classroom">
 
-- **Used in:** learning land with gcloud, Secret Manager, and later a thin GKE lab on a billable project.
+- **Used in:** practice with gcloud, Secret Manager, and later a thin GKE lab on a billable project.
 - **Prefer when:** credits cover the experiment and you need the same shape as many production GCP shops (projects, IAM, GSM, GKE).
 - **Avoid when:** credits are gone and idle nodes would charge a card for a site that fits PaaS.
 
@@ -284,7 +284,7 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 
 - **Used in:** hosts such as Vercel for Next apps that are mostly pages and light SSR, with preview URLs for PRs.
 - **Prefer when:** time-to-URL matters more than operating a cluster, and you accept platform limits.
-- **Avoid when:** you need custom VPC land, long-running workers, or one ops story with in-cluster data stores.
+- **Avoid when:** you need a custom VPC, long-running workers, or one ops story with in-cluster data stores.
 
 </ProductDecision>
 <ProductDecision title="Bare metal or on-prem">
@@ -294,10 +294,10 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 - **Avoid when:** a teaching MVP still lacks a stranger URL.
 
 </ProductDecision>
-<ProductDecision title="Terraform for land">
+<ProductDecision title="Terraform for cloud resources">
 
 - **Used in:** declaring projects’ networks, IAM, Secret Manager slots, and cluster pointers in an infra repo.
-- **Prefer when:** more than one human will touch prod land, or you need plan/apply audit.
+- **Prefer when:** more than one human will change production infrastructure, or you need plan/apply audit.
 - **Avoid when:** you only needed a one-hour sandbox you will delete today and never recreate.
 
 </ProductDecision>
@@ -345,18 +345,18 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 | Workloads, Ingress, kind lab | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) |
 | Image tag, CI, Helm, promote | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) |
 | Real DNS, TLS, CDN, Hostinger → site | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) |
-| What burns after land exists | [Monitoring and observability](/learn/engineering/observability) |
+| What burns after the cloud project exists | [Monitoring and observability](/learn/engineering/observability) |
 
 ## Common mistakes
 
 | Mistake | What goes wrong |
 |---|---|
 | `gcloud config set project PROJECT_ID` literally | Config rejects the placeholder; use the real id from `projects list` |
-| Mixing employer and classroom accounts | Applies land to the wrong bill |
+| Mixing employer and classroom accounts | Applies resources to the wrong bill |
 | No budget alert on a credit project | Idle GKE drains credits overnight |
 | One Neon URL for dev and prod | Dev migration harms readers |
 | Secrets only in laptop `.env` for “prod” | No rotation path; laptop becomes the vault |
-| Calling Terraform the deploy of the Next image | Land vs image promote are different conveyors |
+| Calling Terraform the deploy of the Next image | Infrastructure apply and image promote are different paths |
 | Opening Postgres to the world “for a minute” | Scanners do not wait |
 | Treating nip.io as permanent brand DNS | Third-party classroom trick, not product identity |
 | Skipping IAM least privilege because “solo founder” | Contractor access later inherits Owner |
@@ -387,8 +387,8 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 | Terraform on GCP | [Terraform Google provider](https://registry.terraform.io/providers/hashicorp/google/latest/docs) | Resource types for plans |
 | External Secrets | [External Secrets Operator](https://external-secrets.io/) | GSM → Kubernetes Secret |
 | nip.io | [nip.io](https://nip.io/) | IP-based temporary DNS names |
-| Prior classroom | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Cluster objects and kind lab |
-| Next conveyor | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Image promote |
+| Prior lesson | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Cluster objects and kind lab |
+| Image promote | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Image promote |
 | Next front door | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | Domain, TLS, CDN |
 
 Previous: [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking). Next: [CDN, DNS, and the edge](/learn/engineering/cdn-edge).

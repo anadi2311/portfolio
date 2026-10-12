@@ -198,7 +198,7 @@ with DAG(
 | `airflow-postgres` | Airflow’s metadata DB (run history), not Neon |
 | web `:8088` + scheduler | UI you watch + process that starts tasks |
 
-**Secrets on the lab.** Password is not in the DAG. `portfolio-data/.env` → Compose `environment:` → dbt `profiles.yml` `env_var('CLICKHOUSE_PASSWORD')`. Production uses the same env names via Secret Manager → External Secrets → pod env (deploy classroom: [Platform and cloud land](/learn/engineering/platform-cloud) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)). Image = code; secrets = runtime injection.
+**Secrets on the lab.** Password is not in the DAG. `portfolio-data/.env` → Compose `environment:` → dbt `profiles.yml` `env_var('CLICKHOUSE_PASSWORD')`. Production uses the same env names via Secret Manager → External Secrets → pod env (deploy classroom: [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)). Image = code; secrets = runtime injection.
 
 | What | Where |
 |---|---|

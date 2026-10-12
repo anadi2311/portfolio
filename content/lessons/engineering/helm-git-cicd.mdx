@@ -6,9 +6,9 @@ status: published
 order: 14
 ---
 
-Jordan Spec asks for a fix: highlight save returns **401** when it should not. Eng does not edit production by hand. They change code on a **branch**, open a **pull request**, let a robot check the change, get a human review, merge to **main**, and only then does a release path update what readers see. That conveyor is **CI/CD**. Deep Git history surgery (rebase puzzles, reflog archaeology) waits for a later lesson. Here you learn enough Git to read a PR, what the robots are for, and which gates a PM decides before a merge is "done."
+Jordan Spec asks for a fix: highlight save returns **401** when it should not. Eng does not edit production by hand. They change code on a **branch**, open a **pull request**, let a robot check the change, get a human review, merge to **main**, and only then does a release path update what readers see. That path is **CI/CD**. Deep Git history surgery (rebase puzzles, reflog archaeology) waits for a later lesson. Here you learn enough Git to read a PR, what the robots are for, and which gates a PM decides before a merge is "done."
 
-[Data, databases, and pipelines](/learn/engineering/data-and-databases) already split **data** pipelines (nightly reports) from **CI/CD** (did this commit break login?). This page owns the second conveyor. Images: [Docker](/learn/engineering/docker). Cluster rollouts: [Kubernetes](/learn/engineering/kubernetes-networking). Cloud land: [Platform and cloud land](/learn/engineering/platform-cloud).
+[Data, databases, and pipelines](/learn/engineering/data-and-databases) already split **data** pipelines (nightly reports) from **CI/CD** (did this commit break login?). This page covers CI/CD. Images: [Docker](/learn/engineering/docker). Cluster rollouts: [Kubernetes](/learn/engineering/kubernetes-networking). Cloud accounts: [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
 
 This page also **is** a specimen. Open `.github/workflows/ci.yml` in this repository. On every pull request and every push to `main`, GitHub Actions runs lint and TypeScript. That is real CI. Full unit/E2E suites and a production deploy robot are the next jobs to earn; the classroom still teaches the ladder.
 
@@ -122,7 +122,7 @@ Robots only catch what you taught them to catch. Name four rungs so "tests passe
 
 For instance, take Jordan's bug. Unit tests will not catch a wrong cookie flag. An E2E that signs in and saves a highlight might. Acceptance is you opening the preview URL and confirming the save without reading the diff.
 
-This repo's Actions workflow today runs **lint** and **TypeScript** (`npm run lint`, `npx tsc --noEmit`). That is a real gate on the proposal. Unit and E2E jobs still wait to be earned; when eng adds them, they hang on the same Actions conveyor. The PM still owns acceptance on preview or prod.
+This repo's Actions workflow today runs **lint** and **TypeScript** (`npm run lint`, `npx tsc --noEmit`). That is a real gate on the proposal. Unit and E2E jobs still wait to be earned; when eng adds them, they hang on the same Actions workflow. The PM still owns acceptance on preview or prod.
 
 which rung would have caught the last incident, and which rung are we pretending green CI replaces?
 
@@ -207,12 +207,12 @@ This Portfolio MVP may ship to a simpler host first (for example Vercel producti
 - **Promote the same SHA** to **prod** (`portfolio.app`); do not rebuild “for production”
 - Separate GitHub Secrets / Secret Manager paths per env; never one shared prod DB for dev traffic
 - Who may press promote; rollback = redeploy previous SHA on prod
-- Optional: richer CI ladder (unit / integration / E2E) on the same Actions conveyor (LATER)
-- Wire to [Kubernetes](/learn/engineering/kubernetes-networking), [Platform and cloud land](/learn/engineering/platform-cloud), and [CDN, DNS, and the edge](/learn/engineering/cdn-edge) for namespaces, land, and DNS
+- Optional: richer CI ladder (unit / integration / E2E) on the same Actions workflow (LATER)
+- Wire to [Kubernetes](/learn/engineering/kubernetes-networking), [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud), and [CDN, DNS, and the edge](/learn/engineering/cdn-edge) for namespaces, cloud accounts, and DNS
 
 after merge, what is the first URL a human opens, and how do we roll back if that URL is wrong?
 
-## Operating the conveyor
+## Operating CI/CD
 
 **Branch protection.** Require PR reviews and green CI on `main`. Exceptions ("admin bypass") should be rare and logged.
 
@@ -264,7 +264,7 @@ after merge, what is the first URL a human opens, and how do we roll back if tha
 | Data vs CI robots | [Data, databases, and pipelines](/learn/engineering/data-and-databases) | ETL freshness vs merge gates |
 | Container image | [Docker](/learn/engineering/docker) | What CD often ships |
 | Cluster rollout | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Pods, services, Ingress |
-| Cloud land and IaC | [Platform and cloud land](/learn/engineering/platform-cloud) | Accounts, Terraform, Secret Manager, cost |
+| Cloud accounts and IaC | [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) | Accounts, Terraform, Secret Manager, cost |
 | Git deeper (later) | Deferred craft lesson | Rebase, bisect, history recovery. Not required to review a PR. |
 
-Previous: [Platform and cloud land](/learn/engineering/platform-cloud). Next: [Monitoring and observability](/learn/engineering/observability).
+Previous: [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud). Next: [Monitoring and observability](/learn/engineering/observability).

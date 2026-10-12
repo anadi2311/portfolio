@@ -133,7 +133,7 @@ PM spine totals ~10+ hours (planned). Lessons live under `content/lessons/produc
 | 9 | `engineering/data-orchestration-and-bi` | Orchestration and BI (Airflow, Superset, chart craft) |
 | 10 | `engineering/docker` | Docker and containers |
 | 11 | `engineering/kubernetes-networking` | Kubernetes and VPC networking |
-| 12 | `engineering/platform-cloud` | Platform and cloud land (Terraform + GCP; accounts, cost, secrets, path to a hostname) |
+| 12 | `engineering/platform-cloud` | Cloud accounts, Terraform, and secrets (Terraform + GCP; accounts, cost, secrets, path to a hostname) |
 | 13 | `engineering/cdn-edge` | CDN, DNS, and the edge (Cloudflare specimen; Hostinger/DNS → site) |
 | 14 | `engineering/helm-git-cicd` | Helm, Git, and CI/CD |
 | 15 | `engineering/observability` | Monitoring and observability (Grafana, Prometheus, Loki, Sentry, alerts) |

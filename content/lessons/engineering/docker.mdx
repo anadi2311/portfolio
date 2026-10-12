@@ -169,7 +169,7 @@ Before you schedule pods, the list is short:
 4. No `.env` in the image (`docker history` / review Dockerfile + `.dockerignore`).
 5. You can name the tag you would push to a registry (SHA), even if you have not pushed yet.
 
-[Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) takes that image onto kind or k3s, then later GKE (and **dev vs prod** namespaces). [Platform and cloud land](/learn/engineering/platform-cloud) owns cloud accounts, DNS (`dev.` vs apex), and Secret Manager. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) maps ticket → image → registry → deploy dev → promote prod; this lesson filled the image hop.
+[Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) takes that image onto kind or k3s, then later GKE (and **dev vs prod** namespaces). [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers cloud accounts, DNS (`dev.` vs apex), and Secret Manager. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) maps ticket → image → registry → deploy dev → promote prod; this lesson filled the image hop.
 
 <ProductDecisions intro="Use these cards before the cluster lesson. Each one names where the choice shows up, when to prefer it, and when to leave it alone.">
 

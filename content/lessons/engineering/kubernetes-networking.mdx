@@ -112,7 +112,7 @@ A Pod’s private IP usually changes when the Pod is replaced. The **Service** k
 
 A hostname such as `dev.portfolio.app` is what people remember; DNS maps it at the edge ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)). Inside the cluster, the Service name plays that role for Pods.
 
-**IPv6** is a newer, longer form; some networks run it beside IPv4 (**dual-stack**). Many products stay IPv4-first. You do not need IPv6 math to review a Learn Deployment. [Platform and cloud land](/learn/engineering/platform-cloud) owns when to enable it on a load balancer or VPC.
+**IPv6** is a newer, longer form; some networks run it beside IPv4 (**dual-stack**). Many products stay IPv4-first. You do not need IPv6 math to review a Learn Deployment. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers when to enable it on a load balancer or VPC.
 
 ```text
 Public IP on load balancer
@@ -126,7 +126,7 @@ Public IP on load balancer
 
 `10.4.2.17:3000` means that address and that process port. The public LB may show `:443` while the container still listens on `3000`.
 
-Engineers group private addresses into ranges (for example `10.0.0.0/8`). How GCP carves VPC subnets and firewalls is platform land.
+Engineers group private addresses into ranges (for example `10.0.0.0/8`). How GCP carves VPC subnets and firewalls is covered in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
 
 </TechDepth>
 
@@ -187,13 +187,13 @@ A **hop** is one stop on that path. When a reader opens Learn, the packet can la
 | **Traefik** or **nginx Ingress Controller** | A controller **you** install and operate; same host+path → Service idea | Portability across clusters, or kind practice before GKE |
 | **Istio** (service mesh) | Policies and routing between many services | Many east-west services; not a substitute for one Learn front door |
 
-Internet → load balancer (programmed with Ingress rules via a controller) → Service → website Pods. DNS and CDN in front of that origin wait for [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Which GCP checkbox creates which load balancer IP, and when to turn on IPv6 on that LB, wait for [Platform and cloud land](/learn/engineering/platform-cloud).
+Internet → load balancer (programmed with Ingress rules via a controller) → Service → website Pods. DNS and CDN in front of that origin wait for [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Which GCP checkbox creates which load balancer IP, and when to turn on IPv6 on that LB, wait for [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
 
 ### Private neighborhood
 
 A **VPC** (virtual private cloud) is the private neighborhood for cloud resources. The load balancer has a public face. Pods and the path to the database stay so strangers cannot open the database the way they open the website. Do not publish the database as a casual public port on a pet VM.
 
-This specimen keeps **managed** Postgres and Redis (today: Neon and Upstash) so Learn stays cheap to run. Many production apps later run Postgres in the same private network (Cloud SQL, or a Postgres operator on the cluster). The app still reads `DATABASE_URL`. Who operates the database can change; the private-network rule stays the same. [Platform and cloud land](/learn/engineering/platform-cloud) owns when to leave managed stores.
+This specimen keeps **managed** Postgres and Redis (today: Neon and Upstash) so Learn stays cheap to run. Many production apps later run Postgres in the same private network (Cloud SQL, or a Postgres operator on the cluster). The app still reads `DATABASE_URL`. Who operates the database can change; the private-network rule stays the same. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers when to leave managed stores.
 
 <VpcPublicPrivateDiagram />
 
@@ -201,9 +201,9 @@ This specimen keeps **managed** Postgres and Redis (today: Neon and Upstash) so 
 
 The image is frozen in Docker. How to run it lives in a **manifest** (or Helm values): Deployment, Service, Ingress. Those files belong in an **infra** repo (or `deploy/`), not in every Learn MDX pull request. App PRs change the image. Deploy PRs change replicas, hostnames, and env mounts.
 
-Locally Maya used `.env.local`. On the cluster a Kubernetes **Secret** (or a sync from Google Secret Manager later) mounts the same names (`DATABASE_URL`, `AUTH_SECRET`). [Platform and cloud land](/learn/engineering/platform-cloud) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) own the Secret Manager path. Here: names match the app; values come at run time.
+Locally Maya used `.env.local`. On the cluster a Kubernetes **Secret** (or a sync from Google Secret Manager later) mounts the same names (`DATABASE_URL`, `AUTH_SECRET`). [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) cover the Secret Manager path. Here: names match the app; values come at run time.
 
-A **namespace** is a named slice inside one cluster. Use `dev` and `prod` (or two clusters) so secrets and blast radius do not share a drawer. Same image tag can roll to `dev` first; promote to `prod` after acceptance. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) owns the promote conveyor.
+A **namespace** is a named slice inside one cluster. Use `dev` and `prod` (or two clusters) so secrets and blast radius do not share a drawer. Same image tag can roll to `dev` first; promote to `prod` after acceptance. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) covers the promote path.
 
 <DevProdNamespaceDiagram />
 
@@ -740,7 +740,7 @@ Compare the two paths you practiced:
 | Proves | App Pods run and Secret/env work | Ingress object + controller + host rule work |
 | First hop on Mac | Skipped (direct to Service) | ingress-nginx, then Service |
 
-This lab ends with Learn on kind behind ingress-nginx, using `portfolio:local` loaded with `kind load`. Public Cloud HTTP(S) Load Balancer on GKE, Cloudflare DNS and TLS ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)), Secret Manager → External Secrets ([Platform and cloud land](/learn/engineering/platform-cloud)), and a push to GHCR belong in those later classrooms. When you finish the first lab, you may delete the practice cluster: `kind delete cluster --name portfolio-learn`. Keep it up if you are about to run the deeper lab below.
+This lab ends with Learn on kind behind ingress-nginx, using `portfolio:local` loaded with `kind load`. Public Cloud HTTP(S) Load Balancer on GKE, Cloudflare DNS and TLS ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)), Secret Manager → External Secrets ([Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud)), and a push to GHCR belong in those later classrooms. When you finish the first lab, you may delete the practice cluster: `kind delete cluster --name portfolio-learn`. Keep it up if you are about to run the deeper lab below.
 
 ## etcd, ConfigMaps, and RBAC
 
@@ -947,7 +947,7 @@ no
 <ProductDecision title="Database on the private path">
 
 - **Used in:** Neon, Upstash, Cloud SQL, or in-cluster Postgres reached from Pods. Strangers open the website; they must not open the database the same way.
-- **Prefer when:** the VPC or managed store keeps the data path private, and only the load balancer (or practice Ingress) has a public face. Managed Neon/Upstash today; private-network Postgres later still follows the same rule ([Platform and cloud land](/learn/engineering/platform-cloud)).
+- **Prefer when:** the VPC or managed store keeps the data path private, and only the load balancer (or practice Ingress) has a public face. Managed Neon/Upstash today; private-network Postgres later still follows the same rule ([Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud)).
 - **Avoid when:** someone publishes Postgres on a casual public port on a pet VM “so the app can connect from anywhere.” Readers only need the website hostname.
 
 </ProductDecision>
@@ -961,7 +961,7 @@ no
 <ProductDecision title="Base64 on a Secret">
 
 - **Used in:** how Kubernetes stores Secret data in the API object. Base64 is encoding (reversible packing), not a lock.
-- **Prefer when:** the review asks who can `kubectl get secret` and decode. Least privilege and Secret Manager sync are the real controls ([Platform and cloud land](/learn/engineering/platform-cloud)).
+- **Prefer when:** the review asks who can `kubectl get secret` and decode. Least privilege and Secret Manager sync are the real controls ([Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud)).
 - **Avoid when:** someone claims “it is Base64, so it is encrypted.” Anyone with `get` on that Secret can decode the placeholder in the lab and a real URL in prod.
 
 </ProductDecision>
@@ -971,7 +971,7 @@ no
 
 | Next job | Lesson |
 |---|---|
-| Cloud land, Terraform, Secret Manager | [Platform and cloud land](/learn/engineering/platform-cloud) |
+| Cloud accounts, Terraform, Secret Manager | [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) |
 | DNS, TLS, CDN front door | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) |
 | Build → registry → deploy dev → promote prod | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) |
 
@@ -1027,7 +1027,7 @@ no
 | This repo’s kind manifests | [`deploy/kind/`](https://github.com/anadi2311/portfolio/tree/main/deploy/kind) | cluster-config, Deployment, Service, Ingress, classroom ConfigMap. |
 | ConfigMaps and Secrets | [ConfigMaps](https://kubernetes.io/docs/concepts/configuration/configmap/), [Secrets](https://kubernetes.io/docs/concepts/configuration/secret/) | Mount shapes; why Secrets are still readable to authorized clients. |
 | Image you schedule here | [Docker and containers](/learn/engineering/docker) | `Dockerfile`, runtime env, `portfolio:local`. |
-| Ticket → registry → promote | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Where cluster rollout sits on the conveyor. |
+| Ticket → registry → promote | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Where cluster rollout sits in CI/CD. |
 | Public hostname and CDN | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | DNS and Cloudflare in front of the origin. |
 
-Previous: [Docker and containers](/learn/engineering/docker). Next: [Platform and cloud land](/learn/engineering/platform-cloud).
+Previous: [Docker and containers](/learn/engineering/docker). Next: [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).

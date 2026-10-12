@@ -698,22 +698,22 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "deploy-replicas",
-    successMessage: "Great. Next: declare the cloud land (accounts, Terraform, Secret Manager).",
+    successMessage: "Great. Next: set up cloud accounts, Terraform, and Secret Manager.",
     nextLessonHref: "/learn/engineering/platform-cloud",
-    nextLessonLabel: "Eng 12 · Platform and cloud land",
+    nextLessonLabel: "Eng 12 · Cloud accounts, Terraform, and secrets",
     readAgainHref: "/learn/engineering/kubernetes-networking#lesson-top",
     readAgainHint:
       "Re-read Practice on kind, Ingress vs controller vs load balancer, and etcd/ConfigMap/Secret/RBAC in the deeper lab.",
   },
   "engineering/platform-cloud": {
-    lessonHeading: "Eng 12 · Platform and cloud land",
+    lessonHeading: "Eng 12 · Cloud accounts, Terraform, and secrets",
     question:
-      "Maya’s Portfolio image runs on kind. What should she put in Google Secret Manager versus git, and what does Terraform own on the land?",
+      "Maya’s Portfolio image runs on kind. What should she put in Google Secret Manager versus git, and what does Terraform declare?",
     options: [
       {
         id: "gsm-slots",
         label:
-          "Secret values in Secret Manager; Terraform declares slots/IAM (and other land); image promote stays on the CI/CD conveyor",
+          "Secret values in Secret Manager; Terraform declares slots and IAM; image promote stays on the CI/CD path",
       },
       {
         id: "git-env",

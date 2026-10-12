@@ -112,7 +112,7 @@ A Pod’s private IP usually changes when the Pod is replaced. The **Service** k
 
 A hostname such as `dev.portfolio.app` is what people remember; DNS maps it at the edge ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)). Inside the cluster, the Service name plays that role for Pods.
 
-**IPv6** is a newer, longer form; some networks run it beside IPv4 (**dual-stack**). Many products stay IPv4-first. You do not need IPv6 math to review a Learn Deployment. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers when to enable it on a load balancer or VPC.
+**IPv6** is a newer, longer form; some networks run it beside IPv4 (**dual-stack**). Many products stay IPv4-first. IPv6 math is not required to review a Learn Deployment. Enabling IPv6 on a load balancer or VPC is covered in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
 
 ```text
 Public IP on load balancer
@@ -187,7 +187,7 @@ A **hop** is one stop on that path. When a reader opens Learn, the packet can la
 | **Traefik** or **nginx Ingress Controller** | A controller **you** install and operate; same host+path → Service idea | Portability across clusters, or kind practice before GKE |
 | **Istio** (service mesh) | Policies and routing between many services | Many east-west services; not a substitute for one Learn front door |
 
-Internet → load balancer (programmed with Ingress rules via a controller) → Service → website Pods. DNS and CDN in front of that origin wait for [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Which GCP checkbox creates which load balancer IP, and when to turn on IPv6 on that LB, wait for [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
+Internet → load balancer (programmed with Ingress rules via a controller) → Service → website Pods. DNS and CDN in front of that origin are in [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Which GCP checkbox creates which load balancer IP, and when to turn on IPv6 on that LB, are in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
 
 ### Private neighborhood
 
@@ -920,7 +920,7 @@ no
 
 - **Used in:** one public Learn hostname on GKE. Google’s Ingress (or Gateway) controller plus a Cloud HTTP(S) Load Balancer as the public door; your Ingress object holds host and path rules to the Service.
 - **Prefer when:** you want the managed default for one website: apply Ingress, get a controller that programs a cloud load balancer, keep Pods private behind the Service.
-- **Avoid when:** you are still on kind without a cloud project. On kind, ingress-nginx plus `learn.local` teaches the same object names; it is not a public Cloud LB. DNS, TLS, and CDN in front of the origin wait for [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
+- **Avoid when:** you are still on kind without a cloud project. On kind, ingress-nginx plus `learn.local` teaches the same object names; it is not a public Cloud LB. DNS, TLS, and CDN in front of the origin are in [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
 
 </ProductDecision>
 <ProductDecision title="One Ingress and one Service for Learn HTML and /api">

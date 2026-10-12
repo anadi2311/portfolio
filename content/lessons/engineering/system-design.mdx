@@ -10,7 +10,7 @@ order: 3
 
 A **process** is one running program (for example the Next.js Node process that serves this site). A **machine** (or host) is the computer that runs one or more processes. One hash map in one process is a decision a single engineer makes in an afternoon. A product that stores millions of sessions, fans out notifications, feeds a warehouse, survives a dead disk, and lets forty engineers deploy without coordinating is a decision a team lives inside for years. The choices are less about cleverness and more about what you are willing to pay: in latency, in money, in operational pain, and in the cost of changing your mind later.
 
-Martin Kleppmann's *Designing Data-Intensive Applications* (DDIA) supplies the spine for the data chapters. **Optional details** panels hold mechanisms, so the product argument stays readable if you skip them. Where a technology deserves a full treatment of its own, later lessons on this track take it, and this lesson stops at the decision that picks it.
+Martin Kleppmann's *Designing Data-Intensive Applications* (DDIA) supplies the spine for the data chapters. **Optional details** panels hold mechanisms, so the product argument stays readable if you skip them. Where a technology deserves a full treatment of its own, other pages on this track go deep; this page stops at the decision that picks it.
 
 ## From one algorithm to a system
 
@@ -208,7 +208,7 @@ DS&A gave you maps, queues, and trees. System design places them across processe
 | **Search / analytics store** | Specialized read models for finding or summarizing | Relevance, freshness, and a second bill |
 | **CDN / edge** | Copies static assets onto machines near the user | First paint and whether a global launch feels local |
 
-Search stores and edge networks get their own treatment in later lessons on this track. The boxes below are the ones a PM is expected to weigh in on during a design review. Replication, partitioning, and pipelines get their own sections after architecture, because those choices cut across several boxes at once.
+Search stores and edge networks get deeper pages elsewhere on this track. The boxes below are the ones a PM is expected to weigh in on during a design review. Replication, partitioning, and pipelines get their own sections after architecture, because those choices cut across several boxes at once.
 
 **CDN / edge.** Picture a reader in Tokyo opening a lesson whose images and fonts still live on a server in Virginia. Every image pays that ~150ms ocean crossing before the page even looks finished.
 

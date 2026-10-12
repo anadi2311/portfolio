@@ -1,6 +1,6 @@
 ---
 title: Cloud accounts, Terraform, and secrets
-summary: "From a Google account to a billable project: Terraform, Secret Manager, cost literacy, and a path to a hostname, before CI/CD and the edge finish the ship."
+summary: "From a Google account to a billable project: hierarchy, billing, Terraform, Secret Manager, cost literacy, and a path to a hostname."
 audience: Both
 status: published
 order: 12
@@ -8,7 +8,7 @@ order: 12
 
 For instance, take Maya after [Kubernetes](/learn/engineering/kubernetes-networking). On kind she can run the Portfolio Docker image, prove replicas, and open Learn behind Ingress. That cluster lives on her laptop. Strangers still cannot reach a durable public site: who pays the cloud bill, which project is prod, where secrets live, and which public name (or temporary name) points at a load balancer.
 
-This page covers those cloud account and infrastructure decisions. We use **gcloud** (the Google Cloud command-line tool) and **GCP** (Google Cloud Platform) because this specimen uses GCP free-trial credits. The same jobs exist on AWS or Azure under different product names. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) covers putting an image tag on the cluster. [CDN, DNS, and the edge](/learn/engineering/cdn-edge) covers deep DNS and Cloudflare. Here you learn accounts, hierarchy, cost, Terraform, Secret Manager, and how to reach a URL before you own a polished domain.
+This page covers those cloud account and infrastructure decisions. We use **gcloud** (the Google Cloud command-line tool) and **GCP** (Google Cloud Platform) because this specimen uses GCP free-trial credits. The same jobs exist on AWS or Azure under different product names. You learn accounts, hierarchy, billing, cost, then how teams declare resources and store secrets, then how to reach a URL. Putting an image tag on a cluster is [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd). Public DNS and the edge are [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
 
 <Key>Declare cloud resources in files. Secrets stay in Secret Manager. The app image stays the same. Who pays and who may apply are product decisions.</Key>
 
@@ -35,7 +35,7 @@ This specimen chooses **GCP + free credits** for the practice labs, keeps **Neon
 
 ## Accounts, organizations, and projects
 
-Cloud eng literacy starts before Terraform. Someone creates an identity, a place to put resources, and a bill.
+Someone creates an identity, a place to put resources, and a bill.
 
 ### Google identity and gcloud
 
@@ -167,7 +167,7 @@ Handoff: Terraform does not roll the Portfolio image tag. That remains [Helm, Gi
 
 [Kubernetes](/learn/engineering/kubernetes-networking) already taught VPC as a private neighborhood, public vs private IP, and Pod IP vs Service IP. On GCP you deepen the same picture.
 
-A **VPC** (virtual private cloud) is the private network for the project. **Subnets** carve regions and **CIDR** ranges (blocks of addresses such as `10.0.0.0/24`). You do not need a networking cert. You need to read a Terraform plan and ask: is this range private? Does this firewall rule open the database to `0.0.0.0/0`?
+A **VPC** (virtual private cloud) is the private network for the project. **Subnets** carve regions and **CIDR** ranges (blocks of addresses such as `10.0.0.0/24`). Ask whether a range is private, and whether a firewall rule opens the database to `0.0.0.0/0`. Those same questions show up when you read a Terraform plan.
 
 **Firewall rules** decide who may talk to whom. Strangers need the load balancer on 80/443. They must not need Postgres on a casual public port.
 
@@ -212,7 +212,7 @@ The **job** is “dev hostname for acceptance.” The **string** is disposable. 
 
 ### Real domain later
 
-When you own a domain (this product plans **anadi.space**), you create DNS records at the registrar (for example Hostinger) or at a DNS host like Cloudflare: point `dev.anadi.space` and `anadi.space` at the load balancer (or later at a PaaS origin). Deep A vs CNAME, apex rules, and TLS at the edge wait for [CDN, DNS, and the edge](/learn/engineering/cdn-edge). This lesson only decides: separate hostnames for dev and prod, separate secrets, same image SHA.
+When you own a domain (this product plans **anadi.space**), you create DNS records at the registrar (for example Hostinger) or at a DNS host like Cloudflare: point `dev.anadi.space` and `anadi.space` at the load balancer (or later at a PaaS origin). Decide separate hostnames for dev and prod, separate secrets, and the same image SHA. A vs CNAME, apex rules, and TLS at the edge are in [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
 
 **Moving the host** later (GKE → Vercel or the reverse) means changing DNS targets and re-checking TLS. Billing, IAM, and Secret Manager still matter after the front door string moves.
 

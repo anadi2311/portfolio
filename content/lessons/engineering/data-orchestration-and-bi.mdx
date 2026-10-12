@@ -57,7 +57,7 @@ Write the freshness promise first (“author chart may be up to 1 hour behind”
 
 Both sit on the same menu: they are **runners**. Both can press `dbt run`. Both can show a job graph, retry a failed step, keep run history, and post to Slack when a run goes red. Airflow is not the only tool with an ops UI.
 
-For instance, take you-the-author promising an hourly finish-rate refresh. A GitHub Actions workflow with `schedule:` runs `dbt run`, draws boxes for its jobs (`needs:`), lets you re-run the failed job, and can call Slack on failure. That is enough for this specimen’s single mart. You do not need Airflow to get a graph, a retry, or a ping.
+For instance, take you-the-author promising an hourly finish-rate refresh. A GitHub Actions workflow with `schedule:` runs `dbt run`, draws boxes for its jobs (`needs:`), lets you re-run the failed job, and can call Slack on failure. That is enough for this specimen’s single mart. A graph, a retry, and a ping do not require Airflow.
 
 **What they share**
 
@@ -96,7 +96,7 @@ Docker Compose already runs Redpanda, Connect, and ClickHouse for this specimen.
 
 **Without Airflow: Kubernetes as the clock**
 
-Once the warehouse and dbt image live on a cluster (kind or GKE), a **Kubernetes CronJob** is the native timer: the API server starts a short-lived Job pod on a schedule, that pod runs `dbt run`, then exits. No Airflow UI. No sensors. Just “press the blender every hour” next to ClickHouse on the same virtual private cloud (VPC). This specimen does not ship that CronJob yet; the install waits for the deploy classroom (kind/GKE). Until then, manual `run-dbt.sh` or a Compose sidecar is enough to learn the mart.
+Once the warehouse and dbt image live on a cluster (kind or GKE), a **Kubernetes CronJob** is the native timer: the API server starts a short-lived Job pod on a schedule, that pod runs `dbt run`, then exits. No Airflow UI. No sensors. Just “press the blender every hour” next to ClickHouse on the same virtual private cloud (VPC). This specimen does not ship that CronJob yet; kind/GKE install is in the deploy lessons. Until then, manual `run-dbt.sh` or a Compose sidecar is enough to learn the mart.
 
 **Two graphs people confuse**
 

@@ -6,7 +6,7 @@ status: published
 order: 14
 ---
 
-Jordan Spec asks for a fix: highlight save returns **401** when it should not. Eng does not edit production by hand. They change code on a **branch**, open a **pull request**, let a robot check the change, get a human review, merge to **main**, and only then does a release path update what readers see. That path is **CI/CD**. Deep Git history surgery (rebase puzzles, reflog archaeology) waits for a later lesson. Here you learn enough Git to read a PR, what the robots are for, and which gates a PM decides before a merge is "done."
+Jordan Spec asks for a fix: highlight save returns **401** when it should not. Eng does not edit production by hand. They change code on a **branch**, open a **pull request**, let a robot check the change, get a human review, merge to **main**, and only then does a release path update what readers see. That path is **CI/CD**. This page stays on the pull-request path: enough Git to read a PR, what the robots are for, and which gates a PM decides before a merge is "done."
 
 [Data, databases, and pipelines](/learn/engineering/data-and-databases) already split **data** pipelines (nightly reports) from **CI/CD** (did this commit break login?). This page covers CI/CD. Images: [Docker](/learn/engineering/docker). Cluster rollouts: [Kubernetes](/learn/engineering/kubernetes-networking). Cloud accounts: [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
 
@@ -29,7 +29,7 @@ if this check is red, may we still merge? If it is green, what have we *not* pro
 
 ## Enough Git to follow a change
 
-You do not need a Git textbook to review a ship. You need five nouns and one path.
+Five nouns and one path are enough to review a ship.
 
 For instance, take the highlight **401** bug. Eng creates a **branch** (a named line of work off `main`). They make **commits** (saved snapshots with messages). They open a **pull request** (PR): a proposal to copy those commits into `main`, with discussion and checks. A reviewer approves. Someone **merges**. `main` moves forward. That history is what Git stores.
 
@@ -52,7 +52,7 @@ main  ──●──●──●───────────────�
 
 **Clone / pull / push** in one breath: copy the repo to a laptop (clone), download latest `main` (pull), upload your branch commits to GitHub (push). That is enough for this lesson.
 
-Deep Git (interactive rebase, bisect, submodule puzzles, recovering deleted commits) is deferred on purpose. PMs rarely need it in the review; eng reaches for it when history went sideways. Ask for a dedicated Git craft lesson when that pain shows up in the room.
+Interactive rebase, bisect, and recovering deleted commits matter when history went sideways. PMs rarely need them in the review. This page stays on the PR path above.
 
 which branch will production track, and who is allowed to merge to it?
 
@@ -197,7 +197,7 @@ CI is one hop. The full path this curriculum maps:
 
 This Portfolio MVP may ship to a simpler host first (for example Vercel production from `main`) while the GKE path stays the teaching specimen for later. The PM still decides which URL is canonical, who verifies acceptance, and what rollback means (redeploy previous image or revert the merge).
 
-**Helm** is a package manager for Kubernetes: charts that describe deployments, services, and config as versioned templates. Teams use Helm so "install Learn" is not a pile of one-off `kubectl` YAML. You do not need a Helm chart to understand CI. When the cluster path is live, Helm (or plain manifests) sits next to the image tag CD promotes. Deep chart authoring belongs with Kubernetes practice, not as a blocker for green PR checks.
+**Helm** is a package manager for Kubernetes: charts that describe deployments, services, and config as versioned templates. Teams use Helm so "install Learn" is not a pile of one-off `kubectl` YAML. CI makes sense without a Helm chart. When the cluster path is live, Helm (or plain manifests) sits next to the image tag CD promotes. Chart authoring lives with Kubernetes practice; green PR checks do not wait on it.
 
 **Still to teach (CD specimen).** Full classroom for these bullets ships when the cluster and domains exist. Until then, treat them as the CD half of this map:
 
@@ -251,7 +251,7 @@ after merge, what is the first URL a human opens, and how do we roll back if tha
 
 ## Check
 
-> Branch and PR do ___. CI proves ___. CD does ___. Acceptance is owned by ___. This repo's Actions run ___. Green does not prove ___. Cron is for ___. Helm packages ___. Rollback means ___. Deep Git is ___.
+> Branch and PR do ___. CI proves ___. CD does ___. Acceptance is owned by ___. This repo's Actions run ___. Green does not prove ___. Cron is for ___. Helm packages ___. Rollback means ___.
 
 <InlineLessonQuiz slug="engineering/helm-git-cicd" />
 

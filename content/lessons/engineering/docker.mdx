@@ -8,7 +8,7 @@ order: 10
 
 Jordan Spec can clap a lesson on your laptop with `npm run dev`. Eng's machine has a different Node version. Production must not depend on "whatever was installed on one person's laptop." This lesson packages **this Portfolio app** so the same bits can run in Docker today and on a Kubernetes cluster next.
 
-[Orchestration and BI](/learn/engineering/data-orchestration-and-bi) already used **Docker Compose** for the analytics lab (many containers on one network). Here the main job is different: build **one image** for the Learn website. Compose stays in the picture for local multi-service testing. Cluster scheduling waits for [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking).
+[Orchestration and BI](/learn/engineering/data-orchestration-and-bi) already used **Docker Compose** for the analytics lab (many containers on one network). Here the main job is different: build **one image** for the Learn website. Compose stays in the picture for local multi-service testing. Running that image on a watched cluster is [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking).
 
 <Key>Image holds the app. Runtime holds the secrets. Cluster comes after the image works.</Key>
 
@@ -159,7 +159,7 @@ Compose is excellent for **testing on your machine**. Running Learn at scale on 
 
 **Same-network rule you already felt:** inside Compose, ClickHouse is `http://clickhouse:8123`. From the Mac browser you still open `localhost:8089` for Superset because that port is published. Mixing those two viewpoints is how people get "connection refused" while the lab is healthy.
 
-## Checklist before Kubernetes
+## Checklist for a shippable image
 
 Before you schedule pods, the list is short:
 

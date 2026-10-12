@@ -121,7 +121,7 @@ Browser → Next.js route → server env vars → Postgres (ledger) + Redis (cac
 
 **Environment variables** are named values the process reads at runtime (`DATABASE_URL`, Upstash URL and token). The app code expects those names. How you *fill* them changes by environment: on a laptop you set them for local `next dev`; on a real deploy you inject them from a secret store so they never sit in git.
 
-For instance, take a Docker image of this app on Kubernetes (GKE). The connection string lives in **Google Secret Manager**. An **External Secrets** controller copies it into a Kubernetes Secret. The Deployment mounts that Secret as env vars into the container. Next.js still calls `process.env.DATABASE_URL`. The browser never sees the value. That inject path (Terraform for cloud resources, Helm chart for `ExternalSecret` + `envFrom`, Argo for sync) is the production pattern we will walk in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud), [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd), and [Docker](/learn/engineering/docker). This lesson only needs you to lock the names and the rule: secrets stay on the server.
+For instance, take a Docker image of this app on Kubernetes (GKE). The connection string lives in **Google Secret Manager**. An **External Secrets** controller copies it into a Kubernetes Secret. The Deployment mounts that Secret as env vars into the container. Next.js still calls `process.env.DATABASE_URL`. The browser never sees the value. That inject path (cloud resources, `ExternalSecret` + `envFrom`, sync into the pod) is the production pattern in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud), [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd), and [Docker](/learn/engineering/docker). Here, lock the names and the rule: secrets stay on the server.
 
 **What you set up once (PM-visible checklist)**
 
@@ -969,7 +969,7 @@ Picture a warehouse copy for scans, never the system of record for "did Jordan c
 
 **Kafka engine vs a sink connector.** Two common ways to land CDC in ClickHouse: (1) a Kafka Connect sink plugin that writes CH, or (2) ClickHouse **Kafka engine** tables plus materialized views (this specimen). Option 2 keeps parse SQL next to warehouse DDL in `portfolio-data/clickhouse/init/`, which is easier to review in one pull request. Option 1 can be better when ops already standardizes on Connect sinks for every warehouse. Either way the clap handler stays out of it.
 
-**`raw` vs marts.** Stage 4 of the specimen stops at `raw.*` - what the bus delivered. Finish rate as a reviewed metric waits for dbt (`stg_` / `fct_`) in a later stage. Do not point Superset at raw forever if three analysts will redefine "finish" differently.
+**`raw` vs marts.** Stage 4 of the specimen stops at `raw.*` - what the bus delivered. Finish rate as a reviewed metric uses dbt (`stg_` / `fct_`) in a later stage. Do not point Superset at raw forever if three analysts will redefine "finish" differently.
 
 </TechDepth>
 
@@ -1022,7 +1022,7 @@ Point Apache Superset at **`marts.fct_lesson_engagement`**, not at `raw.*`.
 
 **Where dbt runs on this specimen (now).** On your laptop: `portfolio-data/scripts/run-dbt.sh run` talks to ClickHouse at `localhost:8123` and builds views/tables in databases `staging` and `marts`. That is a **manual** press of the button. CDC into `raw.*` can stay near-continuous while the Debezium connector is RUNNING; dbt is still a **batch reshape** of whatever is in `raw` at run time.
 
-**Interval runners are a separate choice.** The SQL models stay the same; only *who* invokes `dbt run` changes. This lab’s timer is Airflow (hourly when unpaused) - see [Orchestration and BI](/learn/engineering/data-orchestration-and-bi). Helm / Argo and in-cluster CronJobs wait for the deploy classroom. GitHub Actions for hourly dbt waits until ClickHouse is reachable from the cloud.
+**Interval runners are a separate choice.** The SQL models stay the same; only *who* invokes `dbt run` changes. This lab’s timer is Airflow (hourly when unpaused) - see [Orchestration and BI](/learn/engineering/data-orchestration-and-bi). Helm / Argo and in-cluster CronJobs sit with the deploy lessons. GitHub Actions for hourly dbt needs ClickHouse reachable from the cloud.
 
 **Runnable mart.** `dbt/models/marts/fct_lesson_engagement.sql` defines:
 

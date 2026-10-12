@@ -3,25 +3,16 @@ title: "Helm, Git, and CI/CD"
 summary: "How a change gets from a ticket to live: enough Git for a PR, continuous integration and delivery, the test ladder, GitHub Actions on this repo, cron vs data pipelines, and where Helm and deploy robots fit, without a deep Git textbook."
 audience: Both
 status: published
-order: 15
+order: 14
 ---
 
-Jordan Spec asks for a fix: highlight save returns **401** when it should not. Eng does not edit production by hand. They change code on a **branch**, open a **pull request**, let a robot check the change, get a human review, merge to **main**, and only then does a release path update what readers see. That conveyor is **CI/CD**. Deep Git history surgery (rebase puzzles, reflog archaeology) waits for a later lesson. Here you learn enough Git to read a PR, what the robots are for, and what you freeze as a PM.
+Jordan Spec asks for a fix: highlight save returns **401** when it should not. Eng does not edit production by hand. They change code on a **branch**, open a **pull request**, let a robot check the change, get a human review, merge to **main**, and only then does a release path update what readers see. That conveyor is **CI/CD**. Deep Git history surgery (rebase puzzles, reflog archaeology) waits for a later lesson. Here you learn enough Git to read a PR, what the robots are for, and which gates a PM decides before a merge is "done."
 
-[Data, databases, and pipelines](/learn/engineering/data-and-databases) already split **data** pipelines (nightly reports) from **CI/CD** (did this commit break login?). This page owns the second conveyor. Images: [Docker](/learn/engineering/docker). Cluster rollouts: [Kubernetes](/learn/engineering/kubernetes-networking). Cloud land: [platform GCP](/learn/engineering/platform-gcp) and [Terraform](/learn/engineering/terraform).
+[Data, databases, and pipelines](/learn/engineering/data-and-databases) already split **data** pipelines (nightly reports) from **CI/CD** (did this commit break login?). This page owns the second conveyor. Images: [Docker](/learn/engineering/docker). Cluster rollouts: [Kubernetes](/learn/engineering/kubernetes-networking). Cloud land: [Platform and cloud land](/learn/engineering/platform-cloud).
 
 This page also **is** a specimen. Open `.github/workflows/ci.yml` in this repository. On every pull request and every push to `main`, GitHub Actions runs lint and TypeScript. That is real CI. Full unit/E2E suites and a production deploy robot are the next jobs to earn; the classroom still teaches the ladder.
 
 <Key>CI proves the change is safe to merge. CD proves the merge can reach users. Neither replaces a clear acceptance check from the PM.</Key>
-
-By the end you can:
-
-- walk branch → commit → pull request → merge on `main` in product words
-- tell CI, CD, and a nightly data cron apart
-- name unit, integration, end-to-end, and acceptance tests and who owns each
-- read this repo's GitHub Actions workflow and say what green means today
-- sketch the ticket-to-live path and which lesson owns each hop
-- know what Helm is for without installing a chart in this MVP
 
 ## Why ship robots are a product decision
 
@@ -29,7 +20,7 @@ Engineering picks GitHub Actions or another runner. You own blast radius and spe
 
 - **How fast you learn you were wrong.** A broken highlight save that sits for three days without a failing check is a product delay dressed as "eng is busy."
 - **What "done" means.** Merged to `main` is not the same as "Jordan can save a highlight on the URL we promised." Acceptance still needs a human on a preview or production URL.
-- **Who may break production.** Manual SSH deploys do not scale and do not leave an audit trail. Robots + reviews do.
+- **Who may break production.** Manual SSH deploys do not scale and do not leave an audit trail. Robots plus reviews scale and leave a trail.
 - **Cost of waiting.** Slow CI that takes forty minutes trains people to skip it. Fast, meaningful checks train people to trust the gate.
 
 Track time from "bug filed" to "fix verified on a URL," and how often a merge reaches users without someone getting paged. Workflow logos in the README do not measure that.
@@ -79,13 +70,13 @@ CI is a **gate on the proposal**, not a proof that users are happy. Lint and typ
 
 ### Continuous delivery and deployment
 
-**CD** is what happens after merge (or on a release tag). **Continuous delivery** means `main` is always in a releasable state and a human (or a click) promotes it. **Continuous deployment** means every green merge goes live without a manual gate. Pick the word your team means; freeze who can press the button for money paths.
+**CD** is what happens after merge (or on a release tag). **Continuous delivery** means `main` is always in a releasable state and a human (or a click) promotes it. **Continuous deployment** means every green merge goes live without a manual gate. Pick the word your team means; write down who can press the button for money paths.
 
-For instance, take a preview URL on Vercel for each PR. The PM checks "highlight saves" there (acceptance). After merge, a deploy job updates production. That deploy path is CD. Lint alone is not CD.
+For instance, take a preview URL on Vercel for each PR. The PM checks "highlight saves" there (acceptance). After merge, a deploy job updates production. That deploy path is CD. A green lint job alone never updates what Jordan sees.
 
 If CD is automatic and CI is thin, every merge is a production bet. Pair automatic deploy with stronger checks and a rollback story you can say in one sentence.
 
-### Cron is not CI
+### Cron versus CI
 
 A **cron** workflow wakes on a clock (`0 9 * * *` = 09:00 UTC daily). Teams use it to kick a nightly SQL aggregate or ping a health URL.
 
@@ -93,11 +84,30 @@ For instance, take the author email "highlights per lesson yesterday" from the [
 
 A red cron at 09:05 should page the person who owns the report, not the designer who opened a CSS PR at 09:06. Split workflows so the Checks tab tells the truth about blame.
 
-**Product decision**
+<ProductDecisions intro="Use these cards when you wire robots to the merge line. Each one names where the choice shows up, when to prefer it, and when to leave it alone.">
 
-- **Prefer CI on every PR when:** more than one person merges and regressions hurt users.
-- **Prefer preview deploys when:** acceptance needs a real URL, not a green check alone.
-- **Avoid one workflow that both gates PRs and runs a forty-minute warehouse job** when a failure blocks unrelated merges; split jobs and owners.
+<ProductDecision title="CI on every pull request">
+
+- **Used in:** GitHub Actions (or similar) that run lint, typecheck, tests, and image build on each PR before merge to `main`.
+- **Prefer when:** more than one person merges and a regression hurts readers or burns a deploy. A red check on the PR is cheaper than a red site after merge.
+- **Avoid when:** the only workflow is a forty-minute warehouse job that blocks unrelated Learn PRs. Split jobs and owners so a dbt failure does not stop a copy fix.
+
+</ProductDecision>
+<ProductDecision title="Preview deploys">
+
+- **Used in:** a temporary URL (or kind/staging hostname) that runs the PR’s image so acceptance is a click, not a green check alone.
+- **Prefer when:** design, PM, or QA must see the real page and Network tab before merge. “Tests passed” does not prove the clap button still works in a browser.
+- **Avoid when:** every tiny docs PR pays for a full preview environment you never open. Reserve previews for changes that need a human URL.
+
+</ProductDecision>
+<ProductDecision title="Split workflows by job">
+
+- **Used in:** separate pipelines for app CI, image publish, and long analytics or warehouse jobs.
+- **Prefer when:** a failure in one domain must not block merges in another. App PR gates stay fast; warehouse jobs run on their own schedule and owners.
+- **Avoid when:** one mega-workflow both gates every PR and runs a forty-minute job. A flake there freezes the whole merge queue.
+
+</ProductDecision>
+</ProductDecisions>
 
 ## The test ladder
 
@@ -112,7 +122,7 @@ Robots only catch what you taught them to catch. Name four rungs so "tests passe
 
 For instance, take Jordan's bug. Unit tests will not catch a wrong cookie flag. An E2E that signs in and saves a highlight might. Acceptance is you opening the preview URL and confirming the save without reading the diff.
 
-This repo's Actions workflow today runs **lint** and **TypeScript** (`npm run lint`, `npx tsc --noEmit`). That is a real gate. It is not a full ladder. When eng adds unit or E2E jobs, they hang on the same Actions conveyor; the PM still owns acceptance on preview or prod.
+This repo's Actions workflow today runs **lint** and **TypeScript** (`npm run lint`, `npx tsc --noEmit`). That is a real gate on the proposal. Unit and E2E jobs still wait to be earned; when eng adds them, they hang on the same Actions conveyor. The PM still owns acceptance on preview or prod.
 
 which rung would have caught the last incident, and which rung are we pretending green CI replaces?
 
@@ -185,22 +195,20 @@ CI is one hop. The full path this curriculum maps:
 7. **Cluster sync.** [Argo CD](https://argo-cd.readthedocs.io/) (or host deploy) pulls the new image onto [GKE](/learn/engineering/kubernetes-networking).
 8. **DNS / edge.** Readers hit the load balancer; [CDN, DNS, and the edge](/learn/engineering/cdn-edge) owns the public name (Cloudflare specimen).
 
-This Portfolio MVP may ship to a simpler host first (for example Vercel production from `main`) while the GKE path stays the teaching specimen for later. The PM still freezes: which URL is canonical, who verifies acceptance, and what rollback means (redeploy previous image or revert the merge).
+This Portfolio MVP may ship to a simpler host first (for example Vercel production from `main`) while the GKE path stays the teaching specimen for later. The PM still decides which URL is canonical, who verifies acceptance, and what rollback means (redeploy previous image or revert the merge).
 
 **Helm** is a package manager for Kubernetes: charts that describe deployments, services, and config as versioned templates. Teams use Helm so "install Learn" is not a pile of one-off `kubectl` YAML. You do not need a Helm chart to understand CI. When the cluster path is live, Helm (or plain manifests) sits next to the image tag CD promotes. Deep chart authoring belongs with Kubernetes practice, not as a blocker for green PR checks.
 
-### Still to teach (CD specimen — outline only)
-
-Full classroom for these bullets ships when the cluster and domains exist. Until then, treat them as the CD half of this map:
+**Still to teach (CD specimen).** Full classroom for these bullets ships when the cluster and domains exist. Until then, treat them as the CD half of this map:
 
 - Build image on green `main` → **push registry** (GHCR) with tag = git SHA
 - Auto (or one-click) deploy that SHA to **dev** (`dev.portfolio.app` or equivalent)
-- PM **acceptance** on dev (highlight save, clap, login) — not only green CI
+- PM **acceptance** on dev (highlight save, clap, login), not only green CI
 - **Promote the same SHA** to **prod** (`portfolio.app`); do not rebuild “for production”
 - Separate GitHub Secrets / Secret Manager paths per env; never one shared prod DB for dev traffic
 - Who may press promote; rollback = redeploy previous SHA on prod
 - Optional: richer CI ladder (unit / integration / E2E) on the same Actions conveyor (LATER)
-- Wire to [Kubernetes](/learn/engineering/kubernetes-networking), [Terraform](/learn/engineering/terraform), [platform GCP](/learn/engineering/platform-gcp), and [CDN, DNS, and the edge](/learn/engineering/cdn-edge) for namespaces, infra, land, and DNS
+- Wire to [Kubernetes](/learn/engineering/kubernetes-networking), [Platform and cloud land](/learn/engineering/platform-cloud), and [CDN, DNS, and the edge](/learn/engineering/cdn-edge) for namespaces, land, and DNS
 
 after merge, what is the first URL a human opens, and how do we roll back if that URL is wrong?
 
@@ -256,8 +264,7 @@ after merge, what is the first URL a human opens, and how do we roll back if tha
 | Data vs CI robots | [Data, databases, and pipelines](/learn/engineering/data-and-databases) | ETL freshness vs merge gates |
 | Container image | [Docker](/learn/engineering/docker) | What CD often ships |
 | Cluster rollout | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Pods, services, Ingress |
-| Cloud project path | [Platform engineering: deploy on GCP](/learn/engineering/platform-gcp) | Accounts, projects, public URL |
-| Infra as code | [Terraform](/learn/engineering/terraform) | Land the cluster and IAM |
+| Cloud land and IaC | [Platform and cloud land](/learn/engineering/platform-cloud) | Accounts, Terraform, Secret Manager, cost |
 | Git deeper (later) | Deferred craft lesson | Rebase, bisect, history recovery. Not required to review a PR. |
 
-Previous: [Terraform and infrastructure as code](/learn/engineering/terraform). Next: [Monitoring and observability](/learn/engineering/observability).
+Previous: [Platform and cloud land](/learn/engineering/platform-cloud). Next: [Monitoring and observability](/learn/engineering/observability).

@@ -5,6 +5,10 @@ import { LessonOneQuiz } from "@/components/lesson-quiz/LessonOneQuiz";
 import { InlineLessonQuiz } from "@/components/lesson-quiz/InlineLessonQuiz";
 import { Key } from "@/components/Key";
 import { TechDepth } from "@/components/TechDepth";
+import {
+  ProductDecision,
+  ProductDecisions,
+} from "@/components/ProductDecisions";
 
 /**
  * Extra lesson components (diagrams, relative `a`, …).
@@ -21,6 +25,8 @@ export function getMDXComponents(components?: ExtraMDX) {
     LessonOneQuiz,
     InlineLessonQuiz,
     TechDepth,
+    ProductDecisions,
+    ProductDecision,
     ...components,
   } as MDXComponents;
 }

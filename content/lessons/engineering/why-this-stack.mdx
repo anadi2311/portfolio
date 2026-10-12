@@ -6,7 +6,7 @@ status: published
 order: 4
 ---
 
-People name product toolkits the way they name cars: MERN, Rails, Spring Boot, "we're a Go shop." The brand is not the point. The point is which problems that toolkit is good at, and which ones it fights. A **stack** is the set of languages, frameworks, databases, and hosting choices a team runs a product on.
+People name product toolkits the way they name cars: MERN, Rails, Spring Boot, "we're a Go shop." What matters is which problems that toolkit is good at, and which ones it fights. A **stack** is the set of languages, frameworks, databases, and hosting choices a team runs a product on.
 
 PMs do not have to write the code. They do have to hear when eng says "we should rewrite in Rust" and ask which job broke. Engineers reading this page get the same map from the other side: which stack fits the product in front of you, not the one that won last year's Hacker News thread.
 
@@ -46,11 +46,16 @@ These are the names that show up in interviews, vendor decks, and design reviews
 
 For instance, early Shopify and GitHub grew on Rails. Basecamp still ships products that way. The pattern is the same: a small team, a transactional product (orders, issues, messages), and a need to ship features every week without inventing a new architecture for every page.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Rails">
 
 - **Used in:** SaaS, marketplaces, content tools, internal apps where the daily job is create, read, update, and delete records (**CRUD**): new order, list orders, edit a field, remove a draft.
 - **Prefer Rails when:** one app owns the whole product, the team is small, and speed to a correct MVP matters more than squeezing every millisecond.
+
 - **Choose something else when:** you need a specialized ingest path, a polyglot mobile suite with a thin API, or a team that does not want Ruby on the resume.
+</ProductDecision>
+</ProductDecisions>
 
 Laravel (PHP) and Django (Python) sit in the same neighborhood: batteries-included web frameworks for product teams that live in one codebase.
 
@@ -74,11 +79,16 @@ Marketing and content products care because search engines and slow phones need 
 
 Mongo fits document-shaped blobs. Postgres fits users, orders, and joins. Plenty of "MERN" shops quietly run Postgres and still call themselves a JavaScript shop. Ask which store holds the money.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="This family">
 
 - **Used in:** interactive web products, apps that load one shell and swap views without full page reloads (**SPAs**, single-page apps), content sites that want React components, teams that already speak TypeScript.
 - **Prefer this family when:** the UI is a big part of the product, one language across client and server reduces context switching, and you can hire React/Node people.
+
 - **Choose something else when:** the hard problem is a compute-heavy backend with no rich UI, or the team is already deep in another ecosystem (Java/Kotlin, Python data, Rails).
+</ProductDecision>
+</ProductDecisions>
 
 ### Python: Django and FastAPI
 
@@ -90,11 +100,16 @@ News orgs, science products, and many SaaS backends landed on Django because the
 
 **FastAPI** is a newer Python toolkit for APIs: typed request and response models, automatic docs, quick service endpoints. Data and ML teams use it to wrap models behind HTTP without standing up a full Django app. Instagram's early growth and countless internal tools rode Django. Model-serving and microservice-style APIs ride FastAPI in many shops.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Django">
 
 - **Used in:** products next to data science or ML, content and publishing, API layers in front of Python models.
 - **Prefer Django when:** you want a full product app in Python. Prefer FastAPI when the job is "expose this Python logic over HTTP" and the UI lives elsewhere.
+
 - **Choose something else when:** the UI team lives in React and you already have a Node or Rails core with no Python talent on call.
+</ProductDecision>
+</ProductDecisions>
 
 ### Java and Spring Boot
 
@@ -104,11 +119,16 @@ The cost is ceremony and startup time compared with Rails or FastAPI for a tiny 
 
 Kotlin pairs with Spring when teams want a more modern language on the same JVM.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Spring Boot">
 
 - **Used in:** enterprise backends, fintech, large org platforms, services that must live for a decade.
 - **Prefer Spring Boot when:** compliance, hiring, and long-term maintainability beat "ship a landing page this week," and the org already runs on the JVM.
+
 - **Choose something else when:** a one-person MVP or a content site would spend more time on framework ceremony than on the hypothesis.
+</ProductDecision>
+</ProductDecisions>
 
 ### Go
 
@@ -116,11 +136,16 @@ Kotlin pairs with Spring when teams want a more modern language on the same JVM.
 
 Go is a weak default for a design-heavy content UI. It is a strong default for a service that accepts a lot of traffic, sits between systems, or must ship as a single binary in a container.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Go">
 
 - **Used in:** backend APIs, ingest, developer tooling, cloud infrastructure, latency-sensitive services without a heavy ORM culture.
 - **Prefer Go when:** the product *is* the service, not the marketing site, and the team wants simple deployables.
+
 - **Choose something else when:** the main job is pages, MDX, and design-system components. Put Go behind those pages when a service job appears.
+</ProductDecision>
+</ProductDecisions>
 
 ### Rust
 
@@ -128,11 +153,16 @@ Go is a weak default for a design-heavy content UI. It is a strong default for a
 
 For instance, teams building wallets, chains, or high-performance networking put Rust on the critical path because a memory bug is a security incident. A lesson site does not have that job.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Rust">
 
 - **Used in:** systems software, security-sensitive paths, performance-critical services, parts of crypto and infrastructure tooling.
 - **Prefer Rust when:** correctness under load is the product, and you can staff people who write Rust well.
+
 - **Choose something else when:** you are testing a teaching or CRUD hypothesis with one author. Rust will slow the wrong scoreboard.
+</ProductDecision>
+</ProductDecisions>
 
 ## If the product were different
 
@@ -188,11 +218,16 @@ This specimen is one Next.js app in one git repo, not a **monorepo**. A monorepo
 
 We could have used Rails or Nuxt and still taught. We use Next and Fumadocs because this repo already lives there, and the job is "publish lessons and keep one deployable," not "prove we can rewrite the classroom in Go."
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="This stack">
 
 - **Used in:** this site, and products like it: docs, courses, portfolios that teach.
 - **Prefer this stack when:** one person must write content and ship the product shell together, and the UI is pages plus MDX.
+
 - **Choose something else when:** the product job is custody, high-frequency trading, or a regulated core ledger. Then start from that job's table row above, not from this specimen.
+</ProductDecision>
+</ProductDecisions>
 
 ## Common mistakes
 

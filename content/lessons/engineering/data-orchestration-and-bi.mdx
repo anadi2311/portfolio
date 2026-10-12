@@ -10,7 +10,7 @@ This page continues [Data, databases, and pipelines](/learn/engineering/data-and
 
 <Key>Same mart. Different surfaces: runner UI vs BI UI vs Grafana ops.</Key>
 
-By the end you can:
+After this page you can:
 
 - pick a **runner** for interval jobs and operate this specimen’s Airflow DAG (`portfolio_dbt_hourly`: pause, unpause, Trigger, why Actions cannot hit Docker Desktop ClickHouse)
 - plug **Superset** into ClickHouse marts, build an author chart, and tell BI from Grafana; write engine-aware SQL (Postgres OLTP vs ClickHouse OLAP)
@@ -39,7 +39,7 @@ Two different learning goals, two different installs. If the goal is **finish ra
 | Freshness = “whenever someone last ran it by hand” | Freshness = the schedule you wrote down (for example, hourly) |
 | Failures stay silent until someone looks | A useful runner alerts or leaves a red run history |
 
-Freeze the freshness promise first (“author chart may be up to 1 hour behind”), then pick the cheapest runner that keeps that promise.
+Write the freshness promise first (“author chart may be up to 1 hour behind”), then pick the cheapest runner that keeps that promise.
 
 **Menu (light to heavy)**
 
@@ -198,7 +198,7 @@ with DAG(
 | `airflow-postgres` | Airflow’s metadata DB (run history), not Neon |
 | web `:8088` + scheduler | UI you watch + process that starts tasks |
 
-**Secrets on the lab.** Password is not in the DAG. `portfolio-data/.env` → Compose `environment:` → dbt `profiles.yml` `env_var('CLICKHOUSE_PASSWORD')`. Production uses the same env names via Secret Manager → External Secrets → pod env (deploy classroom: [platform GCP](/learn/engineering/platform-gcp) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)). Image = code; secrets = runtime injection.
+**Secrets on the lab.** Password is not in the DAG. `portfolio-data/.env` → Compose `environment:` → dbt `profiles.yml` `env_var('CLICKHOUSE_PASSWORD')`. Production uses the same env names via Secret Manager → External Secrets → pod env (deploy classroom: [Platform and cloud land](/learn/engineering/platform-cloud) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)). Image = code; secrets = runtime injection.
 
 | What | Where |
 |---|---|
@@ -247,7 +247,7 @@ With a green mart (manual `run-dbt.sh` or Airflow), open the BI surface next. Su
 
 ## Apache Superset and query craft
 
-**Apache Superset** is an open-source **BI** (business intelligence) tool: humans explore warehouse tables as charts and dashboards. On this specimen it is the **author-facing analytics UI**. It is not Grafana. Grafana here charts Prometheus and Loki for ops ([observability](/learn/engineering/observability)). Superset asks “what is finish rate by lesson?” Grafana asks “is the API error rate red?”
+**Apache Superset** is an open-source **BI** (business intelligence) tool: humans explore warehouse tables as charts and dashboards. On this specimen it is the **author-facing analytics UI**. Grafana here charts Prometheus and Loki for ops ([observability](/learn/engineering/observability)). Superset asks “what is finish rate by lesson?” Grafana asks “is the API error rate red?”
 
 For instance, take you-the-author after `dbt run` filled `marts.fct_lesson_engagement`. The reviewed number already lives in ClickHouse. Superset only **reads** it. It does not replace dbt, Airflow, or CDC.
 
@@ -279,7 +279,7 @@ Warehouse design and BI UIs share one vocabulary. Learn it once; every tool rena
 
 In Superset’s chart builder: **dimension** ≈ “break down by” (X-axis / group); **metric** ≈ “the number” (often `SUM` / `AVG` of a fact column). Looker calls the same ideas **dimensions** and **measures** inside an Explore. Hex’s semantic models use the same pair: dimensions to filter/group, measures to aggregate.
 
-**Do not confuse.** A `lesson_start` *event* in `raw` is not yet a fact table. Staging cleans events. The **fact** is the reviewed aggregate at a declared grain. If two charts disagree, first ask whether they share grain and the same measure definition.
+A `lesson_start` *event* in `raw` is still a raw change row. Staging cleans those events. The **fact** is the reviewed aggregate at a declared grain. If two charts disagree, first ask whether they share grain and the same measure definition.
 
 <DataFactDimDiagram />
 
@@ -326,7 +326,7 @@ The warehouse + dbt marts stay the same. Only the **human exploration surface** 
 | **Tableau** / **Power BI** | Polished desktop/cloud viz, wide org install base | Embed in an existing enterprise license; pixel-level dashboard craft | Metric definitions live only inside workbook calcs (drift vs dbt) |
 | **Grafana** | Ops time-series (Prometheus, Loki) | “Is the API red?” ([observability](/learn/engineering/observability)) | Author finish-rate product analytics |
 
-**Same DE rule in every tool:** the slide number should trace to a **reviewed warehouse model** (here: `fct_lesson_engagement.sql`), not to a one-off calculated field only the chart author understands. Looker’s LookML and Hex’s semantic models are other places that *also* try to freeze that dictionary - they do not replace dbt on this specimen; they sit above or beside it.
+**Same DE rule in every tool:** the slide number should trace to a **reviewed warehouse model** (here: `fct_lesson_engagement.sql`), not to a one-off calculated field only the chart author understands. Looker’s LookML and Hex’s semantic models are other places that *also* try to lock that dictionary - they do not replace dbt on this specimen; they sit above or beside it.
 
 **Craft: better charts (not prettier junk)**
 
@@ -376,11 +376,16 @@ Same English question - “finish rate by lesson” - is a **bad** Neon query fo
 - Author BI `GROUP BY lesson_slug` on Neon while learners clap - warehouse exists so you do not do this.
 - Missing index on a high-cardinality filter in the API - learn with `EXPLAIN`, not with “add Redis first.”
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Superset (or similar BI)">
 
 - **Prefer Superset (or similar BI) when:** humans need to explore marts without shipping a custom React chart for every question. Keep the metric definition in dbt (or LookML / Hex models above the same mart).
 - **Prefer SQL Lab only for exploration** when you are still hunting the question; promote the answer into a dbt mart before the exec slide.
 - **Avoid Grafana for finish rate** when the question is product analytics, not API health ([observability](/learn/engineering/observability)).
+
+</ProductDecision>
+</ProductDecisions>
 
 which git file defines the number on the slide, who pages when that model is red at 9:00, and which UI (Superset vs Grafana) you open for that page?
 
@@ -437,7 +442,7 @@ Picture CDC filling `raw`, dbt blending `marts`, Airflow (optional) pressing dbt
 ## Exercise
 
 1. List three features Actions and Airflow share. Explain why this lab uses Airflow for hourly dbt on Docker Desktop. Retell Unpause → Trigger → Pause, and what “queued” means while paused.
-2. Freeze a one-line freshness promise for the author chart, then pick the cheapest runner that meets it for (a) this Compose lab and (b) a shared remote ClickHouse.
+2. Write a one-line freshness promise for the author chart, then pick the cheapest runner that meets it for (a) this Compose lab and (b) a shared remote ClickHouse.
 3. Open Superset (`:8089`), run the mart SQL in SQL Lab, and say why the chart must use `marts.fct_lesson_engagement` rather than recomputing finish rate on `raw.*`.
 4. Define grain, fact/measure, and dimension for `fct_lesson_engagement`. Say what a later `dim_lesson` would add to a Superset chart.
 5. Pick Looker vs Hex vs Superset for (a) a solo Compose lab, (b) ten PMs who must share one finish-rate definition, (c) an analyst debugging *why* finish rate dropped with SQL+Python.

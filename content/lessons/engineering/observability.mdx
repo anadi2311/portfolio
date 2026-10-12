@@ -3,24 +3,16 @@ title: "Monitoring and observability"
 summary: "Logs, metrics, and errors for product work: why Loki, Prometheus, Grafana, and Sentry are different desks, how this specimen ships signals to Grafana Cloud, and how alerts differ from pretty charts."
 audience: Both
 status: published
-order: 16
+order: 15
 ---
 
 Jordan Spec taps Clap and gets a spinner. Support asks whether that request failed. You-the-author ask whether tech lessons are finishing. Those are three desks. Mixing them into one spreadsheet is how teams ship a green dashboard and a broken product in the same week.
 
-[APIs](/learn/engineering/apis) already taught **what** to measure: route, status, latency, request ids. Two short names show up in every ops review. An **SLI** (service level indicator) is the number you watch (for example, share of clap POSTs that return success under 400ms). An **SLO** (service level objective) is the promise you freeze for that number (for example, 99% of those POSTs meet the SLI over 30 days). This lesson owns **where** those signals live and how you chart and page on them. Product starts and finishes stay in Postgres ([data and databases](/learn/engineering/data-and-databases)). Warehouse copies for year-long scans wait for [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store). Cluster scrape YAML waits for platform and the infra repo.
+[APIs](/learn/engineering/apis) already taught **what** to measure: route, status, latency, request ids. Two short names show up in every ops review. An **SLI** (service level indicator) is the number you watch (for example, share of clap POSTs that return success under 400ms). An **SLO** (service level objective) is the promise you write down for that number (for example, 99% of those POSTs meet the SLI over 30 days). This lesson owns **where** those signals live and how you chart and page on them. Product starts and finishes stay in Postgres ([data and databases](/learn/engineering/data-and-databases)). Warehouse copies for year-long scans wait for [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store). Cluster scrape YAML waits for platform and the infra repo.
 
 This page also **is** a specimen. Key Learn API routes emit structured JSON logs (for Loki), Prometheus metrics on `GET /api/metrics`, and optional Sentry errors when you set free-tier env vars. Grafana Cloud is the Neon-shaped host: managed Loki, Prometheus, and Grafana UI without running those boxes on your laptop.
 
 <Key>Logs answer one request. Metrics answer rate and latency over time. Errors answer stack traces. Product events answer whether the scoreboard moved.</Key>
-
-By the end you can:
-
-- tell a product event, a log line, a metric, and an error apart
-- name what Prometheus, Loki, Grafana, and Sentry each store
-- retell how a clap API call stamps a log line and ticks Prometheus counters
-- sketch how this site reaches Grafana Cloud and Sentry
-- write who pages on which signal, and what a chart alone does not prove
 
 ## Why three desks beat one chart
 
@@ -72,11 +64,11 @@ Four products show up in every design review. They are tools for different jobs,
 
 ### Grafana
 
-**Grafana** is the **chart and alert UI**. It does not replace Prometheus or Loki. It queries them (and Sentry, Postgres, ClickHouse later) and draws panels. Free Grafana Cloud is the classroom host: one login, Loki + Prometheus + dashboards, like Neon for Postgres.
+**Grafana** is the **chart and alert UI**. It queries Prometheus, Loki, and later Sentry, Postgres, or ClickHouse, then draws panels and alert rules. Free Grafana Cloud is the classroom host: one login, Loki + Prometheus + dashboards, like Neon for Postgres.
 
 ### Sentry
 
-**Sentry** stores **exceptions** with stack traces and release tags. A 500 with a logged status is not the same as "eng can open the stack and see the null field." Wire Sentry when you need that desk. It is not a substitute for SLOs or product events.
+**Sentry** stores **exceptions** with stack traces and release tags. When a clap handler throws on a null field, eng opens the stack and release tag there; a Loki line with status `500` alone does not show that frame. Wire Sentry when you need that desk. Keep SLOs and product events on Prometheus and your analytics path; Sentry owns the exception desk.
 
 | Tool | Holds | PM question it answers |
 |---|---|---|
@@ -195,7 +187,7 @@ A dashboard without an owner is wallpaper. An alert without a runbook is a pager
 
 For instance, take eng adding a panel for clap POST count. Pretty. Nobody pages. Next week error rate hits 20% for an hour overnight. Nobody wakes. Jordan's claps fail silently. The chart existed. The **alert** did not: a rule on error rate or SLO burn, a channel (Slack/PagerDuty later), and a human who knows whether to roll back.
 
-Freeze in the ticket:
+Write these four fields into the ticket before you call the alert done:
 
 - **Signal:** which metric or log pattern (for example, 5xx rate on `POST …/reactions` over five minutes)
 - **Threshold:** when it pages versus when it only opens a ticket

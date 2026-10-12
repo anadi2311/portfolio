@@ -14,7 +14,7 @@ This page also **is** a specimen. Sign in, save a highlight, open the account li
 
 <Key>Pick the store for the job, then pick how late the copy may be.</Key>
 
-By the end you can:
+After this page you can:
 
 - put the same highlight on three desks (Postgres, Mongo-shaped document, Redis key) and say which job each desk fits
 - tell a **ledger** (must keep) from a **cache** (ok to lose or expire)
@@ -34,7 +34,7 @@ Engineering picks Postgres, MongoDB, or a warehouse product. You own who gets hu
 - **Name the job before you name the engine.** Reading a free lesson does not need a database write. Saving a highlight across devices does. Charging a card needs a must-keep store on the click path.
 - **Who may see the raw fact.** For instance, take an intern who exports every highlight row (quote, email, user id) into a company Google Sheet titled "Lesson engagement." Leadership likes the chart. Legal sees personal data in a file half the company can open. That is a privacy incident, not a harmless dashboard.
 - **How late the copy may be.** Support answering "did my highlight save?" needs seconds. A weekly author email can wait until Monday. Streaming because Kafka looks good on a resume buys an always-on pager for a nightly job.
-- **What a wrong schema costs.** Renaming `lessonSlug` after a thousand rows exist is a migration, a dual-write window, and a support script. The PM freezes whether the change is worth that week.
+- **What a wrong schema costs.** Renaming `lessonSlug` after a thousand rows exist is a migration, a dual-write window, and a support script. The PM locks whether the change is worth that week.
 
 Track time-to-recover after a bad migration and whether the dashboard matches the product within the lag you promised. Logos on an architecture slide do not answer either question.
 
@@ -121,13 +121,13 @@ Browser → Next.js route → server env vars → Postgres (ledger) + Redis (cac
 
 **Environment variables** are named values the process reads at runtime (`DATABASE_URL`, Upstash URL and token). The app code expects those names. How you *fill* them changes by environment: on a laptop you set them for local `next dev`; on a real deploy you inject them from a secret store so they never sit in git.
 
-For instance, take a Docker image of this app on Kubernetes (GKE). The connection string lives in **Google Secret Manager**. An **External Secrets** controller copies it into a Kubernetes Secret. The Deployment mounts that Secret as env vars into the container. Next.js still calls `process.env.DATABASE_URL`. The browser never sees the value. That inject path (Terraform for cloud resources, Helm chart for `ExternalSecret` + `envFrom`, Argo for sync) is the production pattern we will walk in [platform GCP](/learn/engineering/platform-gcp), [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd), and [Docker](/learn/engineering/docker). This lesson only needs you to freeze the names and the rule: secrets stay on the server.
+For instance, take a Docker image of this app on Kubernetes (GKE). The connection string lives in **Google Secret Manager**. An **External Secrets** controller copies it into a Kubernetes Secret. The Deployment mounts that Secret as env vars into the container. Next.js still calls `process.env.DATABASE_URL`. The browser never sees the value. That inject path (Terraform for cloud resources, Helm chart for `ExternalSecret` + `envFrom`, Argo for sync) is the production pattern we will walk in [Platform and cloud land](/learn/engineering/platform-cloud), [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd), and [Docker](/learn/engineering/docker). This lesson only needs you to lock the names and the rule: secrets stay on the server.
 
 **What you set up once (PM-visible checklist)**
 
 | Store | Setup outside the repo | Env vars the app reads | Who owns inject / host craft |
 |---|---|---|---|
-| Postgres | Create a Neon (or other) project; copy the connection string | `DATABASE_URL=postgresql://…` | [Platform GCP](/learn/engineering/platform-gcp) + Helm/K8s for Secret Manager → pod env; this lesson for the app wire |
+| Postgres | Create a Neon (or other) project; copy the connection string | `DATABASE_URL=postgresql://…` | [Platform and cloud land](/learn/engineering/platform-cloud) + Helm/K8s for Secret Manager → pod env; this lesson for the app wire |
 | Redis | Create an Upstash database; copy REST URL + token | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Same inject path; self-host Redis is a later platform topic |
 | Local demo DB | Nothing cloud | Leave `DATABASE_URL` unset → PGlite | Classroom only |
 
@@ -249,11 +249,16 @@ Desk A above is this shape. The highlight points at the user with a **foreign ke
 
 Stripe's payment ledger is the same idea at larger stakes: each charge is a row you can audit, join to a customer, and roll back as a unit. A PM who asks "where is the system of record?" is asking which relational table owns the truth after the API returns **201**.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Relational databases">
 
 - **Used in:** accounts, orders, highlights, comments, billing ledgers.
 - **Prefer when:** you need joins, constraints (unique email), and clear transactions.
 - **Avoid as the only store when:** dashboard queries scan years of events and starve the click path; add a warehouse copy instead of indexing forever.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Document databases
 
@@ -265,11 +270,16 @@ For instance, take a content management system (CMS) draft where each page has a
 
 Mongo can look up by `_id`. So can Redis. The difference is durability: nested documents you query and keep, versus temporary hot keys you can afford to lose. Putting the only copy of Jordan's highlight in Mongo "as a cache" with a short expiry still loses the history when that key dies. Lookup-by-id is not the same job as "keep forever."
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Document databases">
 
 - **Used in:** content, catalogs with uneven attributes, event payloads you query as documents.
 - **Prefer when:** the document is the natural unit and schema varies by record.
 - **Avoid when:** your real pain is analytics scans or multi-row money moves; Mongo will not fix a warehouse problem.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Key-value stores
 
@@ -279,11 +289,16 @@ For instance, take the clap button on [APIs](/learn/engineering/apis). The job i
 
 You look up a key (`reaction:count:engineering/apis`) and get an integer back. That key→value path does not offer rich SQL joins across related rows.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Key-value stores">
 
 - **Used in:** caches, rate limits, session blobs, anonymous counters, leaderboards.
 - **Prefer when:** the access pattern is get/set by key and durability can be thinner than the ledger.
 - **Avoid as system of record when:** support must restore a user's legal history from that store alone.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Warehouses and analytical stores
 
@@ -293,11 +308,16 @@ For instance, take you-the-author asking "which lessons get the most saved quote
 
 Netflix-style viewing history is the same split at scale: the product path records a watch; the warehouse answers "what did this cohort finish last quarter?" Mixing those jobs on one OLTP box is how the slow sign-in you hear about in support (the 95th percentile login time, or p95) becomes an analytics mishap.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Warehouses and analytical stores">
 
 - **Used in:** dashboards, finance closes, experiment readouts, executive scoreboards.
 - **Prefer when:** queries are heavy aggregates over history and can lag the click path.
 - **Avoid putting the checkout write here** when the user is waiting on a **201**; write the ledger first, pipeline later.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Search and wide-column shapes
 
@@ -343,11 +363,16 @@ For instance, take a nightly job that builds "highlights per lesson" for you-the
 
 ELT fits when storage is cheap and the warehouse engine is strong. ETL fits when legal or security demands cleaning before anyone else may read the rows. Either can meet a "ready by 9:00" promise.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="ETL">
 
 - **Used in:** finance closes, daily emails, warehouse reporting.
 - **Prefer ETL when:** raw rows must not land where analysts browse.
 - **Prefer ELT when:** analysts iterate on definitions and the warehouse can hold raw history safely.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Reverse ETL
 
@@ -355,13 +380,18 @@ ELT fits when storage is cheap and the warehouse engine is strong. ETL fits when
 
 For instance, take a business-to-business (B2B) product where sales should call accounts that finished three technical lessons. The warehouse defines "finished." Reverse ETL writes that segment into the CRM each night. Sales never learns SQL. The cost is another sync to operate: wrong segment, stale flag, or personal data pushed into a tool with weaker access control.
 
-HubSpot and Salesforce buyers ask for this shape once marketing owns the definition of "qualified" in the warehouse and Sales lives in the CRM. The PM freezes who may edit the segment and what happens when the nightly sync fails.
+HubSpot and Salesforce buyers ask for this shape once marketing owns the definition of "qualified" in the warehouse and Sales lives in the CRM. The PM locks who may edit the segment and what happens when the nightly sync fails.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Reverse ETL">
 
 - **Used in:** sales scoring, marketing audiences, in-app personalization from analytics definitions.
 - **Prefer when:** the definition of the segment is richer in the warehouse than in the app.
 - **Avoid when:** the flag must be correct within seconds of the click; write it on the click path instead.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Batch versus streaming
 
@@ -373,11 +403,16 @@ For instance, take clap counts on this site. Postgres records each new clap on P
 
 Ride-share or payments fraud teams stream because a late decision is the bug. Author email for this Learn site can wait until morning. Name the maximum lag in minutes before you pick the shape.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Batch">
 
 - **Prefer batch when:** a schedule already meets the promise and the team can staff a morning failure.
 - **Prefer streaming when:** acting late is the bug (fraud, inventory, live ops).
 - **Avoid streaming when:** the team cannot name the maximum acceptable lag in minutes.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Change data capture
 
@@ -389,11 +424,16 @@ This Learn product uses that pattern for author analytics: Neon’s write-ahead 
 
 A schema change can still break consumers you forgot. A near miss: expecting CDC to carry "Jordan intended to save" when no row was written.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Change data capture">
 
 - **Used in:** search sync, warehouse feed, zero-downtime store migrations.
 - **Prefer when:** the app already writes the truth and several consumers need the same facts.
 - **Avoid when:** the event never became a row, or you have no consumer yet.
+
+</ProductDecision>
+</ProductDecisions>
 
 who is allowed to be late, and by how much? If the answer is "no one may be late," you do not have a pipeline. You have a second write on the click path.
 
@@ -417,15 +457,20 @@ For instance, take two analysts who each paste a "highlights per lesson" query i
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="SQL + dbt on ClickHouse">
 
 - **Prefer SQL + dbt on ClickHouse when:** author marts need a reviewed definition of finish rate.
 - **Prefer Spark when:** the batch is too large or too custom for warehouse SQL alone, and you can staff the cluster.
 - **Avoid naming Spark in the MVP** when a ClickHouse mart already answers the only question you have.
 
-## Pipeline shapes PMs actually buy
+</ProductDecision>
+</ProductDecisions>
 
-In a review, someone asks: "Do we need a data pipeline for this?" The question is really two promises you write down:
+## Pipeline shapes PMs buy
+
+In a review, someone asks: "Do we need a data pipeline for this?" The question splits into two promises you write down:
 
 1. **Who needs the answer**, and on which screen or email.
 2. **How late** that answer may be after the click that created the fact.
@@ -452,7 +497,7 @@ For instance, take you-the-author wanting a Superset chart: finishes and finish 
 
 <DataCdcPipelineDiagram />
 
-| Hop | Job | Freshness / failure to freeze |
+| Hop | Job | Freshness / failure to decide |
 |---|---|---|
 | Neon Postgres | System of record for starts, finishes, claps, visits, highlights | Click path stays one write |
 | WAL + Debezium | Read committed changes; no change to the clap handler | Slot idle too long (~40h on Neon) → slot dropped; reconnect and resnapshot |
@@ -481,16 +526,16 @@ which env var may Debezium use, which may the browser never see, and what breaks
 
 **Runnable specimen (`portfolio-data`).** The hops above are not only a diagram. A sibling repo starts Redpanda (Kafka-compatible bus), Kafka Connect (worker), and ClickHouse with Compose; registers a Debezium Postgres **connector** against Neon; and lands **raw** tables from Kafka. The Next app never imports that repo. Clap still writes only Postgres.
 
-What you freeze as the contract between eng and analytics:
+What you decide as the contract between eng and analytics:
 
 | Contract piece | Specimen choice | Breakage if wrong |
 |---|---|---|
 | Publication tables | `portfolio_cdc` on start / finish / reaction / visit / highlight | Finish rate chart empty while product works |
 | Topic naming | prefix `portfolio` → `portfolio.public.lesson_finish` | ClickHouse listens to a topic nobody writes |
 | Warehouse land | database `raw`, MergeTree keyed like Postgres PKs | Double-count after Kafka retry |
-| Freshness | seconds–minutes OK for author charts | Support treats Superset as live clap UI |
+| Freshness | seconds to minutes OK for author charts | Support treats Superset as live clap UI |
 
-**Cast of parts (same clap, different jobs).** Names collide in hallway talk. Freeze these four:
+**Cast of parts (same clap, different jobs).** Names collide in hallway talk. Keep these four jobs distinct:
 
 | Name | Plain job on this specimen |
 |---|---|
@@ -499,7 +544,7 @@ What you freeze as the contract between eng and analytics:
 | **Connector** (`portfolio-neon`) | One configured job on the worker: which plugin, which Neon host, which tables. |
 | **Debezium** | The **plugin** inside Connect that reads Neon’s WAL and **produces** messages onto topics. |
 
-Redpanda is not Connect. Connect is not Debezium. Debezium runs *inside* Connect after you register JSON that sets `connector.class` to the Postgres connector. Compose starts Redpanda + an empty Connect worker + ClickHouse. A script then POSTs the connector config to Connect; only then does Neon get a live replication reader.
+Redpanda is the bus. Connect is the worker. Debezium is the connector plugin that runs *inside* Connect after you register JSON that sets `connector.class` to the Postgres connector. Compose starts Redpanda + an empty Connect worker + ClickHouse. A script then POSTs the connector config to Connect; only then does Neon get a live replication reader.
 
 A **message** is one change event on the bus (for us, a JSON object). A **topic** is a named ordered log of messages, for example `portfolio.public.lesson_reaction`. Debezium is the **producer** (writes the topic). ClickHouse’s Kafka engine is a **consumer** (reads the topic into `raw.*`).
 
@@ -528,7 +573,7 @@ Neon stays the ledger shape. The bus carries a **change event** so many consumer
 
 after a successful clap, which three names must match for the row to land in `raw.lesson_reaction`: the Neon publication table list, the Debezium topic name (`topic.prefix` + table), and the ClickHouse `kafka_topic_list`?
 
-**How `portfolio-data` folders link (stages 3–6)**
+**How `portfolio-data` folders link (stages 3 to 6)**
 
 ```text
 Neon checklist (above) ← publication + direct CDC URL before anything runs
@@ -802,11 +847,16 @@ Next to the other desks:
 
 Picture a ledger for the click, not the warehouse for the year-long chart.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Postgres as product ledger">
 
 - **Used in:** accounts, orders, entitlements, this site’s highlights and activation events.
 - **Prefer when:** you need durable rows, constraints, and joins on the request path.
 - **Avoid as the only store when:** dashboard queries scan years of events and starve login; add ClickHouse (or another warehouse) via CDC instead of indexing forever.
+
+</ProductDecision>
+</ProductDecisions>
 
 <TechDepth>
 
@@ -826,7 +876,7 @@ For instance, take Debezium watching Neon for new `lesson_finish` rows. ClickHou
 
 Picture a numbered ticket tape at a deli. Producers staple new tickets at the end. Each consumer keeps a finger on the last ticket they handled. **Lag** is how many tickets sit between their finger and the tip of the tape.
 
-On this specimen the bus process is Redpanda. **Kafka Connect** is a separate worker that runs the Debezium connector. Do not merge “Kafka,” “Connect,” and “Debezium” into one box - the cast table under [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc) freezes the jobs.
+On this specimen the bus process is Redpanda. **Kafka Connect** is a separate worker that runs the Debezium connector. Do not merge “Kafka,” “Connect,” and “Debezium” into one box - the cast table under [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc) locks the jobs.
 
 <DataKafkaConceptsDiagram />
 
@@ -840,7 +890,7 @@ One finish walks like this:
 4. The ClickHouse consumer reads the next offset and inserts into a raw table.
 5. If ClickHouse is down for ten minutes, Kafka keeps the messages (until **retention** expires). When ClickHouse returns, it catches up. That catch-up is why you decide retention and lag alerts up front.
 
-**Streaming** in product talk often means "react within seconds." Kafka can carry that. This specimen uses Kafka as the **CDC bus** into a warehouse: author charts may lag by seconds or minutes. You are not building a "claps in the last second" game UI on Kafka. If you later need a live ops board, you write a tighter lag promise and staff the on-call for consumer lag.
+**Streaming** in product talk often means "react within seconds." Kafka can carry that. This specimen uses Kafka as the **CDC bus** into a warehouse: author charts may lag by seconds or minutes. That lag promise fits author charts. A game UI that must show every clap in the last second, or a live ops board, needs a tighter lag promise and on-call for consumer lag.
 
 Next to the other options:
 
@@ -850,11 +900,16 @@ Next to the other options:
 
 Picture a durable ordered log between the ledger and every analytics (or search) consumer.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Kafka: the event bus">
 
 - **Used in:** CDC into warehouses, event-driven services, activity feeds at scale.
 - **Prefer when:** more than one consumer needs the same change stream, or you must survive consumer downtime without losing events (within retention).
 - **Avoid when:** a nightly SQL job already meets the freshness promise and nobody else will subscribe.
+
+</ProductDecision>
+</ProductDecisions>
 
 <TechDepth>
 
@@ -864,9 +919,9 @@ Picture a durable ordered log between the ledger and every analytics (or search)
 
 **At-least-once.** Most pipelines deliver each message at least once. Consumers must **dedupe** (for example by primary key upsert into ClickHouse) or you double-count finishes after a retry. This specimen's raw tables use `ReplacingMergeTree` keyed like Postgres so a replayed clap does not become two forever after merges.
 
-**Schema changes.** If eng renames a column in Postgres and the consumer still expects the old name, the bus is healthy and the warehouse is wrong. Freeze a contract for change events the same way you freeze an HTTP OpenAPI. On this specimen that contract is three names that must stay aligned: publication table list, `topic.prefix` + table → topic, and ClickHouse `kafka_topic_list`.
+**Schema changes.** If eng renames a column in Postgres and the consumer still expects the old name, the bus is healthy and the warehouse is wrong. Write a contract for change events the same way you write an HTTP OpenAPI. On this specimen that contract is three names that must stay aligned: publication table list, `topic.prefix` + table → topic, and ClickHouse `kafka_topic_list`.
 
-**Redpanda vs Apache Kafka.** Redpanda speaks the Kafka protocol. Producers and consumers (Debezium, ClickHouse Kafka engine) use the same picture: topics, offsets, consumer groups. The lab uses Redpanda so you are not also operating ZooKeeper/KRaft while learning CDC. Production may run either; the product decision is the bus contract, not the logo on the broker.
+**Redpanda vs Apache Kafka.** Redpanda speaks the Kafka protocol. Producers and consumers (Debezium, ClickHouse Kafka engine) use the same picture: topics, offsets, consumer groups. The lab uses Redpanda so the CDC walkthrough runs without a separate ZooKeeper or KRaft control plane. Production may run either; the product decision is the bus contract, not the logo on the broker.
 
 </TechDepth>
 
@@ -893,11 +948,16 @@ Next to the other desks:
 
 Picture a warehouse copy for scans, never the system of record for "did Jordan clap?"
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="ClickHouse: the analytics store">
 
 - **Used in:** product analytics, funnels, large event history.
 - **Prefer when:** PMs and analysts run scan-shaped questions and the OLTP database is already busy.
 - **Avoid when:** you only need this week’s count and a nightly Postgres aggregate already works - earn ClickHouse when the scan job is real.
+
+</ProductDecision>
+</ProductDecisions>
 
 <TechDepth>
 
@@ -986,7 +1046,7 @@ Point Apache Superset at **`marts.fct_lesson_engagement`**, not at `raw.*`.
 
 **Why Redis can forget a key (and why that is fine here).** Redis often lives in memory. RAM fills up. Teams set **TTL** (time to live: this key dies after N hours) or flush the box. For instance, take a cached clap count key that disappears: the next GET counts `lesson_reaction` rows and writes the number back. Rate-limit windows also live in Redis; a flush resets "how many POSTs this IP made this minute," which is acceptable. Highlights and clap rows stay in Postgres on disk.
 
-**Backups and retention.** Hosted Postgres (Neon) offers point-in-time recovery and snapshots; the PM freezes how long you keep deleted-user data and who may restore. Redis backups are optional for this specimen because Redis is not the clap ledger. Warehouses need their own retention so old PII does not live forever in raw ELT tables.
+**Backups and retention.** Hosted Postgres (Neon) offers point-in-time recovery and snapshots; the PM locks how long you keep deleted-user data and who may restore. Redis backups are optional for this specimen because Redis is not the clap ledger. Warehouses need their own retention so old PII does not live forever in raw ELT tables.
 
 **PGlite versus Neon.** Local PGlite is a classroom convenience. Production-shaped work uses hosted Postgres. Do not demo "data survived" on a mode that resets with the process and call it durable.
 

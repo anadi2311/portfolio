@@ -60,7 +60,7 @@ One Next.js Node process (our server)
    Visitor's browser
 ```
 
-**Process** means one running program. Pages and APIs here are not two different apps. They are different doors into the same Node program.
+**Process** means one running program. On this site, pages and APIs are different doors into that same Node program: `page.tsx` returns HTML; `route.ts` returns JSON.
 
 A site that is only static files on a CDN has **no** Node process of ours at visit time. Every visitor gets pre-made files. That pattern is called a **static export** (`output: "export"` in Next). This portfolio is **not** that. We need a server for login sessions, comments, and `/api/...`.
 
@@ -68,7 +68,7 @@ The obvious move sounds like this: "Next.js always means a static brochure." Spo
 
 ## What the browser is doing
 
-A **browser** (Chrome, Safari, Firefox, Edge) is the program on the visitor's device that fetches those files, paints them on screen, and runs JavaScript. You are reading this lesson inside one. The browser is not our Next.js server; it is the client that talks to that server over the network.
+A **browser** (Chrome, Safari, Firefox, Edge) is the program on the visitor's device that fetches those files, paints them on screen, and runs JavaScript. You are reading this lesson inside one. Our Next.js server is a separate process on the host; the browser is the client that talks to that server over the network.
 
 Three layers show up in almost every web UI.
 
@@ -76,7 +76,7 @@ Three layers show up in almost every web UI.
 - **Look (CSS).** Type, color, space, layout, and breakpoints set the look.
 - **Behavior (JavaScript).** Click, type, scroll, and submit drive behavior: open a modal, validate a field, fetch data, play motion.
 
-**Design tokens** are not a Figma plugin by themselves. They are **named values** the product reuses for color, space, type, and radius (for example `color-bg` or `space-4`), so fifty components do not invent fifty slightly different greys.
+**Design tokens** are **named values** the product reuses for color, space, type, and radius (for example `color-bg` or `space-4`), so fifty components do not invent fifty slightly different greys. Figma can host those names; the token set is the shared vocabulary eng and design both reference.
 
 | Place | What happens |
 |---|---|
@@ -124,7 +124,7 @@ SSR rebuilds per request (or per cache miss). SSG reprints the flyer at publish 
 
 Picture printing the menu each morning and stacking copies at the door, not writing a fresh menu for every diner.
 
-**Hydration** is what happens after SSR or SSG HTML arrives. The browser already shows the words. JavaScript then **attaches event handlers and React state** to that existing markup so buttons and forms work. Hydration is not a third way to fetch HTML. It is the handoff from "static-looking page" to "live app."
+**Hydration** is what happens after SSR or SSG HTML arrives. The browser already shows the words. JavaScript then **attaches event handlers and React state** to that existing markup so buttons and forms work. SSR and SSG decide how the HTML got there; hydration is the handoff from that static-looking page to a live app.
 
 | Place | What happens |
 |---|---|
@@ -211,7 +211,7 @@ Literacy for a PR, not a bootcamp. Skip the samples if you only need the product
 
 ### Components
 
-On this site the waitlist button, the Learn header, and the lesson quiz are not pasted into fifty files. Each one is a named reusable piece. A **component** is that piece of UI: `Button`, `SiteHeader`, `LessonQuiz`. In React it is often a function that returns markup. Teams split a product into a tree (page → section → card → button). Reading a codebase means finding which component owns the pixel you care about.
+On this site the waitlist button, the Learn header, and the lesson quiz each live as one named reusable piece. A **component** is that piece of UI: `Button`, `SiteHeader`, `LessonQuiz`. In React it is often a function that returns markup. Teams split a product into a tree (page → section → card → button). Reading a codebase means finding which component owns the pixel you care about.
 
 ### Props and children
 
@@ -387,11 +387,16 @@ Ask: which components already exist? What is new? What is a one-off with a kill 
 
 Header, footer, and a content column are the easy part. Kits get you there in days. Taste is the first viewport feeling like *this* brand: type, color, space, and motion from [design vision](/learn/product/design-vision-branding); one distinctive idea; clear refusals.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Kit + tokens">
 
 - **Used in:** every product with a UI.
 - **Prefer a kit + tokens when:** you need speed and consistency across many screens.
 - **Invest in custom craft when:** the landing or core loop *is* the differentiator and a template would erase you.
+
+</ProductDecision>
+</ProductDecisions>
 
 Sequence when you build alone: job of the first viewport → three references and two refusals → tokens and `Button` first → one hero idea → motion budget in writing → ship, measure, cut.
 
@@ -421,19 +426,19 @@ SVG keeps icons sharp. Raster needs sized widths (and often `srcset`) so phones 
 
 **WebGL**, **Three.js**, and **Canvas 2D** are three different layers, not three synonyms for "3D."
 
-**Canvas 2D** is a browser API (`getContext("2d")`) for drawing shapes, fills, and paths onto a bitmap. It is not a 3D engine. Charts and simple effects fit. A photoreal shore does not.
+**Canvas 2D** is a browser API (`getContext("2d")`) for drawing shapes, fills, and paths onto a bitmap. Charts and simple effects fit. A photoreal shore with meshes and lighting needs the GPU path below.
 
 | Place | What happens |
 |---|---|
 | Your JS | Calls `fillRect`, paths, gradients |
 | Browser | Paints pixels on a `<canvas>` |
-| GPU | May help, but you are not driving a mesh/lighting pipeline |
+| GPU | May accelerate the paint; mesh and lighting pipelines stay on WebGL / Three.js |
 
-You can ship a fake lighthouse from polygons in a day. What you cannot get cheaply: real water, meshes, and lighting.
+You can ship a fake lighthouse from polygons in a day. Real water, meshes, and lighting cost a different stack.
 
 WebGL below. Picture crayons on graph paper.
 
-**WebGL** is the browser's **low-level GPU path** for real-time 2D/3D. It is not a scene editor. You (or a library) talk to the GPU with buffers, shaders, and draw calls.
+**WebGL** is the browser's **low-level GPU path** for real-time 2D/3D. You (or a library) talk to the GPU with buffers, shaders, and draw calls. Scene editors and product frameworks sit on top of that path; WebGL itself is the outlet.
 
 | Place | What happens |
 |---|---|
@@ -482,11 +487,16 @@ Picture sheet music versus a recording. The JSON is the score. The player is the
 
 This site's theme control is **not** a Lottie asset today. `ThemeSwitch` in `src/components/ThemeSwitch.tsx` is a two-option Night / Day switch: SVG glyphs, a sliding CSS thumb, and `next-themes` underneath. The header and `LearnThemeToggle` both mount it. That is the right default when CSS can do the job. Use the Lottie beat above when a motion designer already owns an AE loop you must play, reverse, or seek.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Lottie">
 
 - **Where products use it:** empty states, success checkmarks, theme toggles, onboarding mascots that loop once.
 - **Prefer Lottie when:** motion design already lives in After Effects, you need crisp vectors at any size, and interaction is mostly play / reverse / seek.
 - **Avoid when:** CSS can do the job (opacity, color, simple transform), as on this site's Night / Day switch, or the control must branch on many inputs (then look at Rive).
+
+</ProductDecision>
+</ProductDecisions>
 
 is this motion feedback or decoration? What is the max KB on 4G? What does reduced-motion show?
 
@@ -533,7 +543,7 @@ Hosting on Vercel or Cloudflare is often free or a few dollars a month until tra
 | Visitor's phone | Data plan and time-to-interactive |
 | Your team | Eng hours to compress, lazy-load, and cache |
 
-A 20 MB hero on every visit multiplies cost with traffic. A compressed poster plus a short loop does not.
+A 20 MB hero on every visit multiplies cost with traffic. A compressed poster plus a short loop keeps that bill small.
 
 The monthly "hosting" invoice can stay tiny while egress and eng hours dominate.
 
@@ -584,7 +594,7 @@ A brief that produces distinctive UI names:
 - **System rule** (reuse atoms; list allowed one-offs)
 - **Acceptance** (time to first action, readable without JS, Lighthouse floor, toy does not block CTA)
 
-"Make it cool" is not a brief. "First viewport is one idea, no WebGL, CTA always visible on phone, reduced-motion gets a static board" is a brief.
+A brief that ships names the first viewport, the medium budget, phone acceptance, and the reduced-motion path. "Make it cool" leaves eng guessing.
 
 ## Specimen: the shore home
 
@@ -677,7 +687,7 @@ Deliverables: chosen approach + why; working `/`; assets note; reduced-motion
 and perf notes; desktop + mobile check.
 ```
 
-Product read: literacy is not so you can write shaders yourself. It is so you can brief the medium, refuse the wrong default, and accept the right cost band from the table above.
+Product read: this literacy lets you brief the medium, refuse the wrong default, and accept the right cost band from the table above. You do not need to write the shaders yourself.
 
 ### What a PM checks on this page
 

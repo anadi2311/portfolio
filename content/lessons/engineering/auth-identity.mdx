@@ -6,7 +6,7 @@ status: published
 order: 7
 ---
 
-A clap on this site does not need a password. A bank transfer does. **Identity** is the product answer to three questions: who is this caller, what may they do, and who else can see the conversation on the wire?
+A clap on this site does not need a password. A bank transfer always needs proof of who is moving the money. **Identity** is the product answer to three questions: who is this caller, what may they do, and who else can see the conversation on the wire?
 
 [APIs](/learn/engineering/apis) already asked "who is allowed to call." This lesson is the mechanism. **Authentication** is proving who you are. **Authorization** is what you may do after that proof. **TLS** (Transport Layer Security; people still say SSL for the old name) encrypts the trip so a café Wi-Fi observer cannot read passwords or session cookies in clear text.
 
@@ -14,16 +14,7 @@ This page also **is** a specimen. Open [/login](/login): password always works; 
 
 <Key>Identity is a product decision about who gets hurt when login fails, and how much friction you add to prevent that.</Key>
 
-By the end you can:
-
-- tell authentication from authorization with one product scene
-- walk TLS hop by hop: what it protects, what it does not, who owns cert expiry
-- read session cookies, signed session tokens, and API keys as different proofs for different callers
-- follow password, magic link, and OAuth in swimlanes and in a captured specimen (cookie, decrypted claims, session JSON)
-- say what Okta/Auth0/Cognito are for, vs social login on this specimen
-- name the crypto jobs (hash passwords, sign session tokens, TLS) and the libraries here
-- revoke a stolen session without waiting for the token to expire
-- save a highlight only when signed in, without paywalling the lesson
+After this page you should be able to tell authentication from authorization with one product scene, walk TLS hop by hop, read session cookies / signed tokens / API keys as different proofs, follow password / magic link / OAuth on this specimen, name the crypto jobs and libraries here, revoke a stolen session, and save a highlight only when signed in.
 
 Token shapes and header sketches live under **Optional details**. Schemas: [data and databases](/learn/engineering/data-and-databases). Edge certs on a cluster: platform lessons.
 
@@ -32,8 +23,8 @@ Token shapes and header sketches live under **Optional details**. Schemas: [data
 Engineering picks libraries (Passport, Auth.js, Clerk, a hand-rolled session table). You own how wide the damage goes if a credential leaks (**blast radius**), and how much friction login adds.
 
 - **The job that needs proof.** Name the job that needs proof before you name the login form. Reading a free lesson does not need login. Saving highlights across devices needs login. Charging a card needs login.
-- **Who the caller is.** A browser user, a mobile app, a partner batch job, and an internal service each need a different kind of proof. One "log in with Google" button is not a partner API key.
-- **What a leaked credential can do.** Ask whether a leak resets one person's password or empties every tenant. The PM freezes that blast radius; eng picks rotation and storage.
+- **Who the caller is.** A browser user, a mobile app, a partner batch job, and an internal service each need a different kind of proof. A "log in with Google" button proves a person in the browser; a partner batch job needs an API key in a vault.
+- **What a leaked credential can do.** Ask whether a leak resets one person's password or empties every tenant. The PM locks that blast radius; eng picks rotation and storage.
 - **Friction vs conversion.** Every extra field and every "check your email" step loses people. Measure drop-off. Do not invent security theater that fails to shrink who gets hurt when a credential leaks.
 - **Support and recovery.** Locked-out users, stolen phones, and phishing are product load, not only eng tickets.
 - **Compliance and trust.** "We encrypt in transit" and "we never store your password in plain text" are promises you make to buyers and reviewers.
@@ -130,11 +121,16 @@ The fields that matter in a product review:
 | Renew | New cert before expiry; some hosts auto-renew | Missed renew = launch-day outage |
 | Revoke | CA marks a compromised cert bad | Rare; rotation still required |
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Managed edge certs (Cloudflare, Vercel, cloud LB)">
 
 - **Used in:** every public HTTPS product, mobile apps talking to APIs, partner webhooks.
 - **Prefer managed edge certs (Cloudflare, Vercel, cloud LB) when:** you do not want to run OpenSSL by hand.
 - **Avoid shipping money or login on HTTP "just for staging"** when staging URLs leak into bookmarks and screenshots.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Mutual TLS (mTLS)
 
@@ -152,7 +148,7 @@ For instance, take a billing worker that calls a ledger service on the same clou
 
 **Pinning.** Some mobile apps pin expected certs. Pinning fights some attacks and makes cert rotation a release. Prefer it only when the threat model earns the ops cost.
 
-**Mixed content.** An HTTPS page that loads a script over `http://` is a browser warning and a supply-chain hole. Freeze "all first-party assets on HTTPS" for any signed-in surface.
+**Mixed content.** An HTTPS page that loads a script over `http://` is a browser warning and a supply-chain hole. Require all first-party assets on HTTPS for any signed-in surface.
 
 </TechDepth>
 
@@ -179,7 +175,7 @@ For instance, take a support tool. Without AuthN, anyone who finds the URL can o
 | Status when proof missing | **401** Unauthorized (unauthenticated) | |
 | Status when proof fine but action forbidden | | **403** Forbidden |
 
-Freeze both in the API review. A silent 200 that returns `{ "ok": false }` for "not allowed" trains monitors to ignore real failures. Prefer **401** / **403** with a stable `error.code`, same habit as [APIs](/learn/engineering/apis).
+Decide both status codes in the API review. A silent 200 that returns `{ "ok": false }` for "not allowed" trains monitors to ignore real failures. Prefer **401** / **403** with a stable `error.code`, same habit as [APIs](/learn/engineering/apis).
 
 For instance, take this site's highlight save. Logged out → **401** (or a modal that offers sign-in). Logged in as Alice trying to delete Bob's comment → **403**. Same cookie machinery; different decision after the user id is known.
 
@@ -191,7 +187,7 @@ Browser holds a cookie (small note the server set earlier)
   → 201 ok  |  401 not signed in  |  403 signed in but forbidden
 ```
 
-A **cookie** is a small name=value string the server asks the browser to store and send back on later requests to the same site. It is not a password by itself; it is a ticket the server issued after a successful login (or, for anonymous claps, a visitor id). Details of session cookies vs tokens come next.
+A **cookie** is a small name=value string the server asks the browser to store and send back on later requests to the same site. After a successful login the server issues that string as a ticket for the session (or, for anonymous claps, a visitor id). The user does not type the cookie the way they type a password. Details of session cookies vs tokens come next.
 
 For instance, take a support tool that ships three named jobs: `user` can read their own tickets, `agent` can reply, `admin` can refund. Eng stores those labels on the account and checks the label before each action.
 
@@ -217,7 +213,7 @@ Reviews mix three proofs. Pick by caller, not by fashion.
 
 After you prove who you are once, the server stores a **session** (a row: session id → user id, expiry) and sends the browser a **cookie** that holds only the opaque id. On the next request the browser sends the cookie; the server looks up the row. The cookie is a claim check for that row, not a copy of your password.
 
-A cookie is a small note the **server** asks the browser to keep and send back later. It is not a password the user types each time. You see it created in a response header named `Set-Cookie`.
+A cookie is a small note the **server** asks the browser to keep and send back later. You see it created in a response header named `Set-Cookie`. The user typed a password once at login; every later request can ride this ticket instead.
 
 #### HttpOnly
 
@@ -256,7 +252,7 @@ Cookie flags only make sense after you name the attack they shrink.
 
 For instance, take a comments box that saves whatever people type and shows it back as HTML. An attacker posts a `<script>` that runs in every reader's browser. That script runs **as your site** (same origin). That is **XSS** (cross-site scripting): their code, your hostname, the victim's session context.
 
-If the session cookie is readable from JavaScript, the script can copy it to the attacker's server. HttpOnly closes that exfil path. The script can still trigger same-site fetches while the victim stays on the page; HttpOnly is not a full XSS cure.
+If the session cookie is readable from JavaScript, the script can copy it to the attacker's server. HttpOnly stops the script from reading `document.cookie`. Same-site fetches can still run while the victim is on the page.
 
 **CSP** (Content Security Policy) is a response header your server sends that tells the browser which scripts are allowed to run. Pair it with output encoding (never echo raw user HTML). Together they shrink the chance the attacker's `<script>` runs at all.
 
@@ -273,17 +269,22 @@ For instance, take Jordan Spec, logged into yoursite.com in one tab, opening a m
 - **SameSite=Lax** (this specimen): the cookie rides on top-level navigations (Jordan clicked a link to yoursite.com) and same-site fetches. It does *not* ride on most cross-site POSTs from evil.example. That cuts the meme-page trick for many state-changing routes.
 - **SameSite=Strict**: even tighter. The cookie stays home until Jordan is already navigating inside your site. Safer for some admin tools; more friction when people land from email links.
 
-SameSite is not the whole defense. State-changing forms still often include a **synchronizer token**: a one-time secret in the form that only your page knows how to fetch. Auth.js puts that CSRF check on `/api/auth/*`. An evil page can forge a POST shape; it cannot read the token from your origin.
+After SameSite, state-changing forms still often include a **synchronizer token**: a one-time secret in the form that only your page knows how to fetch. Auth.js puts that CSRF check on `/api/auth/*`. An evil page can forge a POST shape; it cannot read the token from your origin.
 
 **Secure** is a third flag. It means: only send this cookie on HTTPS. On café Wi-Fi, an observer who can see clear-text HTTP traffic never gets the cookie bytes. Pair it with TLS on the site; Secure alone does not encrypt the rest of the page.
 
 Same flags appear on this site's anonymous `ap_vid` clap cookie. A login session uses the same cookie machinery for a **user id**, not a random visitor.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Session cookies">
 
 - **Used in:** first-party web apps, Learn-style products, dashboards in the browser.
 - **Prefer session cookies when:** the caller is your own website and you control the domain.
 - **Avoid as the only proof when:** a native mobile app or a partner script cannot store an HttpOnly cookie the way a browser does.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Bearer tokens and JWTs
 
@@ -325,22 +326,32 @@ Café sniffing: with **HTTPS**, the `Authorization` header rides inside TLS, so 
 
 <AuthSessionRevokeDiagram />
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Tokens">
 
 - **Used in:** mobile apps, single-page apps talking to APIs, service-to-service calls, Auth.js Credentials sessions.
 - **Prefer tokens when:** the client is not a same-site browser form flow, or many services must verify the caller without a shared session store.
 - **Prefer HttpOnly cookies for first-party web** when you control the domain (this site). Prefer short-lived access tokens plus refresh in OS secure storage for mobile.
 - **Avoid forever-lived JWTs and JWTs in `localStorage`** when you cannot revoke, or when a script on the page can read the token; prefer short `exp`, a refresh path you can kill, and HttpOnly for browsers.
 
+</ProductDecision>
+</ProductDecisions>
+
 ### API keys
 
 For instance, take Stripe's secret key in a backend. The server sends a long random string (often `sk_live_…`) on each API call. Stripe maps that key to one tenant and a plan. If the key leaks into a public GitHub repo, an attacker can create charges and read customers until you rotate. That string is an **API key**: machine proof, not a human typing a password. The PM owns "keys live only in server env, never in mobile binaries," and a rotation runbook.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="API keys">
 
 - **Used in:** partner APIs, server-side integrations, webhooks signing secrets (related craft).
 - **Prefer API keys when:** one tenant, one integration, clear rate limits and audit logs per key.
 - **Avoid shipping secret keys inside browser or mobile apps** when a public key or a backend proxy can take the blast.
+
+</ProductDecision>
+</ProductDecisions>
 
 is the caller a browser user, a mobile app, or a partner machine? What is the expiry? What do we revoke on logout or suspected theft?
 
@@ -463,18 +474,23 @@ Same job as OIDC: IdP proves identity; your app starts a session. Different enve
 
 For instance, take a customer whose IT already federates fifty apps through Okta. Procurement asks: do you speak **SAML 2.0** or **OIDC**? Both can deliver SSO. OIDC fits modern web apps and APIs with less ceremony (JSON tokens, OAuth-shaped redirects). SAML still wins in older enterprise catalogs where every other vendor already shipped the XML browser-POST path. Your eng estimate should name which protocol, who configures the IdP metadata, and how long a sandbox tenant takes. The PM puts SSO on the package sheet so sales does not promise it as a free week.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Federated login">
 
 - **Used in:** consumer social login, enterprise SSO (SAML or OIDC into Okta/Entra).
 - **Prefer federated login when:** the audience already lives in that IdP and you need less password storage.
 - **Avoid five social buttons on day one** when one email magic link would ship the hypothesis; each IdP is support surface and a privacy review.
 - **Prefer Okta/Entra SSO when:** a B2B buyer’s security questionnaire demands it; price the integration as a package, not a free afternoon.
 
+</ProductDecision>
+</ProductDecisions>
+
 ### Authorization code flow in detail
 
 The **authorization code** grant is the default dance for server apps (this Next site) and for public clients that cannot keep a client secret.
 
-For instance, take a mobile app that opens Google in a system browser, then returns to the app with a short **code** in the redirect URL. That code is not the session yet. It is a ticket the app must exchange for tokens. An attacker who steals that redirect URL could try to exchange the ticket first. A confidential server app (this specimen) stops that with a **client secret** that lives only on the server; the browser never sees it. A public client (many mobile apps, many single-page applications) cannot hide a secret inside a downloadable binary, so it needs a different lock.
+For instance, take a mobile app that opens Google in a system browser, then returns to the app with a short **code** in the redirect URL. That code is a one-time ticket the app must exchange for tokens before a session exists. An attacker who steals that redirect URL could try to exchange the ticket first. A confidential server app (this specimen) stops that with a **client secret** that lives only on the server; the browser never sees it. A public client (many mobile apps, many single-page applications) cannot hide a secret inside a downloadable binary, so it needs a different lock.
 
 **PKCE** (Proof Key for Code Exchange) is that lock. Before the dance starts, the app invents a random string (the **verifier**) and sends only a hashed **challenge** to Google on the authorize request. When exchanging the code, the app must present the matching verifier. A stolen redirect alone is not enough; the thief does not have the verifier that stayed on the device.
 
@@ -546,10 +562,15 @@ Browser POST credentials
   → redirect /account
 ```
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Email and password">
 
 - **Prefer when:** you need offline-friendly login and users already expect passwords.
+
 - **Cost:** stuffing attacks, reset flows, "I forgot" tickets. Rate-limit login POSTs.
+</ProductDecision>
+</ProductDecisions>
 
 <AuthPasswordSwimlaneDiagram />
 
@@ -568,10 +589,15 @@ Email in → verificationToken row → Resend API → inbox
 Click link → consume token → JWT cookie → app
 ```
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Magic link">
 
 - **Prefer when:** you need zero password store and the audience checks email on a schedule you can trust.
+
 - **Cost:** spam folders, delayed mail, Resend (or similar) bill and deliverability.
+</ProductDecision>
+</ProductDecisions>
 
 <AuthMagicLinkSwimlaneDiagram />
 
@@ -586,10 +612,15 @@ Click link → consume token → JWT cookie → app
 
 You never see the user's Google password. You depend on Google's uptime and consent copy your lawyers approve. The specimen walkthrough later shows the Network rows you can screenshot and the server `/token` hop you must teach as a code block (it never appears in the browser Network tab).
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Google OAuth">
 
 - **Prefer when:** the audience already has Google accounts and you want one-tap sign-in.
+
 - **Cost:** console setup, redirect URI mistakes, account-linking edge cases (same email, password account plus Google).
+</ProductDecision>
+</ProductDecisions>
 
 <AuthOauthSwimlaneDiagram />
 
@@ -603,7 +634,7 @@ You never see the user's Google password. You depend on Google's uptime and cons
 
 **Refresh vs access tokens (API / mobile).** Short-lived **access token** for API calls; longer **refresh token** kept in secure storage to mint new access tokens. Steal refresh → long pain unless you rotate and revoke. Browser session JWTs on this site are a different shape: one cookie, `sessionVersion` for global revoke.
 
-**MFA / 2FA.** Second factor (TOTP app, WebAuthn/passkey, SMS as last resort). Freeze which roles require it (admins, refunds). SMS is phishable; prefer TOTP or passkeys for high value.
+**MFA / 2FA.** Second factor (TOTP app, WebAuthn/passkey, SMS as last resort). Decide which roles require it (admins, refunds). SMS is phishable; prefer TOTP or passkeys for high value.
 
 **Passkeys / WebAuthn.** Passkeys are public-key credentials bound to a device or platform. They resist phishing and feel fast on modern devices, but you still need a recovery path (magic link or IdP) for lost devices.
 
@@ -643,11 +674,11 @@ where do we store `AUTH_SECRET` and client secrets, and what is the rotation dri
 
 Eng owns dependency CVEs and major-version upgrades. The PM owns “we still support Google login if Auth.js major-bumps.”
 
-## Threats the PM freezes
+## Threats the PM decides
 
-You do not need to be a red-team. You do need to freeze the scoreboard for abuse.
+Write the abuse scoreboard before launch.
 
-| Threat | Plain scene | What you freeze |
+| Threat | Plain scene | What you decide |
 |---|---|---|
 | **Credential stuffing** | Stolen email/password lists tried on your login | Rate limits, breach password checks, MFA for high-value accounts |
 | **Session theft** | An XSS script reads a non-HttpOnly cookie, or a stolen laptop stays logged in | HttpOnly + CSP; short sessions for admin tools; revoke-all |
@@ -678,10 +709,15 @@ Login that ships once and never gets a runbook is how takeovers become brand sto
 
 **Recovery.** Password reset or magic link must land outside spam in your top markets. Admin tools that can unlock an account need their own MFA and audit log.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Session length and revoke">
 
 - **Prefer short sessions + revoke-all for admin / money roles** when blast radius is high.
 - **Avoid infinite sessions "for conversion"** when you cannot name the revoke path.
+
+</ProductDecision>
+</ProductDecisions>
 
 ## Testing the identity surface
 
@@ -695,7 +731,7 @@ Same testing ladder as [APIs](/learn/engineering/apis), aimed at auth.
 | E2E | Browser: login, save highlight, logout, highlight fails |
 | Abuse / load | Login and magic-link endpoints stay bounded under stuffing |
 
-Freeze at least: happy path for each enabled provider, 401 on logged-out write, 403 on stranger delete, open-redirect allowlist, and "session still invalid after Sign out everywhere."
+Require at least these checks: happy path for each enabled provider, 401 on logged-out write, 403 on stranger delete, open-redirect allowlist, and "session still invalid after Sign out everywhere."
 
 ## Eng checklist before you ship auth
 

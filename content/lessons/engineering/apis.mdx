@@ -22,13 +22,7 @@ Second trip (tap Clap)
 
 This page also **is** a specimen. Scroll to **Did this lesson land?** (or use [API docs](/api-docs)): a real clap and view API (Postgres ledger, Redis count cache and rate limits). Use it when you practice the Network tab.
 
-By the end you can:
-
-- name the caller, the job, and what a retry must not do
-- read one request in the Network tab
-- tell unit, integration, contract, end-to-end browser, and load tests apart
-- know which signals mean a healthy API
-- contrast this site’s Next `route.ts` BFF with a separate Nest (or similar) API process, and name when to extract
+After this page you should be able to name the caller and the job, read one request in the Network tab, tell unit / integration / contract / end-to-end / load tests apart, name signals for a healthy API, and contrast this site’s Next `route.ts` BFF with a separate Nest (or similar) API process.
 
 Open **Optional details** for traces and payloads. Auth and TLS: [auth and identity](/learn/engineering/auth-identity). Schemas: [data and databases](/learn/engineering/data-and-databases). Cluster gateways: platform and Kubernetes lessons.
 
@@ -107,7 +101,7 @@ Edge names (Ingress, Traefik, mesh) live in [Kubernetes and networking](/learn/e
 
 ## Where the API lives on this site
 
-On this product the API is not a second application you deploy beside the website. It is more routes inside the **same Next.js Node process** that serves the pages. [Frontend](/learn/engineering/frontend) walks that process and how HTML reaches the browser. Here is the API door.
+On this product the API lives as more routes inside the **same Next.js Node process** that serves the pages. You deploy one app; HTML pages and JSON handlers share that process. [Frontend](/learn/engineering/frontend) walks how HTML reaches the browser. The table below is the API door.
 
 In the App Router, the **folder path is the URL**. An API file must be named `route.ts`. A UI file is named `page.tsx`.
 
@@ -149,11 +143,11 @@ if we later expose a public partner API with versioning and a sandbox, do we sti
 
 For instance, take Jordan Spec tapping Clap on this lesson. Today the browser sends `POST /api/.../reactions` to the **same** Next.js Node process that already sent him the HTML page. The handler in `route.ts` talks to Postgres and Redis and returns JSON. That is how production works on this site.
 
-That layout is a choice we made for this product. It is not the only valid layout. Many teams keep Next (or another UI app) for pages and put the same HTTP jobs in a **second** Node process. A common toolkit for that second process is **NestJS**. Express, Fastify, Spring Boot, and Go services are the same *kind* of split in other stacks. This section shows that two-process shape so you can spot it in a design review and try it in the optional exercise. Live Clap on this site still uses one process.
+That layout is a choice we made for this product. Many teams keep Next (or another UI app) for pages and put the same HTTP jobs in a **second** Node process. A common toolkit for that second process is **NestJS**. Express, Fastify, Spring Boot, and Go services are the same *kind* of split in other stacks. This section shows that two-process shape so you can spot it in a design review and try it in the optional exercise. Live Clap on this site still uses one process.
 
 ### What NestJS is
 
-**NestJS** is a Node.js framework for building APIs (and sometimes full backends) with a fixed folder story: **modules** group a feature, **controllers** map HTTP paths to methods, **services** hold the business rules and talk to the database. It runs as its **own** Node process (often `node dist/main.js` on port 3001). It is still JavaScript/TypeScript on Node. It is not a browser framework and not a replacement for React pages.
+**NestJS** is a Node.js framework for building APIs (and sometimes full backends) with a fixed folder story: **modules** group a feature, **controllers** map HTTP paths to methods, **services** hold the business rules and talk to the database. It runs as its **own** Node process (often `node dist/main.js` on port 3001). It is still JavaScript/TypeScript on Node. React (or Next `page.tsx`) still owns the HTML pages; Nest owns the HTTP API process when you extract.
 
 | Piece | Plain job | Rough Next `route.ts` cousin |
 |---|---|---|
@@ -285,11 +279,16 @@ Many public APIs treat the product as **resources**, nouns you can read or chang
 
 Prefer nouns that match the caller's job. A lone verb-path like `/addClap` works until you need count, "have I reacted," and audit, and then every new verb invents a new path with no shared error model. `/reactions` with POST to clap and GET to read the count ages better: one resource, clear methods, one place for auth and errors.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Clear resources">
 
 - **Used in:** public HTTP APIs, browser apps, partner integrations.
 - **Prefer clear resources when:** a human must debug from a log or Network tab.
 - **Avoid verb soup when:** every action invents a new path with no shared error or auth model.
+
+</ProductDecision>
+</ProductDecisions>
 
 <TechDepth>
 
@@ -339,7 +338,7 @@ Checkout and signup often use **409** for "already exists." A clap uses **200** 
 
 A mobile app that treats every non-200 as "try again" will retry a bad email forever. A monitor that only watches process uptime will miss a 500 spike on checkout. The **status code** is the first byte of truth for monitors and clients. The **error body** is what support and the UI use next.
 
-| Code | Meaning a PM should freeze |
+| Code | Meaning a PM should lock |
 |---|---|
 | 200 | Success with a body |
 | 201 | Created |
@@ -355,7 +354,7 @@ A mobile app that treats every non-200 as "try again" will retry a bad email for
 
 Do not invent a new meaning for 200. If you return 200 with `{ "error": "nope" }`, callers and uptime checks treat the call as success while the user sees a failure. That mismatch is an incident you cannot see on the dashboard.
 
-Freeze one error shape. Without a machine-readable `code`, every client parses English strings and breaks when you reword the message:
+Agree on one error shape in the API review. Without a machine-readable `code`, every client parses English strings and breaks when you reword the message:
 
 ```json
 {
@@ -376,7 +375,7 @@ For instance, take an admin export that returns every lesson reaction in one GET
 - **Offset pagination** (`?page=2&limit=20`) is easy to explain. Without care, rows that insert above the cursor while the user scrolls make them skip or see duplicates.
 - **Cursor or keyset pagination** (`?cursor=les_08&limit=20`) survives inserts better. The next page means "after this id," not "skip 40."
 
-Also freeze: max `limit`, default sort, and which filters are indexed. A filter that forces a full table scan becomes a cost line and an outage under load.
+Also decide max `limit`, default sort, and which filters are indexed. A filter that forces a full table scan becomes a cost line and an outage under load.
 
 <TechDepth>
 
@@ -404,7 +403,7 @@ When `has_more` is false, stop. Do not ask for `page=999` and hope.
 
 #### Content-Type, Idempotency-Key, and request ids
 
-| Header | Who sends it | What it means in plain language | Why a PM freezes it |
+| Header | Who sends it | What it means in plain language | Why a PM locks it |
 |---|---|---|---|
 | `Content-Type` | Usually the client on POST; the server on the response | Labels the body format. `application/json` means the payload is JSON text. | Wrong label makes the server reject valid JSON or parse it wrong; QA looks like a "mystery 400." |
 | `Idempotency-Key` | Client on writes that must not double-run | A string the client picks once per logical action (for example one checkout attempt). The server stores "already handled this key" and returns the same outcome on retry. | Without it, network retries can double-charge or double-count. Same rule as the Stripe idempotency example above. |
@@ -429,7 +428,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…
 
 With a valid proof, the write runs. With a missing or bad proof, the server returns **401** and does not change data.
 
-A public `GET` of clap **count** needs no Authorization. A partner write that changes billing always does.
+A public `GET` of clap **count** needs no Authorization. A partner write that changes billing always needs that proof.
 
 Picture the header as a badge the waiter checks before the kitchen starts cooking.
 
@@ -543,7 +542,7 @@ Mobile apps, gRPC, and server webhooks never appear here. Use logs and tracers. 
 
 ## Operating the promise
 
-Design freezes the menu. After launch, traffic, retries, and bad clients stress every rule you wrote. Five practices keep the promise honest: versioning, rate limits, caching, docs, and monitoring.
+Design locks the menu. After launch, traffic, retries, and bad clients stress every rule you wrote. Five practices keep the promise honest: versioning, rate limits, caching, docs, and monitoring.
 
 ### Versioning and deprecation
 
@@ -555,7 +554,7 @@ A partner ships against `amount` in dollars. You ship a change that sends cents.
 - **Header version**: clean URLs; easier to miss in a client.
 - **Additive-only public API**: never break; mint a new resource when the model changes.
 
-Deprecation is a reverse launch: announce, dual-run, migrate callers, then shut off on a dated sunset. A Slack message is not a deprecation. If you cannot name the sunset date, you have not shipped the change; you have postponed the outage.
+Deprecation is a reverse launch: announce, dual-run, migrate callers, then shut off on a dated sunset. A Slack heads-up without a dated sunset leaves callers on a surprise outage. If you cannot name the sunset date, you have postponed the outage rather than shipped the change.
 
 ### Rate limits and quotas
 
@@ -602,7 +601,7 @@ With `Retry-After: 42`, a well-behaved client waits 42 seconds. Without it, a st
 
 #### How eng usually counts the window
 
-Three algorithms eng usually names. You freeze the product numbers; eng picks the counter.
+Three algorithms eng usually names. You decide the product numbers; eng picks the counter.
 
 | Algorithm | How it works | Product feel |
 |---|---|---|
@@ -667,7 +666,7 @@ Your laptop → shared edge / load balancer → optional gateway → your API �
 
 #### CDN (shared front door near users)
 
-A **CDN** (content delivery network) is not your app server and not Redis. It is a **fleet of machines near readers** that can store and hand out the same public bytes so your origin does not wake up for every visitor.
+A **CDN** (content delivery network) is a **fleet of machines near readers** that can store and hand out the same public bytes so your origin does not wake up for every visitor. Your Next.js app and Redis still do their own jobs; the CDN sits in front and serves shared copies when the response allows it.
 
 | Place | What happens |
 |---|---|
@@ -777,7 +776,7 @@ return new NextResponse(body, {
 
 ### Docs and developer experience
 
-Treat docs as a surface of the API. A partner who cannot get a 200 from the sandbox in an afternoon will churn or open a support ticket. Freeze at least:
+Treat docs as a surface of the API. A partner who cannot get a 200 from the sandbox in an afternoon will churn or open a support ticket. Require at least:
 
 - A machine-readable menu (OpenAPI, or protobuf for gRPC) generated from the source of truth, not a wiki that lags
 - One happy-path curl or SDK snippet above the fold
@@ -805,13 +804,13 @@ Watch at least:
 | **Saturation** | CPU, DB connections, queue depth behind the API |
 | **Freshness of async work** | Push delivery success, retry backlog |
 
-You freeze three related numbers for routes users feel (clap POST, checkout), not only `/healthz`.
+You decide three related numbers for routes users feel (clap POST, checkout), not only `/healthz`.
 
-An **SLI** (service level indicator) is not a contract. It is **the thing you measure**: for example "share of checkout POSTs that are not 5xx this month."
+An **SLI** (service level indicator) is **the thing you measure**: for example "share of checkout POSTs that are not 5xx this month."
 
 An **SLO** (service level objective) is **the target you hold yourselves to** on that indicator: for example "99.9% success over 30 days."
 
-An **SLA** (service level agreement) is the **contractual cousin** you sell partners or write into an enterprise deal: miss it and credits or penalties kick in.
+An **SLA** (service level agreement) is the **contractual cousin** you sell partners or write into an enterprise deal: miss it and credits or penalties kick in. The SLI is the meter; the SLO is your internal speed limit; the SLA is what you sold.
 
 | Term | What it is | Near miss |
 |---|---|---|
@@ -929,17 +928,22 @@ Four styles cover almost every review. Hold one job: record a lesson clap, then 
 
 For instance, take a partner whose intern must debug a failed clap POST on Friday night. With readable HTTP resources and JSON they paste the body into Slack and see `created` and `count`. Without a readable wire, that incident waits for eng with a protobuf decoder. That style is **REST** (Representational State Transfer): the product as resources over HTTP, usually with JSON. The browser, `curl`, and every log tool can show the conversation. The cost is chatty round trips and payloads that include fields a mobile client ignores.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="REST">
 
 - **Used in:** public APIs, partner integrations, browser apps, anything you must debug from a log.
 - **Prefer REST when:** the caller is a browser or a partner, the resources are obvious, and human-readable JSON is worth the bytes.
 - **Avoid REST when:** two services call each other thousands of times a second and you already share a schema compiler, or the client must ask for a custom slice of a large graph in one round trip.
 
+</ProductDecision>
+</ProductDecisions>
+
 ### gRPC and protobuf
 
 For instance, take two internal services that exchange reaction events thousands of times a second on a shared network. JSON and text logs waste CPU and bandwidth; a typo in a field name only shows up at runtime.
 
-Those services need a **remote procedure call (RPC)**. An RPC is not a public URL menu for partners. It is the pattern of **asking another machine to run a named function**, such as `RecordReaction(slug, visitorId)`, and getting a typed result back.
+Those services use a **remote procedure call (RPC)**: the pattern of **asking another machine to run a named function**, such as `RecordReaction(slug, visitorId)`, and getting a typed result back. Partners with a script usually want a public URL menu (REST); RPC fits when both ends share generated stubs on a private network.
 
 | Place | What happens |
 |---|---|
@@ -975,11 +979,16 @@ gRPC status codes live beside the method, not as HTTP 404/429 numbers on the pub
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="gRPC">
 
 - **Used in:** service-to-service calls, some mobile apps with generated clients, streaming telemetry.
 - **Prefer gRPC when:** both ends are under your control and payload size or strict schema is the constraint.
 - **Avoid gRPC when:** the caller is a partner with a script or a browser without a gateway.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### GraphQL
 
@@ -1001,21 +1010,31 @@ Picture ordering à la carte instead of every set menu on the table.
 
 Watch the **N+1** trap: one query loads a list of twenty lessons, then the server fires one more database query **per row** for related data (twenty extra trips). Without cost limits, one nested query can take the site down. The PM owns query cost limits; eng owns the dataloaders and timeouts.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="GraphQL">
 
 - **Used in:** many clients, one backend, especially mobile plus web.
 - **Prefer GraphQL when:** overfetching is a real latency or battery problem, and you can staff query cost limits.
 - **Avoid GraphQL when:** you have one web client, simple resources, or no one to police expensive queries.
 
+</ProductDecision>
+</ProductDecisions>
+
 ### Webhooks
 
 For instance, take a partner who needs to know when a lesson gets a new clap. Without a push, they poll `GET .../reactions` every few seconds, burn your quota, and still learn late. A **webhook** flips the call: your system POSTs to a URL the partner registered when something happens, so they do not poll. Their URL will be down sometimes. You retry with backoff, sign the payload, treat events as idempotent, and keep a delivery log. The PM owns the delivery promise; eng owns signatures and retries.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Webhooks">
 
 - **Used in:** partner integrations, async side effects.
 - **Prefer webhooks when:** the consumer can accept seconds of delay and can expose a URL.
 - **Avoid webhooks when:** the user is blocked on the result in the same request.
+
+</ProductDecision>
+</ProductDecisions>
 
 who sets the shape, the client or the server? Must a human read the wire during an incident? Is this a pull (they call us) or a push (we call them)?
 
@@ -1190,7 +1209,7 @@ after a clap POST, why might GET count still look old for ~30 seconds, and is th
 | gRPC for a partner's intern with a script | You bought a schema compiler they cannot run on Friday |
 | GraphQL for one web page | Overfetching was never the problem; you now own N+1 |
 | REST dump of the whole database on `/export` | Missing pagination; one customer will pull the site down |
-| Breaking change with a Slack heads-up | Deprecation is a product launch. Slack is not a version |
+| Breaking change with a Slack heads-up | Deprecation is a product launch with a dated sunset, not a chat ping |
 | Webhook with no signature and no retry | Fraud and "we never got it" tickets |
 | 200 OK plus `{ "error": "nope" }` | Callers and monitors treat 200 as success |
 | Only `/healthz` is monitored | The process is up; checkout POST is on fire |
@@ -1219,7 +1238,7 @@ Use the live reactions API on this lesson (or another published slug):
 
 **Optional assignment (same clap on a Nest process).** Only if you want to **build** the extract path. This site's production Clap stays on Next; your Nest app is a learning twin.
 
-1. **Freeze the contract first.** Copy from [/api-docs](/api-docs) or this lesson: `GET/POST …/reactions`, `GET …/reactions/me`, status codes (`200` / `201` / `429`), JSON fields (`created`, `count`, `reacted`), and cache headers (public count vs private me). Do not invent a new menu.
+1. **Lock the contract first.** Copy from [/api-docs](/api-docs) or this lesson: `GET/POST …/reactions`, `GET …/reactions/me`, status codes (`200` / `201` / `429`), JSON fields (`created`, `count`, `reacted`), and cache headers (public count vs private me). Do not invent a new menu.
 2. **Scaffold Nest** in a separate folder or repo (`nest new clap-api` or the Nest CLI equivalent). One module is enough: `ReactionsModule` + controller + service.
 3. **Map the jobs.** Controller = HTTP. Service = Postgres insert (unique visitor+lesson), Redis rate limit + count cache. Reuse the same env names mentally: `DATABASE_URL`, Upstash Redis URL/token. PGlite or a local Postgres is fine for class.
 4. **Prove parity with curl.** Hit Nest on `:3001` (or your port) with the same bodies you used against Next. Same `created` behavior on second POST. Same idea for 429 if you implement the limit.
@@ -1230,7 +1249,7 @@ Stretch (optional): put Caddy or a Next rewrite in front so the browser calls `/
 
 ## Check
 
-> Caller ___. Path ___. Status on first react ___. Status on second tap same visitor ___. `created` values ___. Cache rule for public count ___. Rate-limit key ___. Test that gates merge ___. Monitor that wakes us ___. Style ___, because ___. This site’s API process today: ___. Nest extract when ___; cost I would freeze first: ___.
+> Caller ___. Path ___. Status on first react ___. Status on second tap same visitor ___. `created` values ___. Cache rule for public count ___. Rate-limit key ___. Test that gates merge ___. Monitor that wakes us ___. Style ___, because ___. This site’s API process today: ___. Nest extract when ___; cost I would lock first: ___.
 
 <InlineLessonQuiz slug="engineering/apis" />
 

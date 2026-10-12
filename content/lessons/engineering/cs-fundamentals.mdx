@@ -10,14 +10,9 @@ Engineers reach for data structures and algorithms when a feature has a speed, m
 
 A **data structure** is how you arrange values in memory so later work is cheap or expensive (a list, a map of keys to values, a queue). An **algorithm** is the step-by-step recipe that reads or changes that arrangement (scan every item, look up by key, sort, shortest path). Picture a filing system (structure) and the procedure for finding a folder (algorithm). Wrong structure makes even a simple recipe slow at product scale.
 
-Every term is defined the first time it appears, and every idea carries the product decision it belongs to. By the end you can:
+Each structure and algorithm below names the product decision it belongs to. You should leave able to name `n` and the metric at risk, recognize the problem shape behind an engineering proposal, and connect the choice to speed, cost, correctness, and customer experience.
 
-- name `n`, the metric at risk, and the appetite
-- recognize the problem shape behind an engineering proposal
-- understand why an engineer chooses one structure or algorithm
-- connect that choice to speed, cost, correctness, and customer experience
-
-Open **Optional details** when you want the implementation model. **Optional details** panels use language-neutral pseudocode and worked traces to show how each mechanism operates. They remain closed by default. **Pseudocode** describes the steps without the punctuation and library rules of a programming language. It exposes pointer movement and array state, including the condition that stops each loop. Pseudocode does not compile into a working application.
+Open **Optional details** for language-neutral **pseudocode** and worked traces: the steps without a language's punctuation rules, including pointer movement and the condition that stops each loop. Pseudocode does not compile into a working application.
 
 Coding fluency needs a separate practice loop:
 
@@ -177,13 +172,18 @@ Arrays fit product features where order matters:
 
 **Pagination** means dividing a long result set into smaller pages, such as 20 products at a time. The array usually holds the items for the current page. The database should still find those 20 rows efficiently before the application places them in the array.
 
-That distinction prevents a common performance problem. The array itself is not a database. If the application loads 100,000 customer records into an array and checks them one by one on every page request, it repeats an O(n) scan for every visitor. A database index, explained later, lets the database locate the required rows first; the application then uses an array only for the small ordered result it needs to display.
+That distinction prevents a common performance problem. An array holds values inside the application process. A database is a separate store the application queries. If the application loads 100,000 customer records into an array and checks them one by one on every page request, it repeats an O(n) scan for every visitor. A database index, explained later, lets the database locate the required rows first; the application then uses an array only for the small ordered result it needs to display.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Array">
 
 - **Used in:** ordered lesson lists, shopping-cart lines, image carousels, recent searches, and one page of search results.
 - **Prefer an array when:** order matters, the feature often reads an item by position, and most additions happen at the end.
 - **Avoid an array when:** the feature constantly inserts items near the beginning, removes items from the middle, or searches a large collection by value without a separate lookup.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### String
 
@@ -200,15 +200,20 @@ Account signup makes this problem visible. A customer enters `Anadi@example.com 
 
 The product consequence is concrete: missing normalization can create duplicate accounts, split purchase history between identities, and lock a customer out of data they already own.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="String operations">
 
 - **Used in:** names, email addresses, search queries, URLs, messages, coupon codes, document text, and imported CSV fields.
 - **Prefer string operations when:** the feature must validate, compare, search, split, or display human-readable text.
 - **Avoid treating raw strings as final identity when:** casing, spaces, accents, phone-number formats, or aliases can make the same real-world value look different. Normalize first and keep a stable internal ID.
 
+</ProductDecision>
+</ProductDecisions>
+
 <TechDepth>
 
-**Characters are not always one byte.** Unicode is the standard computers use to represent writing systems and symbols. Some visible characters, including many emoji, use multiple underlying code units. Code that assumes one visible character equals one byte can cut text incorrectly or miscount a username.
+**A visible character can use more than one byte.** Unicode is the standard computers use to represent writing systems and symbols. Some visible characters, including many emoji, use multiple underlying code units. Code that assumes one visible character equals one byte can cut text incorrectly or miscount a username.
 
 Those questions are product rules before they are string algorithms: should search ignore capital letters? Are accents significant? Should `"résumé"` match `"resume"`? Can a user include emoji in a display name?
 
@@ -250,11 +255,16 @@ A design tool's undo history shows the benefit. Each edit can point to the edit 
 
 Arrays still often read faster on real hardware because their items usually occupy one continuous block of memory. A linked list scatters nodes around memory, so the processor has to follow each pointer. Better Big-O for insertion does not guarantee a faster feature if the product mostly reads the list.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Linked list">
 
 - **Used in:** undo and redo history, browser navigation internals, music playlists that support frequent reordering, and the recency order inside an LRU cache.
 - **Prefer a linked list when:** the program already holds the node to change and frequently inserts or removes nearby items without needing numbered access.
 - **Avoid a linked list when:** the feature often asks for "item 4,000," scans the full collection, or benefits from compact memory. An array is usually simpler and faster for ordinary product lists.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Hash map and hash set
 
@@ -353,12 +363,17 @@ That difference powers several familiar features:
 
 The product stake is response time and correctness. A keyed lookup keeps a profile page fast; a set prevents duplicate invitations, charges, or analytics events.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Hash map">
 
 - **Used in:** user ID to profile lookup, session storage, feature flags, shopping-cart items keyed by product ID, event counts, deduplication, and permission checks.
 - **Prefer a hash map when:** the feature knows a unique key and needs to retrieve or update the matching value quickly.
 - **Prefer a hash set when:** the feature only needs to answer "has this appeared?" or enforce uniqueness.
 - **Avoid either one when:** customers need values in sorted order, need range queries such as dates between Monday and Friday, or do not have a stable key.
+
+</ProductDecision>
+</ProductDecisions>
 
 <TechDepth>
 
@@ -408,11 +423,16 @@ Browser navigation uses this shape:
 
 Stacks also support undo history, closing nested dialogs in reverse order, and reading nested formats such as JSON or HTML. A parser is code that turns raw text into a structure the application can understand. It uses a stack to remember which bracket or tag still needs to close.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Stack">
 
 - **Used in:** browser Back, undo, nested modal dismissal, spreadsheet formula evaluation, and checking whether brackets or HTML tags close correctly.
 - **Prefer a stack when:** the most recent unfinished action must complete or reverse first.
 - **Avoid a stack when:** work must be processed in arrival order, by urgency, or by an arbitrary ID. Those requirements point to a queue, priority queue, or map.
+
+</ProductDecision>
+</ProductDecisions>
 
 <TechDepth>
 
@@ -422,7 +442,7 @@ A **monotonic stack** keeps its values consistently increasing or decreasing. Wh
 
 ### Queue and deque
 
-A **queue** accepts new items at the back and removes old items from the front. This produces first in, first out order, like customers waiting at a checkout. It is not a priority list (that is a heap) and not a pub-sub bulletin board where many readers each react to one fact. A queue is one waiting line that workers drain in arrival order.
+A **queue** accepts new items at the back and removes old items from the front. This produces first in, first out order, like customers waiting at a checkout. A queue is one waiting line that workers drain in arrival order. A **heap** (covered later) surfaces the highest-priority item instead of the oldest. A pub-sub bulletin board lets many readers each react to one fact; a queue hands each job to one worker.
 
 | Where it lives | Role |
 |---|---|
@@ -464,12 +484,17 @@ If three export jobs arrive as `[Export A, Export B, Export C]`, the front posit
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Queue">
 
 - **Used in:** email delivery, account exports, video processing, notification delivery, support-work assignment, and recent-event windows.
 - **Prefer a queue when:** the customer should receive immediate acknowledgement while slower work finishes later, or fairness requires older work to run first.
 - **Prefer a deque when:** the algorithm must add and remove data at both ends, such as maintaining events inside a moving time window.
 - **Avoid a basic queue when:** one urgent job must jump ahead, the customer needs an immediate result, or jobs depend on one another. Use priorities, synchronous processing, or dependency tracking instead.
+
+</ProductDecision>
+</ProductDecisions>
 
 <QueueStackDiagram />
 
@@ -538,11 +563,16 @@ Suppose ticket priorities are stored as `[90, 70, 50]`. Adding priority `80` fir
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Heap">
 
 - **Used in:** urgent-ticket routing, scheduled notifications, top-ten leaderboards, trending content, delivery dispatch, and selecting the next task by deadline.
 - **Prefer a heap when:** the product repeatedly needs the highest-, lowest-, earliest-, or latest-priority item but does not need every item fully sorted.
 - **Avoid a heap when:** customers need arbitrary lookup by ID, the entire list in exact order, or frequent searches for items that are not at the top.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Tree, BST, and balanced tree
 
@@ -569,12 +599,17 @@ The shape creates product constraints:
 - **Post-order:** visit children before their parent. This works for deleting a folder only after deleting its contents.
 - **Level-order:** visit one depth at a time. A comment interface can use it to load the top levels before deep replies.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="General tree">
 
 - **Used in:** course outlines, file folders, product categories, threaded comments, organisation charts, menus, and sorted database indexes.
 - **Prefer a general tree when:** each item has one clear parent and the feature needs to preserve or navigate that hierarchy.
 - **Prefer a balanced search tree when:** values must stay sorted while the application frequently adds, removes, and searches them.
 - **Avoid a tree when:** an item can have several parents, relationships form loops, or the feature mainly needs direct lookup by key. Those cases point to a graph or hash map.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Trie
 
@@ -612,11 +647,16 @@ After inserting `car`, `care`, and `cart`, all three words share the nodes `c �
 
 Tries power search suggestions, tag pickers, contact search, and matching lists of blocked or protected terms. The trade-off is memory: shared prefixes save some duplication, but every character node and pointer still occupies space.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Trie">
 
 - **Used in:** search autocomplete, contact suggestions, command palettes, spelling dictionaries, tag pickers, and matching domain-name or network-address prefixes.
 - **Prefer a trie when:** customers search by the beginning of a word and the product must return suggestions after each typed character.
 - **Avoid a trie when:** the collection is small, customers search by meaning or spelling similarity, or memory cost matters more than prefix speed. A sorted array, hash map, or full-text search system may fit better.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Graph
 
@@ -648,11 +688,16 @@ If Maya belongs to `Design` and `Design` can open `Roadmap`, the map can hold `M
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Graph">
 
 - **Used in:** social connections, recommendation relationships, document permissions, dependency planning, fraud rings, delivery routes, and workflows that can branch or loop.
 - **Prefer a graph when:** items can connect to several other items and the feature asks about reachability, paths, clusters, or dependencies.
 - **Avoid a graph when:** every item has one parent, lookup is only by ID, or a simple ordered list answers the requirement. Trees, maps, and arrays are easier to build and operate for those cases.
+
+</ProductDecision>
+</ProductDecisions>
 
 <TechDepth>
 
@@ -695,11 +740,16 @@ Start with `A → A`, `B → B`, and `C → C`, so each account represents its o
 
 The same structure groups devices, joins computer-network connections, and detects whether adding a relationship would create a cycle. The product stake is a complete customer history without an O(n²) comparison across millions of records.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Union-find">
 
 - **Used in:** merging duplicate customer identities, grouping devices that belong together, connecting computers into networks, clustering records, and checking whether two items already share a group.
 - **Prefer union-find when:** the application repeatedly merges groups and asks whether two items belong to the same connected group.
 - **Avoid union-find when:** the feature must list the path between items, remove arbitrary relationships, explain why two records were grouped, or store rich relationship details. A graph with explicit edges is more suitable.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Bloom filter
 
@@ -716,11 +766,16 @@ A browser safety check provides one example. The browser checks a web address ag
 
 Bloom filters also help databases skip files that cannot contain a requested key. The product trade-off is less memory and fewer slow reads in exchange for occasional unnecessary follow-up checks.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Bloom filter">
 
 - **Used in:** browser checks for dangerous web addresses, database file lookup, large-scale deduplication checks, and avoiding expensive requests for records that are certainly absent.
 - **Prefer a Bloom filter when:** a fast "definitely absent" answer can skip expensive work and the application can verify every "probably present" answer elsewhere.
 - **Avoid a Bloom filter when:** a false positive could directly block a payment, deny access, delete data, or produce a final customer-visible decision. Use an exact set or database lookup for those decisions.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### LRU cache
 
@@ -748,11 +803,16 @@ The product trade-off has three parts:
 - A smaller cache costs less memory but removes useful copies sooner.
 - The **hit rate**, the percentage of requests found in the cache, measures whether that memory is buying enough speed.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="LRU cache">
 
 - **Used in:** mobile image caches, recently viewed product data, browser resources, database query results, and signed-in session data.
 - **Prefer an LRU cache when:** recent use predicts near-future use, repeated computation or download is expensive, and a missed lookup can safely fall back to the original source.
 - **Avoid an LRU cache when:** every item must remain available, stale data could cause a wrong charge or permission decision, or usage recency does not predict what customers will request next.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Which operations stay cheap
 
@@ -909,10 +969,15 @@ At one million contacts in each list, comparing every pair could mean one trilli
 - **Merging:** combine two sorted result pages into one sorted result.
 - **Finding a pair:** place one pointer at each end of sorted prices such as `[£10, £20, £35, £50]`. For a £60 target, the first comparison finds `£10 + £50`.
 
-**Product decision**
+<ProductDecisions>
 
-- **Prefer it when:** the data is already sorted, or sorting it once supports enough later work to justify the cost.
-- **Avoid it when:** the data has no useful order and a comparison does not tell you which items can be discarded. A hash set may answer a one-off duplicate check more directly.
+<ProductDecision title="Two pointers">
+
+- **Prefer two pointers when:** the data is already sorted, or sorting it once supports enough later work to justify the cost.
+- **Avoid two pointers when:** the data has no useful order and a comparison does not tell you which items can be discarded. A hash set may answer a one-off duplicate check more directly.
+
+</ProductDecision>
+</ProductDecisions>
 
 #### Sliding window
 
@@ -950,11 +1015,16 @@ Each failure enters and leaves the deque once, so processing `n` failures takes 
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Sliding window">
 
 - **Used in:** fraud rules, rate limits, activity streaks, and continuous ranges inside text or event history.
-- **Prefer it when:** the requirement says "during the last N minutes," "inside this range," or "longest continuous sequence."
-- **Avoid it when:** the relevant items are scattered rather than contiguous, or each query asks for an unrelated range.
+- **Prefer a sliding window when:** the requirement says "during the last N minutes," "inside this range," or "longest continuous sequence."
+- **Avoid a sliding window when:** the relevant items are scattered rather than contiguous, or each query asks for an unrelated range.
+
+</ProductDecision>
+</ProductDecisions>
 
 #### Prefix sums
 
@@ -983,11 +1053,16 @@ Daily spend `[£4, £7, £2]` creates `[£0, £4, £11, £13]`. Day two through 
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Prefix sums">
 
 - **Used in:** spend reports, cumulative usage, inventory movement, and analytics over date ranges.
-- **Prefer it when:** values stay stable while the product asks many total-between-two-points questions.
-- **Avoid it when:** values change constantly, because one early change may require updating every later cumulative total.
+- **Prefer prefix sums when:** values stay stable while the product asks many total-between-two-points questions.
+- **Avoid prefix sums when:** values change constantly, because one early change may require updating every later cumulative total.
+
+</ProductDecision>
+</ProductDecisions>
 
 #### Intervals
 
@@ -1031,11 +1106,16 @@ FUNCTION MERGE_INTERVALS(intervals)
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Intervals">
 
 - **Used in:** calendars, subscriptions, pricing validity, room allocation, and delivery windows.
-- **Prefer it when:** each item has a start and end, such as a booking or delivery window.
-- **Avoid it when:** the feature cares about isolated points rather than ranges.
+- **Prefer intervals when:** each item has a start and end, such as a booking or delivery window.
+- **Avoid intervals when:** the feature cares about isolated points rather than ranges.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Ordering, selecting, and remembering
 
@@ -1170,10 +1250,15 @@ FUNCTION LARGEST_PASSING_SIZE(smallest, largest)
 
 The search takes about seven tests for 100 possible sizes because each test removes half of the remaining range.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Binary search">
 
 - **Prefer binary search when:** the data is sorted, or the possible answers form a boundary where everything below passes and everything above fails.
 - **Avoid binary search when:** results have no dependable order. Response-time tests also need repeated measurements because traffic and network conditions create noise.
+
+</ProductDecision>
+</ProductDecisions>
 
 #### Greedy selection
 
@@ -1205,11 +1290,16 @@ Given meetings `A: 09:00-10:00`, `B: 09:30-11:30`, and `C: 10:00-11:00`, finish-
 
 An engineer saying "greedy works here" should be able to explain why the local choice cannot block a better final answer. Passing a few examples is not enough when the output controls money, eligibility, or capacity.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Greedy algorithm">
 
 - **Used in:** selecting non-overlapping meetings, compressing files by assigning shorter codes to common symbols, and making fast allocation choices where engineers have proven the greedy rule.
 - **Prefer a greedy algorithm when:** the local choice has a clear proof, speed matters, and revisiting prior choices would add cost without improving the final answer.
 - **Avoid a greedy algorithm when:** discounts, capacity, or dependencies interact in ways where today's best-looking choice can block tomorrow's better combination.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Exploring combinations
 
@@ -1239,10 +1329,15 @@ Suppose `Projects` contains a 5 MB file and a child folder named `Archive` conta
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Recursion">
 
 - **Prefer recursion when:** the data repeats a nested shape, such as folders, comments, or organisational units, and the maximum depth is controlled.
 - **Avoid plain recursion when:** the input can contain many nested levels, several paths repeat the same work, or the call stack could run out of room.
+
+</ProductDecision>
+</ProductDecisions>
 
 #### Memoization and dynamic programming
 
@@ -1322,10 +1417,15 @@ Common dynamic-programming families include:
 
 The phrase "exponential without memoization" means repeated work grows so quickly that the feature needs a strict input limit or stored intermediate answers before it can ship safely.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Dynamic programming">
 
 - **Prefer dynamic programming when:** the feature asks for the best result and repeatedly encounters the same smaller questions.
 - **Avoid dynamic programming when:** smaller questions do not repeat or storing every intermediate answer would consume more memory than the outcome deserves.
+
+</ProductDecision>
+</ProductDecisions>
 
 <TechDepth>
 
@@ -1374,11 +1474,16 @@ Suppose Priya and Mateo can cover morning and afternoon, but one person cannot c
 
 Backtracking powers seat assignment, valid coupon combinations, and configuration tools with interacting constraints. The number of combinations can still grow exponentially. Product can reduce that cost by limiting party size, limiting how many promotions may combine, or accepting a good-enough answer after a time limit.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Backtracking">
 
 - **Used in:** shift scheduling, seat assignment, valid promotion combinations, configuration tools, and puzzle-like constraint problems.
 - **Prefer backtracking when:** the input is small enough to explore, rules can reject bad partial answers early, and the product needs a valid combination rather than a formula.
 - **Avoid backtracking when:** the number of choices is large and unbounded or the customer needs a guaranteed instant answer. Reduce the choices, use an approximation, or move the work into a background job.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Following relationships and dependencies
 
@@ -1506,13 +1611,18 @@ Suppose a warehouse reaches road A in 10 minutes or road B in 4. B reaches A in 
 
 The product requirement selects the traversal. "Fewest introductions" calls for BFS; "can any permission path reach this document?" can use DFS; "run setup before migration" needs topological ordering; "lowest travel time" needs Dijkstra's algorithm.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="BFS">
 
 - **Used in:** document permissions, social connections, delivery routes, workflow dependencies, recommendations, and fraud-ring investigation.
 - **Prefer BFS when:** every relationship has equal cost and the feature needs the fewest hops.
 - **Prefer DFS when:** the feature must explore a complete branch, detect a cycle, or visit every reachable item.
 - **Prefer topological sort when:** work has one-way prerequisites and the product needs a valid execution order.
 - **Prefer Dijkstra's algorithm when:** relationships have non-negative costs and the product needs the lowest total cost; basic BFS or DFS cannot account for those weights.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Working with text and flags
 
@@ -1680,12 +1790,17 @@ FUNCTION REVOKE_PERMISSION(flags, permissionBit)
 
 Compact storage can help at large volume, but a bitmask is harder to inspect than named fields. Prefer clear names unless storage volume or an interface close to the computer hardware makes the compact form valuable.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Advanced string matching and bitmasks">
 
 - **Use advanced string matching when:** the product scans large text collections for exact phrases and a character-by-character restart costs too much.
 - **Avoid it when:** the collection is small or customers expect matches by meaning, synonyms, or spelling similarity; a full-text or meaning-based search system addresses a different need.
 - **Prefer bitmasks when:** the set of yes/no flags is small, stable, and processed at high volume or across a hardware-facing interface.
 - **Avoid bitmasks when:** flags change frequently, non-engineers must inspect them, or readability matters more than saving a few bytes.
+
+</ProductDecision>
+</ProductDecisions>
 
 ## Structures on disk
 

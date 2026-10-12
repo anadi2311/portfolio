@@ -12,7 +12,7 @@ Jordan Spec can clap a lesson on your laptop with `npm run dev`. Eng's machine h
 
 <Key>Image holds the app. Runtime holds the secrets. Cluster comes after the image works.</Key>
 
-## Why the laptop is not enough
+## Works on my machine, fails on yours
 
 For instance, take a Friday deploy. Eng merges a highlight fix. On the laptop, `npm run build && npm run start` works. On the server, Node is older, a system library is missing, and the process crashes. Support hears "the site is down." The code was fine. The **runtime shape** was not the same.
 
@@ -26,7 +26,7 @@ So the path is a **Dockerfile** that builds a Linux image, and env vars supplied
 
 The product path stays the same: browser → Next → database / Redis. Secrets never go to the browser ([data and databases](/learn/engineering/data-and-databases), [auth](/learn/engineering/auth-identity)).
 
-What changes is **who provides the Node process**. Today that is `npm run dev` (or build and start) on the Mac, with `.env.local` in process env. After this lesson it is `docker build` then `docker run` with the same env names from `--env-file` or Compose. The browser still hits `localhost:3000` (published from the container). Next still reads `process.env.DATABASE_URL`. Nothing secret is baked into image layers. [Frontend](/learn/engineering/frontend) defines that process; here you freeze it into an image.
+What changes is **who provides the Node process**. Today that is `npm run dev` (or build and start) on the Mac, with `.env.local` in process env. After this lesson it is `docker build` then `docker run` with the same env names from `--env-file` or Compose. The browser still hits `localhost:3000` (published from the container). Next still reads `process.env.DATABASE_URL`. Nothing secret is baked into image layers. [Frontend](/learn/engineering/frontend) defines that process; here you pack it into an image.
 ## Image, container, registry
 
 | Word | What it is | On this specimen |
@@ -155,13 +155,13 @@ You already did this in the analytics lab: Redpanda, Connect, ClickHouse, option
 | **Compose** | Many containers, one network, one command to up/down | Local integration: app + dependencies, or the CDC lab |
 | **Kubernetes** (next lesson) | Schedule the same images across a cluster with desired state | Shared or production-shaped deploy; kind/k3s then GKE |
 
-Compose is excellent for **testing on your machine**. It is not the end state for "run Learn at scale on GKE." The image you build here is what a cluster will pull later. Compose does not replace that image; it often *uses* images.
+Compose is excellent for **testing on your machine**. Running Learn at scale on GKE still needs a cluster that pulls the same image you build here. Compose does not replace that image; it often *uses* images.
 
 **Same-network rule you already felt:** inside Compose, ClickHouse is `http://clickhouse:8123`. From the Mac browser you still open `localhost:8089` for Superset because that port is published. Mixing those two viewpoints is how people get "connection refused" while the lab is healthy.
 
-## What you freeze before Kubernetes
+## Checklist before Kubernetes
 
-Before you schedule pods, the coach checklist is short:
+Before you schedule pods, the list is short:
 
 1. `docker build` succeeds for this repo.
 2. `docker run` with runtime env serves the site.
@@ -169,14 +169,32 @@ Before you schedule pods, the coach checklist is short:
 4. No `.env` in the image (`docker history` / review Dockerfile + `.dockerignore`).
 5. You can name the tag you would push to a registry (SHA), even if you have not pushed yet.
 
-[Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) takes that image onto kind or k3s, then later GKE (and **dev vs prod** namespaces). [Terraform](/learn/engineering/terraform) and [platform GCP](/learn/engineering/platform-gcp) own cloud accounts, DNS (`dev.` vs apex), and Secret Manager. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) maps ticket → image → registry → deploy dev → promote prod; this lesson filled the image hop.
+[Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) takes that image onto kind or k3s, then later GKE (and **dev vs prod** namespaces). [Platform and cloud land](/learn/engineering/platform-cloud) owns cloud accounts, DNS (`dev.` vs apex), and Secret Manager. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) maps ticket → image → registry → deploy dev → promote prod; this lesson filled the image hop.
 
-**Product decision**
+<ProductDecisions intro="Use these cards before the cluster lesson. Each one names where the choice shows up, when to prefer it, and when to leave it alone.">
 
-- **Prefer a Dockerfile + registry tag when:** more than one machine (or a cluster) must run the same app bits.
-- **Prefer Compose when:** you are integrating several local services and want one network.
-- **Avoid baking secrets into the image when:** anyone who can pull layers could become anyone who can open Neon.
-- **Avoid treating Compose as production HA when:** you need restarts across nodes, rolling deploys, and cloud load balancers. That is Kubernetes territory.
+<ProductDecision title="Dockerfile and registry tag">
+
+- **Used in:** packaging this Next app so Jordan’s clap path runs the same Node shape on a laptop, a CI runner, and later a cluster. The tag names the bits (`portfolio:local`, or a git SHA in a registry).
+- **Prefer when:** more than one machine must run the same app bits. Eng builds once; Maya runs that tag without hoping every host has the same Node and system libraries.
+- **Avoid when:** you only need a one-off script on one laptop and never plan to ship the same bits elsewhere. Image build cost is wasted until a second machine or a cluster must match.
+
+</ProductDecision>
+<ProductDecision title="Docker Compose">
+
+- **Used in:** local multi-service labs (for example the analytics stack in [Orchestration and BI](/learn/engineering/data-orchestration-and-bi)): several containers on one network, one `compose up`.
+- **Prefer when:** you are integrating several local services and want one network and one command to start them. Compose is the classroom for “many processes on my Mac.”
+- **Avoid when:** you need restarts across nodes, rolling deploys, and a cloud load balancer for strangers. That is [Kubernetes](/learn/engineering/kubernetes-networking) territory, not Compose high availability.
+
+</ProductDecision>
+<ProductDecision title="Secrets at run time">
+
+- **Used in:** `DATABASE_URL`, `AUTH_SECRET`, and other env names the app already reads. Supply them with `--env-file`, Compose `env_file`, or a cluster Secret mount. Do not `COPY .env` into the Dockerfile.
+- **Prefer when:** anyone who can pull image layers must not become anyone who can open Neon. Build freezes the app; run injects the secret.
+- **Avoid when:** someone bakes tonight’s `.env.local` into layers “so it works.” Rotation then means rebuild forever, and every pull carries the password.
+
+</ProductDecision>
+</ProductDecisions>
 
 ## Common mistakes
 

@@ -13,8 +13,7 @@
     "data-orchestration-and-bi",
     "docker",
     "kubernetes-networking",
-    "terraform",
-    "platform-gcp",
+    "platform-cloud",
     "cdn-edge",
     "helm-git-cicd",
     "observability"

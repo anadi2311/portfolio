@@ -112,7 +112,7 @@ A Pod’s private IP usually changes when the Pod is replaced. The **Service** k
 
 A hostname such as `dev.portfolio.app` is what people remember; DNS maps it at the edge ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)). Inside the cluster, the Service name plays that role for Pods.
 
-**IPv6** is a newer, longer form; some networks run it beside IPv4 (**dual-stack**). Many products stay IPv4-first. You do not need IPv6 math to review a Learn Deployment. [Platform GCP](/learn/engineering/platform-gcp) owns when to enable it on a load balancer or VPC.
+**IPv6** is a newer, longer form; some networks run it beside IPv4 (**dual-stack**). Many products stay IPv4-first. You do not need IPv6 math to review a Learn Deployment. [Platform and cloud land](/learn/engineering/platform-cloud) owns when to enable it on a load balancer or VPC.
 
 ```text
 Public IP on load balancer
@@ -159,7 +159,7 @@ spec:
 
 That file does not open port 443 by itself. It does not run nginx. It declares the rule: host `learn.local`, path `/`, backend Service `portfolio`. For Portfolio, the Service selects Pods with a label such as `app: portfolio` and forwards to container port `3000`. The Ingress points at the Service; the Service points at Pods.
 
-The **ingress controller** is the program that reads Ingress objects and makes the routing real. It watches the Kubernetes API. When Maya applies or edits an Ingress, the controller updates rules so traffic that hits the front door reaches the right Service. Common controllers include GKE’s built-in controller (wired to Google’s load balancer), **Traefik**, and the **nginx** Ingress Controller. nginx here is not “a second API load balancer for `/api`.” It is software that can *be* the ingress controller: same host-and-path job, different implementation you operate.
+The **ingress controller** is the program that reads Ingress objects and makes the routing real. It watches the Kubernetes API. When Maya applies or edits an Ingress, the controller updates rules so traffic that hits the front door reaches the right Service. Common controllers include GKE’s built-in controller (wired to Google’s load balancer), **Traefik**, and the **nginx** Ingress Controller. On this specimen, nginx (or Traefik, or GKE’s controller) *is* that controller: same host-and-path job for Learn HTML and `/api/...`, different software you operate.
 
 Jordan’s browser hits a public address on 80/443. Something has to accept that traffic, match host and path, and forward to the right Service. Three pieces share that job:
 
@@ -187,13 +187,13 @@ A **hop** is one stop on that path. When a reader opens Learn, the packet can la
 | **Traefik** or **nginx Ingress Controller** | A controller **you** install and operate; same host+path → Service idea | Portability across clusters, or kind practice before GKE |
 | **Istio** (service mesh) | Policies and routing between many services | Many east-west services; not a substitute for one Learn front door |
 
-Internet → load balancer (programmed with Ingress rules via a controller) → Service → website Pods. DNS and CDN in front of that origin wait for [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Which GCP checkbox creates which load balancer IP, and when to turn on IPv6 on that LB, wait for [Platform GCP](/learn/engineering/platform-gcp).
+Internet → load balancer (programmed with Ingress rules via a controller) → Service → website Pods. DNS and CDN in front of that origin wait for [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Which GCP checkbox creates which load balancer IP, and when to turn on IPv6 on that LB, wait for [Platform and cloud land](/learn/engineering/platform-cloud).
 
 ### Private neighborhood
 
 A **VPC** (virtual private cloud) is the private neighborhood for cloud resources. The load balancer has a public face. Pods and the path to the database stay so strangers cannot open the database the way they open the website. Do not publish the database as a casual public port on a pet VM.
 
-This specimen keeps **managed** Postgres and Redis (today: Neon and Upstash) so Learn stays cheap to run. Many production apps later run Postgres in the same private network (Cloud SQL, or a Postgres operator on the cluster). The app still reads `DATABASE_URL`. Who operates the database changes; the private-network rule does not. [Platform GCP](/learn/engineering/platform-gcp) owns when to leave managed stores.
+This specimen keeps **managed** Postgres and Redis (today: Neon and Upstash) so Learn stays cheap to run. Many production apps later run Postgres in the same private network (Cloud SQL, or a Postgres operator on the cluster). The app still reads `DATABASE_URL`. Who operates the database can change; the private-network rule stays the same. [Platform and cloud land](/learn/engineering/platform-cloud) owns when to leave managed stores.
 
 <VpcPublicPrivateDiagram />
 
@@ -201,7 +201,7 @@ This specimen keeps **managed** Postgres and Redis (today: Neon and Upstash) so 
 
 The image is frozen in Docker. How to run it lives in a **manifest** (or Helm values): Deployment, Service, Ingress. Those files belong in an **infra** repo (or `deploy/`), not in every Learn MDX pull request. App PRs change the image. Deploy PRs change replicas, hostnames, and env mounts.
 
-Locally Maya used `.env.local`. On the cluster a Kubernetes **Secret** (or a sync from Google Secret Manager later) mounts the same names (`DATABASE_URL`, `AUTH_SECRET`). [Platform GCP](/learn/engineering/platform-gcp) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) own the Secret Manager path. Here: names match the app; values come at run time.
+Locally Maya used `.env.local`. On the cluster a Kubernetes **Secret** (or a sync from Google Secret Manager later) mounts the same names (`DATABASE_URL`, `AUTH_SECRET`). [Platform and cloud land](/learn/engineering/platform-cloud) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) own the Secret Manager path. Here: names match the app; values come at run time.
 
 A **namespace** is a named slice inside one cluster. Use `dev` and `prod` (or two clusters) so secrets and blast radius do not share a drawer. Same image tag can roll to `dev` first; promote to `prod` after acceptance. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) owns the promote conveyor.
 
@@ -740,7 +740,7 @@ Compare the two paths you practiced:
 | Proves | App Pods run and Secret/env work | Ingress object + controller + host rule work |
 | First hop on Mac | Skipped (direct to Service) | ingress-nginx, then Service |
 
-This lab ends with Learn on kind behind ingress-nginx, using `portfolio:local` loaded with `kind load`. Public Cloud HTTP(S) Load Balancer on GKE, Cloudflare DNS and TLS ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)), Secret Manager → External Secrets ([Platform GCP](/learn/engineering/platform-gcp); later **platform-cloud**), and a push to GHCR belong in those later classrooms. When you finish the first lab, you may delete the practice cluster: `kind delete cluster --name portfolio-learn`. Keep it up if you are about to run the deeper lab below.
+This lab ends with Learn on kind behind ingress-nginx, using `portfolio:local` loaded with `kind load`. Public Cloud HTTP(S) Load Balancer on GKE, Cloudflare DNS and TLS ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)), Secret Manager → External Secrets ([Platform and cloud land](/learn/engineering/platform-cloud)), and a push to GHCR belong in those later classrooms. When you finish the first lab, you may delete the practice cluster: `kind delete cluster --name portfolio-learn`. Keep it up if you are about to run the deeper lab below.
 
 ## etcd, ConfigMaps, and RBAC
 
@@ -772,7 +772,7 @@ NAME                TYPE     DATA   AGE
 portfolio-runtime   Opaque   2      1s
 ```
 
-**How to read it:** those objects live in the control plane store (etcd behind the API). Restarting a workload Pod does not delete them. Wiping the kind cluster does.
+**How to read it:** those objects live in the control plane store (etcd behind the API). Restarting a workload Pod leaves them in place. Wiping the kind cluster deletes them with the cluster.
 
 ### ConfigMap versus Secret (from files)
 
@@ -845,7 +845,7 @@ public_site_name:
 Portfolio Learn (classroom)
 ```
 
-**How to read it:** `describe secret` lists **key names and byte lengths**, not the password. `describe configmap` prints the strings. That is the product difference you freeze in review: secrets stay out of ConfigMaps and out of git.
+**How to read it:** `describe secret` lists **key names and byte lengths**, not the password. `describe configmap` prints the strings. That is the product difference you decide in review: secrets stay out of ConfigMaps and out of git.
 
 The main lab Deployment mounts only the Secret. It has no `configMapRef` for `portfolio-classroom`:
 
@@ -893,25 +893,85 @@ no
 
 ## What the PM owns
 
-**Product decision**
+<ProductDecisions intro="Use these cards in review. Each one names where the choice shows up, when to prefer it, and when to leave it alone.">
 
-- **Prefer Kubernetes (kind → GKE) when:** more than one machine must run the same image with restart, replicas, and a clear public door.
-- **Prefer a Deployment image tag (git SHA) when:** you need rollback without SSH archaeology.
-- **Prefer separate namespaces (or clusters) for dev and prod when:** secrets and blast radius must not share a drawer.
-- **Prefer GKE Ingress for one Learn website when:** you want Google’s controller plus a managed Cloud HTTP(S) Load Balancer as the public door.
-- **Prefer one Ingress (and one Service) for Learn HTML and `/api` when:** both jobs live in the same Next Deployment on the same hostname.
-- **Avoid a service mesh for a single Deployment when:** you are not running many east-west services that need mesh features.
-- **Avoid treating Ingress YAML as if it were already a public load balancer when:** no controller (and on GKE, no provisioned LB) is enforcing those rules.
-- **Avoid publishing the database on a casual public port when:** strangers only need the website.
-- **Avoid putting Neon or `AUTH_SECRET` in a ConfigMap when:** those values must stay in a Secret (and later Secret Manager).
-- **Avoid assuming Base64 on a Secret means encrypted when:** anyone who can `get` the Secret can decode it.
+<ProductDecision title="Kubernetes (kind → GKE)">
+
+- **Used in:** running the same Portfolio Docker image with a watched replica count, restarts when a Pod dies, and a hostname strangers can open. Practice on kind or k3s; production on GKE or company nodes with the same object names.
+- **Prefer when:** Maya cannot stay on one rented VM with a restart policy. She needs two copies of Learn, a replacement Pod after a crash, and a clear public door in front of a private path to the database. kind is the laptop classroom with the same object names; GKE is the managed control plane when readers pay the bill.
+- **Avoid when:** one laptop or one Compose network already covers the job (local QA, analytics lab). Cluster cost and YAML ownership are wasted until more than one machine must keep the image alive.
+
+</ProductDecision>
+<ProductDecision title="Deployment image tag (git SHA)">
+
+- **Used in:** roll forward and rollback on the Deployment’s `image` field. Classroom tags look like `portfolio:local` and `portfolio:v2`; production usually pins a git SHA from the registry.
+- **Prefer when:** support needs “put yesterday’s build back” without SSH archaeology on a VM. Changing the tag and waiting for the rolling update is the product rollback. You prove it in the lab by rolling `v2` then pointing back at `local`.
+- **Avoid when:** the team still edits files live on a server and has no registry tag. Image tags only help after the bits live in an image you can name and re-apply.
+
+</ProductDecision>
+<ProductDecision title="Separate namespaces (or clusters) for dev and prod">
+
+- **Used in:** slicing one cluster into named spaces (`dev`, `prod`) or running two clusters so secrets, Ingress hosts, and blast radius do not share one drawer.
+- **Prefer when:** a bad migration or a leaked `DATABASE_URL` in `dev` must not touch readers on `prod`. Same image tag can land in `dev` first; promote after acceptance ([Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)).
+- **Avoid when:** you only have a kind classroom with one practice app and no real reader traffic. Split environments when the second environment has a secret or a hostname that must stay isolated.
+
+</ProductDecision>
+<ProductDecision title="GKE Ingress for one Learn website">
+
+- **Used in:** one public Learn hostname on GKE. Google’s Ingress (or Gateway) controller plus a Cloud HTTP(S) Load Balancer as the public door; your Ingress object holds host and path rules to the Service.
+- **Prefer when:** you want the managed default for one website: apply Ingress, get a controller that programs a cloud load balancer, keep Pods private behind the Service.
+- **Avoid when:** you are still on kind without a cloud project. On kind, ingress-nginx plus `learn.local` teaches the same object names; it is not a public Cloud LB. DNS, TLS, and CDN in front of the origin wait for [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
+
+</ProductDecision>
+<ProductDecision title="One Ingress and one Service for Learn HTML and /api">
+
+- **Used in:** this specimen. Next.js serves lesson HTML and routes such as `/api/.../reactions` in one process, one Deployment, one hostname.
+- **Prefer when:** Jordan’s page load and his clap share the same Pods. One Ingress rule (or prefix `/`), one Service, and one set of replicas is the honest door. A separate `api.` hostname is a deliberate split when you have many services or a dedicated gateway team.
+- **Avoid when:** you invent a second nginx “API LB” for one Next app. That doubles ops without a second workload.
+
+</ProductDecision>
+<ProductDecision title="Service mesh (for example Istio)">
+
+- **Used in:** many services talking to each other inside the cluster (**east-west**): retries, mutual TLS between services, fine-grained routing between microservices.
+- **Prefer when:** you already run that many east-west services and need mesh features. Platform owns the mesh install and the on-call for it.
+- **Avoid when:** you have one Learn Deployment and strangers only need the public website (**north-south**). Mesh cost and complexity do not replace Ingress plus a load balancer as the front door.
+
+</ProductDecision>
+<ProductDecision title="Ingress YAML versus the public load balancer">
+
+- **Used in:** every review where someone says “we applied Ingress, so we have a load balancer.”
+- **Prefer clarity when:** the ticket names three pieces: the **load balancer** (public door), the **Ingress object** (host/path rules in the API), and the **ingress controller** (software that enforces the rules and often programs the door). On GKE they often appear together; on kind you can have a controller and still lack a public cloud LB.
+- **Avoid when:** the team treats an Ingress file alone as proof readers can reach the site. Without a controller (and on GKE, without a provisioned LB), applied YAML sits unused.
+
+</ProductDecision>
+<ProductDecision title="Database on the private path">
+
+- **Used in:** Neon, Upstash, Cloud SQL, or in-cluster Postgres reached from Pods. Strangers open the website; they must not open the database the same way.
+- **Prefer when:** the VPC or managed store keeps the data path private, and only the load balancer (or practice Ingress) has a public face. Managed Neon/Upstash today; private-network Postgres later still follows the same rule ([Platform and cloud land](/learn/engineering/platform-cloud)).
+- **Avoid when:** someone publishes Postgres on a casual public port on a pet VM “so the app can connect from anywhere.” Readers only need the website hostname.
+
+</ProductDecision>
+<ProductDecision title="ConfigMap versus Secret for runtime values">
+
+- **Used in:** mounting env into Pods. Non-secret labels can live in a ConfigMap; `DATABASE_URL` and `AUTH_SECRET` belong in a Secret (later synced from Secret Manager).
+- **Prefer when:** `kubectl describe configmap` may print values on purpose (classroom ConfigMap), and `describe secret` shows only key names and byte lengths. The Deployment mounts `portfolio-runtime`, not the classroom ConfigMap.
+- **Avoid when:** eng parks Neon or `AUTH_SECRET` in a ConfigMap for convenience. ConfigMaps are meant to be readable; those values must stay in a Secret and out of git.
+
+</ProductDecision>
+<ProductDecision title="Base64 on a Secret">
+
+- **Used in:** how Kubernetes stores Secret data in the API object. Base64 is encoding (reversible packing), not a lock.
+- **Prefer when:** the review asks who can `kubectl get secret` and decode. Least privilege and Secret Manager sync are the real controls ([Platform and cloud land](/learn/engineering/platform-cloud)).
+- **Avoid when:** someone claims “it is Base64, so it is encrypted.” Anyone with `get` on that Secret can decode the placeholder in the lab and a real URL in prod.
+
+</ProductDecision>
+</ProductDecisions>
 
 **Handoff**
 
 | Next job | Lesson |
 |---|---|
-| Declare cloud resources in files | [Terraform](/learn/engineering/terraform) |
-| Projects, billing, Secret Manager path | [Platform GCP](/learn/engineering/platform-gcp) |
+| Cloud land, Terraform, Secret Manager | [Platform and cloud land](/learn/engineering/platform-cloud) |
 | DNS, TLS, CDN front door | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) |
 | Build → registry → deploy dev → promote prod | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) |
 
@@ -970,4 +1030,4 @@ no
 | Ticket → registry → promote | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Where cluster rollout sits on the conveyor. |
 | Public hostname and CDN | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | DNS and Cloudflare in front of the origin. |
 
-Previous: [Docker and containers](/learn/engineering/docker). Next: [Terraform and infrastructure as code](/learn/engineering/terraform).
+Previous: [Docker and containers](/learn/engineering/docker). Next: [Platform and cloud land](/learn/engineering/platform-cloud).

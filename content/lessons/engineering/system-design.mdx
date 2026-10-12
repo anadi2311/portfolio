@@ -212,7 +212,7 @@ Search stores and edge networks get their own treatment in later lessons on this
 
 **CDN / edge.** Picture a reader in Tokyo opening a lesson whose images and fonts still live on a server in Virginia. Every image pays that ~150ms ocean crossing before the page even looks finished.
 
-A **content delivery network**, or **CDN**, is not Redis and not your database. It is a fleet of machines near readers that keep copies of **public static files** (images, fonts, public catalog pages) so Tokyo often reads Tokyo instead of Virginia.
+A **content delivery network**, or **CDN**, is a fleet of machines near readers that keep copies of **public static files** (images, fonts, public catalog pages) so Tokyo often reads Tokyo instead of Virginia. Redis and the primary database stay on the write path for product state; the CDN sits in front for shared public bytes.
 
 | Where | What it holds |
 |---|---|
@@ -276,11 +276,16 @@ The gain is honesty. A new engineer can find the path. A change that touches lan
 
 For instance, early Shopify ran as a Rails monolith for years while merchants checked out. The company later extracted pieces, but the monolith is why a small team could ship the whole merchant job without a fleet of services to keep in sync. Reported in Shopify engineering writing on the modular monolith they later named.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Monolith">
 
 - **Used in:** early products, internal tools, and any surface where one team owns the whole job.
 - **Prefer a monolith when:** the team is small, the domain is one job, and `n` still fits on a few machines.
 - **Avoid a monolith when:** unrelated jobs must scale or fail independently, or when every release requires a meeting because too many teams share the binary.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Modular monolith
 
@@ -290,11 +295,16 @@ A **modular monolith** is still one deployable, with hard walls inside it. Waitl
 
 Teams reach for this when a monolith has grown messy and microservices would be a fake solution: the same five people, now on-call for eight repos. The later [Docker](/learn/engineering/docker) and [Kubernetes](/learn/engineering/kubernetes-networking) lessons are how you *run* split services. They do not decide whether you should split.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Modular monolith">
 
 - **Used in:** growing products that still share one release train, and platforms that want boundaries before they have the staff to operate many services.
 - **Prefer a modular monolith when:** you need clearer ownership and test boundaries, and the network hop would dominate the user job.
 - **Avoid a modular monolith when:** the walls are only folders, and anyone can import anything. That is a monolith with extra adjectives.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Microservices
 
@@ -330,11 +340,16 @@ Each network hop adds latency, retries, and a new way to fail. A monolith functi
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Microservices">
 
 - **Used in:** products with several domains, several teams, and load that is not uniform: payments, notifications, media, search, identity.
 - **Prefer microservices when:** two jobs must fail and scale independently, and you have the people to operate the extra machines, dashboards, and on-call rotations.
 - **Avoid microservices when:** the team is small, the job is one path, or you cannot name the owner of each service on a Friday night.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Serverless functions
 
@@ -342,11 +357,16 @@ Each network hop adds latency, retries, and a new way to fail. A monolith functi
 
 The gain is that bursty work (a launch-day spike of welcome emails) does not need a fleet sitting idle in between. The cost is cold starts (the first request waits while the function wakes), time and memory limits, and debugging that now spans a vendor's logs. A product that needs a long-lived connection, or a 30-minute video encode, will fight the model.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Serverless">
 
 - **Used in:** spikes, glue between systems, image variants, webhook receivers, and scheduled jobs.
 - **Prefer serverless when:** the work is event-shaped, idle time would waste money, and a timeout of seconds to a few minutes is enough.
 - **Avoid serverless when:** the job is a steady, latency-sensitive request path, or you need fine control over the machine.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Event-driven
 
@@ -368,11 +388,16 @@ The gain is decoupling: email being slow does not block the join response. The c
 
 [Kafka](/learn/engineering/data-and-databases#kafka-the-event-bus) is one way to store and replay those events. This section is the decision to communicate by facts instead of by synchronous calls.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Events">
 
 - **Used in:** notifications, analytics ingest, fan-out to several consumers, and workflows that can lag the click.
 - **Prefer events when:** several independent jobs must react to one fact, and the user can accept a short delay on the side paths.
 - **Avoid events when:** the user is waiting on the result of the downstream work in the same request (checkout confirmation, permission check).
+
+</ProductDecision>
+</ProductDecisions>
 
 which of the four forces is pushing us, load, latency, blast radius, or team throughput? If you cannot name it, stay with the simpler style.
 
@@ -386,7 +411,7 @@ Once you have more than one machine, you either copy the data, split the data, o
 
 ### Replication
 
-**Replication** means keeping several copies of the same data. It is not sharding. Sharding splits different rows onto different machines; replication photocopies the same rows so more machines can serve them (and so one dead disk is not the end of the product).
+**Replication** means keeping several copies of the same data. Sharding splits different rows onto different machines; replication photocopies the same rows so more machines can serve them (and so one dead disk need not end the product).
 
 The usual shape is a **primary** (also called a leader) that accepts writes, and **replicas** (followers) that copy those writes and serve reads.
 
@@ -414,15 +439,20 @@ Failover is a product event. Promoting a replica takes time. During that time, w
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Replication">
 
 - **Used in:** read-heavy catalogs, regional reads, and any store you cannot afford to lose.
 - **Prefer replication when:** reads outnumber writes, or losing the only copy is unacceptable.
 - **Avoid adding replicas when:** the pain is write throughput or data size on one disk. Copies of a full dataset do not make a too-large table smaller.
 
+</ProductDecision>
+</ProductDecisions>
+
 ### Partitioning
 
-**Partitioning** splits the dataset so each machine holds a slice. Users A-M on shard 1, users N-Z on shard 2. Or events from January on one partition, February on another. When each piece lives on its own server, teams often call that split **sharding**. Partitioning is not replication: you are sending fiction to building A and non-fiction to building B, not photocopying every book into a second building.
+**Partitioning** splits the dataset so each machine holds a slice. Users A-M on shard 1, users N-Z on shard 2. Or events from January on one partition, February on another. When each piece lives on its own server, teams often call that split **sharding**. Picture fiction in building A and non-fiction in building B; that is partitioning. Photocopying every book into a second building is replication.
 
 | Where | Role |
 |---|---|
@@ -446,11 +476,16 @@ Rebalancing (moving a slice to a new machine) is a maintenance event that can st
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Partitioning">
 
 - **Used in:** multi-tenant platforms, large event logs, and any table that no longer fits in one machine's memory or disk.
 - **Prefer partitioning when:** the working set or the write rate has outgrown one store, and lookups have a natural key.
 - **Avoid partitioning when:** the dataset still fits, or almost every query would have to hit every shard. Estimate first.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Consistency and freshness
 
@@ -497,11 +532,16 @@ A **batch** pipeline wakes on a schedule, reads a chunk of source data, transfor
 
 Picture last night's revenue report. One team cleans and redacts the rows *before* they land in the warehouse, so analysts never see raw payment fields. That order is **ETL**: extract, transform, load. Another team dumps the raw events into the warehouse first and shapes them with queries later, so analysts can change the question without re-running the extract. That order is **ELT**: extract, load, transform. ELT is common when storage is cheap. ETL is common when you must redact, join, or enforce a schema before anything else may see the rows.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Batch">
 
 - **Used in:** finance closes, daily emails, warehouse reporting, search index rebuilds that can lag.
 - **Prefer batch when:** the consumer accepts a delay measured in minutes or hours, and running once on a chunk is cheaper than staying awake all day.
 - **Avoid batch when:** the user-facing number is supposed to move within seconds of the event.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Streaming
 
@@ -519,11 +559,16 @@ A **consumer group** splits a stream across workers. A poison event (a message t
 
 </TechDepth>
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Streaming">
 
 - **Used in:** live dashboards, fraud checks, notification fan-out, activity feeds, and metering.
 - **Prefer streaming when:** acting within seconds changes the outcome, and you can state what a duplicate or a delay does to the user.
 - **Avoid streaming when:** a nightly batch already meets the promise, or the team cannot yet operate an always-on pipeline.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Change data capture
 
@@ -542,11 +587,16 @@ Without CDC, every new consumer forces eng to touch every write path ("also publ
 
 CDC is how you add a derived store without rewriting every write path. The cost is that you now depend on the database's change log, and a schema change can break consumers you forgot existed.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="CDC">
 
 - **Used in:** keeping search in sync, feeding a warehouse, cache invalidation, and migrating from one store to another with both running.
 - **Prefer CDC when:** the application already writes the truth to a database, and several consumers need the same facts.
 - **Avoid CDC when:** the event has meaning the row does not (a "user intended to invite a teammate" that never became a row), or you do not yet have a consumer that would use it.
+
+</ProductDecision>
+</ProductDecisions>
 
 who is allowed to be late, and by how much? If the answer is "nobody," you do not have a pipeline yet. You have a second write on the click path.
 
@@ -574,11 +624,16 @@ The leftover budget between 100% and the SLO is the **error budget**. If the SLO
 
 A platform PM lives here. The product is the promise other teams consume: "auth will verify a token in under 50ms at p95." Miss it, and their onboarding pages fail, and they will build a workaround you cannot see.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="SLO">
 
 - **Used in:** any path a customer or a sibling team treats as a given (login, checkout, an internal API).
 - **Prefer an SLO when:** you can name the indicator, the window, and what you will stop doing when the budget burns.
 - **Avoid an SLA when:** you have never measured the SLI, or the number was picked because it looked like a competitor's marketing page.
+
+</ProductDecision>
+</ProductDecisions>
 
 ### Rate limits, quotas, and backpressure
 
@@ -600,11 +655,16 @@ A **paved road** is the default way to do a job (deploy, log, authenticate) that
 
 <Key>A platform's customer is another team's roadmap.</Key> Every breaking change you ship is a feature they did not ask for.
 
-**Product decision**
+<ProductDecisions>
+
+<ProductDecision title="Shared multi-tenant platform">
 
 - **Used in:** internal developer platforms, public APIs, data platforms, and shared auth.
 - **Prefer a shared multi-tenant platform when:** the job is the same across teams and you can name isolation and quota rules.
 - **Avoid forcing a platform when:** two teams do not share a job, or you cannot staff the on-call and the migration.
+
+</ProductDecision>
+</ProductDecisions>
 
 who is the customer of this service, what do they do after a 500, and what would make them bypass us?
 

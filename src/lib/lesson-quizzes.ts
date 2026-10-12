@@ -698,15 +698,49 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "deploy-replicas",
-    successMessage: "Great. Next: declare the cloud land with Terraform.",
-    nextLessonHref: "/learn/engineering/terraform",
-    nextLessonLabel: "Eng 12 · Terraform and infrastructure as code",
+    successMessage: "Great. Next: declare the cloud land (accounts, Terraform, Secret Manager).",
+    nextLessonHref: "/learn/engineering/platform-cloud",
+    nextLessonLabel: "Eng 12 · Platform and cloud land",
     readAgainHref: "/learn/engineering/kubernetes-networking#lesson-top",
     readAgainHint:
       "Re-read Practice on kind, Ingress vs controller vs load balancer, and etcd/ConfigMap/Secret/RBAC in the deeper lab.",
   },
+  "engineering/platform-cloud": {
+    lessonHeading: "Eng 12 · Platform and cloud land",
+    question:
+      "Maya’s Portfolio image runs on kind. What should she put in Google Secret Manager versus git, and what does Terraform own on the land?",
+    options: [
+      {
+        id: "gsm-slots",
+        label:
+          "Secret values in Secret Manager; Terraform declares slots/IAM (and other land); image promote stays on the CI/CD conveyor",
+      },
+      {
+        id: "git-env",
+        label:
+          "Commit .env.local with Neon URLs so every engineer shares prod secrets from git",
+      },
+      {
+        id: "tf-image",
+        label:
+          "Terraform apply is how each git SHA of the Next app reaches readers; Secret Manager is optional",
+      },
+      {
+        id: "configmap",
+        label:
+          "Put DATABASE_URL in a ConfigMap so kubectl describe can print it in every environment",
+      },
+    ],
+    correctOptionId: "gsm-slots",
+    successMessage: "Great. Next: public DNS, TLS, and the edge in front of the origin.",
+    nextLessonHref: "/learn/engineering/cdn-edge",
+    nextLessonLabel: "Eng 13 · CDN, DNS, and the edge",
+    readAgainHref: "/learn/engineering/platform-cloud#lesson-top",
+    readAgainHint:
+      "Re-read accounts and projects, Terraform plan/apply/state, Secret Manager, and nip.io vs a real domain.",
+  },
   "engineering/helm-git-cicd": {
-    lessonHeading: "Eng 15 · Helm, Git, and CI/CD",
+    lessonHeading: "Eng 14 · Helm, Git, and CI/CD",
     question:
       "A PR turns the GitHub Actions check green (lint + TypeScript). What has the team proved, and what should the PM still do?",
     options: [

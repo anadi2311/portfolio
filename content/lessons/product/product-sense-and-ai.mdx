@@ -14,7 +14,7 @@ The job from [Lesson 1](/learn/product/how-pm-begins) is unchanged: **make the p
 
 Lenny Rachitsky's [How AI will impact product management](https://www.lennysnewsletter.com/p/how-ai-will-impact-product-management) separates the load: drafting specs, summarizing research, roadmap scaffolding, and parts of discovery get model help. Strategy, stakeholder trust, picking the problem, and killing a bad bet stay with you.
 
-Shreyas Doshi argues in [Why Product Sense is the only product skill that will matter in the AI age](https://shreyasdoshi.substack.com/p/why-product-sense-is-the-only-product) that when every team uses similar models, the chatbot is not the edge. The edge is how you improve on what the model returns: insight from customer calls the model never heard, a no that saves a quarter, prioritization that fits your runway.
+For instance, take a PM who pastes last week's interview notes into a model and ships the model's prioritized roadmap. Shreyas Doshi argues in [Why Product Sense is the only product skill that will matter in the AI age](https://shreyasdoshi.substack.com/p/why-product-sense-is-the-only-product) that when every team uses similar models, advantage comes from how you improve on what the model returns: insight from customer calls the model never heard, a no that saves a quarter, prioritization that fits your runway.
 
 He calls that bundle **product sense**: correct macro and micro product decisions under ambiguity. Five skills:
 
@@ -34,7 +34,7 @@ Nobody is born with it, and no amount of reading produces it. Taste comes from t
 
 ### What taste means for a PM
 
-In design chatter, "taste" often means pretty UI. For PMs, taste is **trained judgment about what should exist, what should not, and why the gap matters.**
+In design chatter, "taste" often means a pretty **user interface (UI)**. For PMs, taste is **trained judgment about what should exist, what should not, and why the gap matters.**
 
 Logan Lincoln's [Product Taste handbook](https://loganlincoln.com/handbook/taste) defines it as choosing the right problem, standard, and trade-off when evidence alone cannot decide. That shows up in pricing, onboarding length, error copy, and the support load you accept.
 
@@ -58,7 +58,7 @@ Judgment follows contact with reality. A team that has not spoken to a customer 
 
 Some companies put new hires on support for week one so builders meet users before they ship. AI adds another layer between you and reality unless you stay close to the front line.
 
-Your job is not to type faster. It is to **decide better** and **prove you decided** with evidence the model did not invent.
+Your job is to **decide better** and **prove you decided** with evidence the model did not invent. Faster typing alone does not move the scoreboard.
 
 ## Keeping the decision yours
 
@@ -107,9 +107,23 @@ Models are probabilistic. They hallucinate, drift, and fail in corners demos ski
 
 You must tell a product bug from a model limitation. Users will not tell that apart, and neither will support. Know before the demo is public.
 
+### Evaluations before and after launch
+
+For instance, take the same support copilot the day before launch. Eng ships a new prompt. The demo still looks fluent. Three tickets that used to get correct drafts now invent a refund policy the company does not offer. Without a repeatable **evaluation** (a fixed set of cases you score the same way each time), the team only notices after customers reopen tickets.
+
+Build the eval from the customer promise, not from model vanity:
+
+1. Write an **evaluation set**: real or realistic tickets, each with an expected answer or graded rubric (correct, needs edit, unsafe, hallucinated).
+2. Score offline before release: human review on the hard cases; optional **model-as-judge** only after you check it against humans on a sample.
+3. Write a **release threshold** (for example, unsafe rate under 1% on the set; correction rate under an agreed bar).
+4. Re-run the set after model, prompt, tool, or data changes. That is a **regression** check for AI features.
+5. In production, keep online experiments and logging for latency, cost, hallucinations, and safety, tied to the product outcomes in the next section.
+
+Eval scores tell you whether the model still meets the bar you wrote down. They do not replace activation, retention, trust, or cost on the product scoreboard. Marily Nika's [Building AI product sense, part 2](https://www.lennysnewsletter.com/p/building-ai-product-sense-part-2) walks the failure-mode and quality bar that makes this loop worth running.
+
 ### A scoreboard for an AI bet
 
-"We need AI" is not a success metric. Tie the bet to Lesson 1's scoreboard:
+A slide that says "we need AI" does not tell the team when to ship or when to kill. Tie the bet to Lesson 1's scoreboard: a primary outcome, diagnostics, and a stop rule.
 
 For instance, consider an AI copilot that drafts replies for support agents. Time saved and suggestion acceptance explain how the feature behaves. The product outcome is whether agents resolve customer problems with less effort and customers receive correct answers.
 
@@ -130,13 +144,13 @@ Before customers have time to return, call time saved and task completion leadin
 
 **Now:** most products still ship a frontend people click: web, mobile, Figma-designed screens, design systems, prototypes. [Lesson 11](/learn/product/design-vision-branding) teaches the nouns for that world (frames, components, flows, briefs).
 
-**Already shifting:** people spend more time in **agent surfaces** (Cursor, Claude, ChatGPT, and similar) that call tools and APIs. The "UI" is a conversation plus occasional cards, diffs, or confirmations. The app behind the agent can be thin or headless: Expedia-class booking, docs, CRM, infra, reached by the agent instead of by a human hunting through menus.
+**Already shifting:** people spend more time in **agent surfaces** (Cursor, Claude, ChatGPT, and similar) that call tools and **application programming interfaces (APIs)**. The UI is a conversation plus occasional cards, diffs, or confirmations. For instance, booking tools in the Expedia class, docs, **customer relationship management (CRM)** systems, and infra can sit behind the agent as a thin or headless app, reached by the agent instead of by a human hunting through menus.
 
-**Plausible next step:** more products expose capabilities to agents (APIs, actions, permissions) while the human lives in one chat surface. Full page UIs appear when needed (maps, payments, legal confirmations, dense tables) and stay quiet otherwise. Dynamic UI: the interface is assembled for the task, not shipped as a fixed sitemap of buttons.
+**Plausible next step:** more products expose capabilities to agents (APIs, actions, permissions) while the human lives in one chat surface. Full page UIs appear when needed (maps, payments, legal confirmations, dense tables) and stay quiet otherwise. Dynamic UI means the interface is assembled for the task, rather than shipped as a fixed sitemap of buttons.
 
-That future does not retire product sense. It raises the bar on **jobs, permissions, scoreboards, and flows** you can describe without a mock. Brand still matters when a surface appears. Tokens and components still matter for the moments a visual UI pops. The PM who only knows "make the button blue" is stuck; the PM who can write a kill rule and a flow can brief both a designer and an agent.
+That future raises the bar on **jobs, permissions, scoreboards, and flows** you can describe without a mock. Brand still matters when a surface appears. Tokens and components still matter for the moments a visual UI pops. A PM who can write a kill rule and a flow can brief both a designer and an agent; a PM who only briefs "make the button blue" cannot.
 
-Hold two truths: ship speed went up; the cost of shipping the wrong thing also went up. Judgment from this lesson is how you choose what the agent (or the Figma file) is allowed to multiply.
+Ship speed went up; the cost of shipping the wrong thing also went up. Judgment from this lesson is how you choose what the agent (or the Figma file) is allowed to multiply.
 
 ## Exercise
 

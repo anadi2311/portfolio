@@ -1,41 +1,59 @@
 ---
-title: Cloud accounts, Terraform, and secrets
-summary: "From a Google account to a billable project: hierarchy, billing, Terraform, Secret Manager, cost literacy, and a path to a hostname."
+title: Cloud accounts, networks, and secrets
+summary: "Create cloud resources for one app with gcloud, then own the same VPC and secret slots with Terraform: files, plan/apply/state, import, service accounts, and the portfolio-infra specimen."
 audience: Both
 status: published
 order: 12
 ---
 
-For instance, take Maya after [Kubernetes](/learn/engineering/kubernetes-networking). On kind she can run the Portfolio Docker image, prove replicas, and open Learn behind Ingress. That cluster lives on her laptop. Strangers still cannot reach a durable public site: who pays the cloud bill, which project is prod, where secrets live, and which public name (or temporary name) points at a load balancer.
+Maya finishes [Kubernetes](/learn/engineering/kubernetes-networking) with a Portfolio Docker image that already runs on kind. Her next job is to put **this app** on a network she controls, on computers she can size, at a public URL readers can open, on a bill she can explain. That means knowing **what to select on each create form**, then how a team records those choices in **Terraform** so the next Maya can read a pull request instead of reconstructing terminal history.
 
-This page covers those cloud account and infrastructure decisions. We use **gcloud** (the Google Cloud command-line tool) and **GCP** (Google Cloud Platform) because this specimen uses GCP free-trial credits. The same jobs exist on AWS or Azure under different product names. You learn accounts, hierarchy, billing, cost, then how teams declare resources and store secrets, then how to reach a URL. Putting an image tag on a cluster is [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd). Public DNS and the edge are [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
+This specimen uses **gcloud** (the Google Cloud command-line tool) and **GCP** (Google Cloud Platform) with free-trial credits. Part one of the lab types the path by hand: account and project, **VPC** and **CIDR** sizes you can explain, a practice **VM**, optional **GKE**, and Secret Manager. Part two opens **portfolio-infra/terraform/envs/platform**, imports what gcloud already made, and creates one new subnet from files so you see plan → review → apply. Putting an image tag on a cluster is [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd). Public DNS and the edge are [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
 
-<Key>Declare cloud resources in files. Secrets stay in Secret Manager. The app image stays the same. Who pays and who may apply are product decisions.</Key>
+<Key>Create-form decisions first; then the same fields in Terraform files, with import and apply you can verify.</Key>
 
 ## Why the cloud account is a product choice
 
-Maya can keep shipping on a laptop forever. Readers never get a URL. Or she can rent machines from a cloud, put the site on a platform-as-a-service host, or buy racks in a data center. Each choice changes cost, speed, and who gets paged at 2 a.m.
+Maya can keep running Learn only on her laptop, but then people outside her network never get a durable URL. She can also rent machines from a cloud, put the site on a platform-as-a-service host, or buy racks in a data center. Each choice changes cost, speed, and who gets paged at 2 a.m.
 
-A **cloud provider** rents compute, network, and managed services (Kubernetes control plane, secret stores, databases) and bills by use. **GCP**, **AWS**, and **Azure** are the usual three. This specimen uses GCP because a new Google account can start with **free credits** (a time-limited budget Google grants for learning and first projects). Credits are not free forever. When they end, the same resources hit a real card.
+A **cloud provider** rents compute, network, and managed services (Kubernetes control plane, secret stores, databases) and bills by use. **GCP**, **AWS**, and **Azure** are the usual three. This specimen uses GCP because a new Google account can start with **free credits**, a time-limited budget Google grants for learning and first projects. When those credits end, the same resources charge a real card.
 
 **Platform as a service (PaaS)** means a vendor runs more of the platform for you. You push an app; they give you a URL. **Vercel** is a common PaaS for Next.js sites. You trade cluster control for speed.
 
 **Bare metal** (or colo) means you (or a landlord) own or lease physical servers. You pay power and replacements. You can still run Kubernetes on those machines. Capex and ops rise; cloud markup can fall at large scale.
 
-Before you compare bills, name what the website is doing. A **static page** is HTML (and assets) the server can send without running your app logic per click, an About page built ahead of time is close. **Server-side rendering (SSR)** means the server runs code to build HTML for that request (many Learn pages on this Next app). A **single-page application (SPA)** loads a shell and fetches data in the browser. PaaS hosts often shine when most of the job is static assets plus light SSR. A long-running Node **`standalone`** process, workers, or a full GKE path fit when you need that process shape on your terms ([Docker](/learn/engineering/docker), [Frontend](/learn/engineering/frontend)).
+Before you compare bills, name what the website is doing. A **static page** is HTML (and assets) the server can send without running your app logic per click; an About page built ahead of time is close. **Server-side rendering (SSR)** means the server runs code to build HTML for that request (many Learn pages on this Next app). A **single-page application (SPA)** loads a shell and fetches data in the browser. PaaS hosts often shine when most of the job is static assets plus light SSR. A long-running Node **`standalone`** process, workers, or a full GKE path fit when you need that process shape on your terms ([Docker](/learn/engineering/docker), [Frontend](/learn/engineering/frontend)).
 
 | Place | What you buy | Prefer when | Avoid when |
 |---|---|---|---|
-| **GCP (or AWS / Azure)** | Projects, GKE, Secret Manager, network; pay for what runs | You need a watched cluster, secret store, and credits or an existing cloud footprint | You refuse idle node cost and the app fits a simpler PaaS |
-| **PaaS (for example Vercel)** | Deploy + URL; less cluster ops | Mostly static and SSR pages; preview URLs matter more than operating GKE | You need custom VPC peering, long workers, or the same ops story as in-cluster Postgres |
-| **Bare metal / on-prem** | Hardware + your ops | Scale and compliance force it, and you can staff the floor | A teaching MVP still needs a stranger URL this month |
-| **Laptop only** | Zero bill | Local demos | Anyone outside your Wi‑Fi must use the product |
+| **GCP (or AWS / Azure)** | Projects, GKE, Secret Manager, network; pay for what runs | You need a watched cluster, secret store, and credits or an existing cloud footprint | Idle node cost is higher than you accept and the app fits a simpler PaaS |
+| **PaaS (for example Vercel)** | Deploy + URL; less cluster ops | Mostly static and SSR pages; preview URLs matter more than operating GKE | You need a custom VPC, long-running workers, or one ops story with in-cluster data stores |
+| **Bare metal / on-prem** | Hardware + your ops | Scale and compliance force it, and you can staff the floor | A teaching MVP still lacks a stranger URL this month |
+| **Laptop only** | Zero bill | Local demos | Anyone outside your network must use the product |
 
-This specimen chooses **GCP + free credits** for the practice labs, keeps **Neon/Upstash** as managed data stores for low ops cost, and keeps **Vercel** as a later origin option if the hostname should move. Someone still has to decide who pays, where secrets live, and how the private network works. The string on the load balancer can change.
+This specimen chooses **GCP + free credits** for the practice lab, keeps **Neon** and **Upstash** as managed data stores for low ops cost, and keeps **Vercel** as a later origin option if the hostname should move. Someone still has to decide who pays, where secrets live, and how the private network works. The string on the load balancer can change.
+
+## From local kind to a public URL
+
+For **this** app the path stays thin: settle the account and bill, size CIDRs and the private network, prove a practice VM, create GKE, attach secrets and a public name, then learn which scale dial to turn. Image promote and DNS polish live in other lessons.
+
+<CloudPathToUrlDiagram />
+
+<AppToNetworkDiagram />
+
+A VPC and a cluster need a **project** and a **billing account** before they can exist. CIDRs you pick (and can recalculate) are the ones you can defend when someone asks to peer or grow the network. Secret values belong in a managed store so eng does not paste Neon into chat or bake `.env` into an image. A hostname plan is how Maya publishes a URL that readers can open.
+
+**Environments** are product copies with different blast radius. **dev** is where you accept changes; **prod** is what readers hit. Both can run the same image tag (a git SHA) while they keep different databases, secret paths, and hostnames. Two environments are enough for this specimen. How a shared platform and two app installs fit that split lands under **Dev and prod: what you isolate** after the State section.
+
+| What stays the same | What differs |
+|---|---|
+| App code and image SHA | Hostname (`dev…` vs apex) |
+| Env **names** (`DATABASE_URL`, `AUTH_SECRET`) | Secret **values** and which Neon/Upstash project |
+| Deployment shape | Who may change cloud resources or promote an image |
 
 ## Accounts, organizations, and projects
 
-Someone creates an identity, a place to put resources, and a bill.
+The first cloud craft a PM should be able to review is simple to name: who signed in, which project holds the resources, and which billing account pays.
 
 ### Google identity and gcloud
 
@@ -45,15 +63,8 @@ Maya keeps work accounts separate from the Portfolio classroom account so a pers
 
 ```bash
 gcloud auth login
-gcloud auth application-default login
 gcloud auth list
 gcloud config set account YOUR_CLASSROOM@example.com
-```
-
-**Application Default Credentials (ADC)** are the credentials libraries and Terraform often use on the laptop. After `application-default login`, set the **quota project** so API usage attributes to the right bill:
-
-```bash
-gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 ```
 
 A **gcloud configuration** is a named bundle of account + default project (and optional region). Creating one named `portfolio` keeps classroom work from colliding with another job’s `default` config:
@@ -64,16 +75,29 @@ gcloud config set account YOUR_CLASSROOM@example.com
 gcloud config configurations activate portfolio
 ```
 
+`gcloud auth login` is for **you** typing `gcloud` commands. Many tools on the same laptop (Terraform later, Google client libraries) do not use that interactive login. They look for **Application Default Credentials (ADC)**: a credential file on the machine that says “act as this Google user for API calls.”
+
+After `gcloud auth application-default login`, set the **quota project** so API usage and billing attribute to the right GCP project. Use the **same** classroom account as your active gcloud config. Without ADC, those tools fail auth or can charge the wrong project.
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project YOUR_PROJECT_ID
+```
+
+Interactive gcloud is for the CLI. ADC is for libraries and Terraform on this laptop. The lab runs both before you create billable resources.
+
 ### Resource hierarchy
 
 GCP nests resources so permissions and bills have a place to hang.
 
+<GcpHierarchyDiagram />
+
 | Layer | What it is | Why Maya cares |
 |---|---|---|
-| **Organization** (optional) | Company root in GCP | Central IAM and folders; freelancers often skip this at first |
-| **Folder** (optional) | Group of projects | Separate “experiments” from “prod” at scale |
-| **Project** | Boundary for APIs, IAM, and billing | Almost every resource lives in a project; this is the unit you set with `gcloud config set project` |
-| **Resource** | A cluster, secret, address, bucket | What Terraform creates and what burns money |
+| **Organization** (optional) | Company-wide root that owns every project and can set company IAM rules | Freelancers often skip this when there is no company admin. The **project** is still required. |
+| **Folder** (optional) | Groups projects (for example clients vs labs) so IAM and bills can treat them as a set | Skip until you have more than one project family |
+| **Project** | Boundary for APIs, IAM, and billing | Almost every resource lives here; this is what `gcloud config set project` sets |
+| **Resource** | A VPC, VM, cluster, secret, address | What burns money and what Terraform will later declare |
 
 **Project ID** is the immutable string APIs use (`project-e829cadf-c283-4627-9fd` style). **Project name** is a friendly label (“My First Project”). Always set config to the **ID**, never the placeholder word `PROJECT_ID` and never only the display name.
 
@@ -84,190 +108,1690 @@ gcloud config get-value project
 gcloud config get-value account
 ```
 
-**IAM** (identity and access management) answers who may do which verb on which resource. On day one the project owner can do everything. That is fine for a solo classroom. It is a product incident if every contractor is still `Owner` in prod six months later.
+### Regions and zones
 
-### Billing and cost literacy for PMs
+A **region** is a geographic place where Google runs machines (for example `us-central1`). A **zone** is one failure domain inside a region (for example `us-central1-a`). Pick a region close to you for labs so latency stays low and you remember where overnight nodes are burning credits. Write the region into the gcloud config when you settle on one:
+
+```bash
+gcloud config set compute/region YOUR_REGION
+gcloud config set compute/zone YOUR_ZONE
+```
+
+### Who may do what (IAM)
+
+**IAM** (identity and access management) answers who may do which verb on which resource.
+
+For instance, take Maya inviting a contractor to “help with the lab.” She clicks around until the person can open the project. Six months later that person can still delete the cluster and read the Neon URL, because the grant was **Owner**, not a narrow role. That is the product cost of treating IAM as a checkbox.
+
+Every permission decision has three pieces. Google stores them together as a **binding** on a resource (often the whole project):
+
+| Piece | Plain language | Example in this classroom |
+|---|---|---|
+| **Principal** | *Who* is asking | Maya’s Google user, or later `portfolio-tf-runner@…iam.gserviceaccount.com` |
+| **Role** | *Which verbs* that principal may use | `roles/secretmanager.secretAccessor` may *read* secret versions; `roles/owner` may do almost everything |
+| **Resource** | *Where* those verbs apply | The project, one VPC, or one Secret Manager secret |
+
+A **role** is a named bundle of permissions (API verbs). You rarely grant a single raw permission in the console; you attach a role. **Primitive roles** (`Owner`, `Editor`, `Viewer`) are broad. **Predefined roles** (`roles/compute.networkAdmin`, `roles/secretmanager.admin`) name a job. Prefer the narrowest predefined role that still lets the work finish.
+
+Two kinds of principal show up early:
+
+| Identity | What it is | Example |
+|---|---|---|
+| **User** | A person signed in with a Google account | Maya in the console or `gcloud auth login` |
+| **Service account** | A Google identity for software and automation, not for a person | A GKE node calling APIs, a CI job applying Terraform, or an app reading Secret Manager |
+
+Creating a **service account** only creates the identity (an email ending in `.iam.gserviceaccount.com`). By itself that identity cannot create a VPC or read a secret. **IAM bindings** attach roles to that email. Until a binding exists, the service account is a name without power.
+
+Bindings can sit on different resources:
+
+| Where the binding lives | What it controls | Classroom habit |
+|---|---|---|
+| **Project** | Verbs across many APIs in that project | First lab grants; easy to over-grant |
+| **One secret** (or one bucket, one VM) | Only that object | Prefer for “who may read the Neon URL” |
+| **Organization / folder** | Company-wide rules | Skip until you have an org |
+
+On day one the project **Owner** can do everything. That is fine for a solo classroom. It becomes an incident if every contractor is still Owner in prod. Prefer least privilege: grant `secretmanager.secretAccessor` to the runtime that needs the Neon URL, not Owner to the whole company.
+
+```bash
+gcloud projects get-iam-policy YOUR_PROJECT_ID --format=json | head
+```
+
+That policy lists principal → role rows for the project. In review, ask who can read secrets and who can create a cluster. Role catalogs are large; those two questions catch most early mistakes. The Terraform lab later creates a runner service account and three project bindings so you can see the same model in `.tf` files.
+
+### Billing and cost literacy
 
 A **billing account** is the payment instrument linked to one or more projects. Free credits attach here. When credits end, spend continues unless you stop resources or set caps.
 
-Maya owns the spend decisions that matter; eng owns the SKU names:
+Maya ships Learn on a small budget. Eng can turn on GKE, a load balancer, and a public IP in an afternoon, and each of those lines is a separate charge on the invoice. Naming the cost parts is how a PM reviews a platform ticket before credits or a card run out.
 
-- **Who can attach a card or raise quotas**
-- **A budget alert** before surprise invoices
-- **Which environments may run overnight** (a forgotten GKE node is a common credit burn)
-- **Rough traffic cost:** **ingress** is data into GCP; **egress** is data out (readers downloading pages and assets). Egress often surprises teams more than “one small VM”
+#### What usually shows up on the bill
+
+GCP meters **running resources** (and traffic) while they exist. The common parts for this specimen:
+
+| Cost part | What it is | How it usually meters | Classroom habit |
+|---|---|---|---|
+| **Compute / node VMs** | The rented computers under GKE nodes (or Autopilot’s Pod CPU/RAM) | Often **per hour** (or per second) while the VM or Autopilot capacity exists | Delete or stop the cluster when the lab sleeps |
+| **GKE control plane** | Google’s managed Kubernetes brain on **Standard** clusters | Often a **flat fee per cluster** while it exists (check current pricing) | Keep one lab cluster; delete extras |
+| **Load balancer** | The public HTTP(S) entry Google provisions for Ingress | While the LB (and often its **forwarding rule**) exists | Confirm the LB is gone after you delete the cluster |
+| **Public IP** | A stable address clients use to reach the load balancer | While the address is reserved or attached | Release unused IPs |
+| **Disk** | Boot disks on nodes; later Persistent Disks for data | Size × time | Defaults are fine until images fill the disk |
+| **Managed data outside GCP** | Neon, Upstash, and similar | Their own invoices | Count them in the product bill even when they are not a GCP SKU |
+| **Secret Manager** | Named secrets and versions | Usually cheap at classroom volume | Recheck price if secret count or access volume grows |
+
+How much CPU and RAM each node rents (the **machine type**), and how that relates to Pod **replicas**, is taught with a scene under **Put compute on that network**. The invoice line is still “node hours while the VMs exist.”
+
+#### Traffic: ingress and egress (billing words)
+
+In billing, **ingress** and **egress** name **bytes on the wire**. That is a different word from the Kubernetes **Ingress** object (host and path rules from the Kubernetes lesson).
+
+**Ingress** (billing sense) is data **into** Google’s network. **Egress** is data **out** to readers and the public internet. When Jordan opens a Learn page, the HTML, CSS, and images leave GCP toward his browser. That download is mostly **egress**. Heavy pages and uncached assets raise egress. A content delivery network (**CDN**) at the edge can cut how often origin GCP sends the same bytes ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)).
+
+Once real traffic arrives, egress can outgrow one small VM on the invoice. On a quiet teaching site with free credits, **idle GKE nodes and a forgotten load balancer** usually burn the budget first. Both lines matter; they dominate at different stages of growth.
+
+#### What the PM owns on spend
+
+Maya owns the spend decisions that matter; eng owns the SKU names on the invoice:
+
+- Who can attach a card or raise quotas
+- A **budget alert** before surprise invoices
+- Which environments may run overnight
+- Which cost parts the next feature adds (another node pool? another LB? more egress from video?)
 
 ```bash
-# After billing is linked in the console, set a budget alert in
-# Billing → Budgets & alerts (console). CLI budget APIs exist; the console is enough for v1.
+# After billing is linked in the console:
 gcloud beta billing projects describe YOUR_PROJECT_ID
 ```
 
-In review, answer: what is the monthly ceiling we page on? Who gets the email? What do we turn off first when credits drain, GKE nodes, or an idle load balancer?
+In the console: **Billing** → confirm the project is linked → **Budgets & alerts** → create a budget with email thresholds (for example 50% and 90% of monthly credits). The alert must reach a human who can stop GKE nodes.
 
-Idle **control plane** and **node** charges on GKE matter more for this specimen than micro-egress on a teaching site. Turn the cluster down when the lab sleeps if the budget is tight.
+What monthly ceiling pages someone? Who gets the email? What do we turn off first when credits drain (usually GKE nodes and the load balancer)?
 
-## From the laptop to a stranger URL
+## Carve a VPC for the app
 
-One path, several lessons:
+Maya has one Next app image and needs a **private network** on GCP for the VMs and GKE nodes that will run it. [Kubernetes](/learn/engineering/kubernetes-networking) already named VPC, public vs private IP, and Pod IP vs Service IP. Here you **choose** the ranges and create options you will attach VMs and GKE to.
 
-```text
-gcloud account + project + billing
-  → Terraform declares network, IAM, Secret Manager slots, later GKE
-  → Secret values live in Secret Manager (not git)
-  → Cluster runs the Portfolio image ([Kubernetes](/learn/engineering/kubernetes-networking);
-       promote via [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd))
-  → Load balancer IP, or temp hostname, or real domain
-  → Edge polish ([CDN, DNS, and the edge](/learn/engineering/cdn-edge))
-```
+The console, `gcloud`, and later Terraform all ask for the **same fields**: subnet mode, CIDR size, machine type, external IP, firewall sources, and the rest. For each resource below, you will see what the create form is asking, what this classroom picks, and when a company would pick differently. Leave optional enterprise knobs alone until the specimen needs them.
 
-**Environments** are product copies with different blast radius. **dev** is for acceptance. **prod** is for readers. Same image tag (git SHA). Different databases, secret paths, and hostnames. Two environments are enough for this classroom; a third “staging” tier can wait.
+We size CIDRs first, then create the VPC and subnet, set firewall habits, prove a VM, create GKE, attach secrets and a hostname, and only then talk about scale. In the lab, Secret Manager is a required cheap stage before the optional billable GKE stage so free credits last longer.
 
-| What stays the same | What differs |
+### What you create first
+
+Before Maya places a VM and later GKE nodes, those machines need a private network inside the project so they can talk without sending every hop over the public internet.
+
+A **VPC** (virtual private cloud) is that private network: an address book and a set of routes inside Google’s fabric. Resources in the same VPC can talk by private IP when firewall rules allow it.
+
+A **subnet** is a slice of that VPC in one **region**. You attach VMs (and GKE nodes) to a subnet. The subnet owns a block of IPv4 addresses written as a **CIDR** (Classless Inter-Domain Routing) string such as `10.0.0.0/20`.
+
+### How the CIDR numbers are calculated
+
+An IPv4 address is **32 bits** long (four numbers from 0 to 255, for example `10.0.0.17`). A CIDR adds a **prefix length** after a slash. `/24` means: the first **24** bits name the network; the remaining bits name hosts inside it.
+
+**Host bits** = `32 − prefix`. **Address count** = `2^(host bits)`.
+
+Classic teaching also subtracts a few reserved addresses (network and broadcast, and GCP holds a few more for its own use). That is why tables say “about 14 usable” instead of exactly 16.
+
+| Prefix | Host bits (`32 − prefix`) | Raw addresses (`2^host bits`) | About usable | Classroom use |
+|---|---|---|---|---|
+| `/28` | 4 | 16 | ~14 | Too small for a real GKE node subnet |
+| `/24` | 8 | 256 | ~250 | Fine for a tiny lab of a few nodes |
+| `/20` | 12 | 4,096 | ~4,000 | Room to grow nodes without renumbering |
+| `/16` | 16 | 65,536 | ~65,000 | Large campus; still one subnet’s *node* IPs |
+| `/14` | 18 | 262,144 | ~262,000 | Common size class for **Pod** secondary ranges |
+
+Example: `/20` → `32 − 20 = 12` host bits → `2^12 = 4096` addresses. The “about 4,000” line is that count minus reserved addresses (network, broadcast, and a few GCP keeps).
+
+**From a `/20` string to first and last address.** Take the lab Services block `10.8.0.0/20`. Write the four **octets** (each 0–255, eight bits each):
+
+| Octet | Value | Bits |
+|---|---|---|
+| 1 | 10 | `00001010` |
+| 2 | 8 | `00001000` |
+| 3 | 0 | `00000000` |
+| 4 | 0 | `00000000` |
+
+The `/20` locks the first **20** bits as the network: all of octets 1 and 2 (16 bits), then the **first four bits** of octet 3. The remaining **12** bits (last four of octet 3, plus all of octet 4) may change.
+
+So octet 3 only uses its lower four bits as hosts: it runs from `0000`+`0000` (**0**) to `0000`+`1111` (**15**). Octet 4 runs **0–255**. The block is therefore `10.8.0.0` through `10.8.15.255`.
+
+The node primary `10.0.0.0/20` uses the same rule; only the second octet differs (`0` instead of `8`), so its span is `10.0.0.0`–`10.0.15.255`.
+
+A `/24` on the same base (`10.8.0.0/24`) would lock 24 bits and leave only octet 4 free: `10.8.0.0`–`10.8.0.255`. The `/20` is larger because four more host bits sit in octet 3 (`2^4 = 16` values of that octet × 256 in the fourth).
+
+**How to choose `/24` vs `/20` vs `/16` for the node subnet**
+
+| If you expect… | Start near | Why |
+|---|---|---|
+| A few lab VMs / one small GKE node pool | `/24` or `/20` | `/24` is fine for a tiny lab; `/20` leaves room to add nodes without renumbering |
+| Dozens of nodes over a year | `/20` | Growing past `/24` later means a painful migration |
+| Huge node farms | `/16` or plan multiple subnets | Still keep Pod/Service secondaries separate and larger |
+
+For this specimen: **primary `10.0.0.0/20`**. Small enough to reason about, large enough that a forgotten renumber does not bite next month.
+
+**Private ranges** you may use inside a VPC without claiming a public address: `10.0.0.0/8`, `172.16.0.0/12`, and `192.168.0.0/16` (the usual RFC 1918 blocks). `0.0.0.0/0` means every IPv4 address. A firewall rule that allows Postgres from `0.0.0.0/0` opens the database to the whole internet.
+
+If two subnets both claim `10.0.0.0/24`, routes collide. When you peer VPCs or connect on-prem later, overlapping CIDRs are a common reason private paths fail.
+
+### VPC create options (what to pick)
+
+When Maya clicks Create VPC (or runs `gcloud compute networks create`), Google asks more than a name.
+
+| Option | What it means | Classroom pick | Pick differently when |
+|---|---|---|---|
+| **Name** | The permanent id of this network inside the project (other resources point at this string) | `portfolio-vpc` | Company naming scheme (`prod-shared-vpc`) |
+| **Subnet mode: custom** | You create each subnet and type each CIDR yourself | **Custom** | A throwaway sandbox where Google’s auto ranges are fine |
+| **Subnet mode: auto** | Google creates one subnet in every region with fixed CIDRs you did not choose | Skip for this specimen | Demos you will delete the same day and never defend in review |
+| **Dynamic routing** | How routes from Cloud Router / VPN learn about other networks: stay inside one region, or advertise across regions | **Regional** (default) | Multi-region VPN or interconnect designs |
+| **MTU** | Maximum packet size this network carries (bytes per packet) | Leave the Google default | Rare interconnect / appliance requirements |
+| **Firewall rules on create** | Optional shortcut rules (allow SSH, RDP, or ping) created with the VPC | Off; add rules on purpose later | A laptop SSH lab that needs a quick allow |
+
+**How many subnets?** For one Learn app in one region, start with **one subnet** in that region. Add a second when you have another region, a separate data tier to isolate, or a partner VPC design.
+
+**Governance (light):** who may create VPCs, which CIDR blocks this product reserves, and that lab and prod do not reuse ranges if they will ever peer. Keep a one-page CIDR map in the infra repo so the ranges do not live only in someone’s head. Many new projects ship a **default** auto-mode network; this classroom still creates a **custom** VPC so the CIDRs stay numbers you can defend in review.
+
+### Subnet create options
+
+Creating the subnet is a second form (or the second half of custom VPC create).
+
+| Option | What it means | Classroom pick | Pick differently when |
+|---|---|---|---|
+| **Name** | Id of this subnet inside the VPC | `portfolio-subnet` | Env prefix (`dev-learnet`) |
+| **Region** | Which GCP region this address block lives in (a subnet is regional) | Your gcloud `compute/region` | Latency or data-residency needs |
+| **Primary IPv4 range** | CIDR for **VM / node** private IPs on this subnet | `10.0.0.0/20` | Company CIDR plan |
+| **Secondary ranges** | Extra named CIDRs on the same subnet for GKE **Pod** and **Service** IPs | `pods` = `10.4.0.0/14`, `services` = `10.8.0.0/20` | You accept Google’s suggested sizes in the console |
+| **Private Google Access** | VMs with only private IPs can still reach Google APIs (pull images, call Secret Manager) over Google’s network | On when nodes stay private | Every node has a public IP and you accept that path |
+| **Flow logs** | Records of who talked to whom on the VPC (forensics / compliance) | Off for a free-credit lab | Security or compliance reviews need the trail |
+| **IPv6** | Also assign IPv6 addresses (dual-stack with IPv4) | Off for this specimen | Audience or compliance needs IPv6 |
+
+The next section sizes the three non-overlapping blocks (primary + two secondaries) a VPC-native GKE cluster needs on this subnet.
+
+### Three ranges when GKE will share the subnet
+
+A lone practice VM only needs the subnet **primary** CIDR. A **VPC-native** GKE cluster also needs two **secondary** ranges on that subnet: one for **Pod** IPs, one for **Service** ClusterIPs. Plan three blocks that do not overlap:
+
+| Range | Who gets an address | Example (lab-sized) | Address span (inclusive) | How you sized it |
+|---|---|---|---|---|
+| Subnet primary | **Nodes** / VMs | `10.0.0.0/20` | `10.0.0.0`–`10.0.15.255` | `/20` → ~4k addresses (math above) |
+| Secondary: Pods | Every **Pod** | `10.4.0.0/14` | `10.4.0.0`–`10.7.255.255` | `/14` → ~262k; Pods outnumber nodes |
+| Secondary: Services | ClusterIP **Services** | `10.8.0.0/20` | `10.8.0.0`–`10.8.15.255` | Same math as the node `/20` |
+
+**Why these three do not overlap.** A CIDR is a continuous block. Write the first and last address for each block (octet math above for every `/20`), then check that no two blocks share any address.
+
+- `10.0.0.0/20` ends at `10.0.15.255` (third octet 0–15).
+- `10.4.0.0/14` is larger. Prefix `/14` locks only the first **14** bits: all of octet 1, plus the first **six** bits of octet 2. For starting address `10.4.0.0`, those six bits are `000001`, so octet 2 may run from **4** (`00000100`) through **7** (`00000111`). The block is `10.4.0.0` through `10.7.255.255` (`2^(32−14) = 262144` raw addresses).
+- `10.8.0.0/20` starts at `10.8.0.0`, after that Pod block ends, and runs through `10.8.15.255`.
+
+Nodes sit in `10.0.x`, Pods in `10.4`–`10.7`, Services in `10.8.0`–`10.8.15`. Nothing is shared. A bad plan would be Pods at `10.0.0.0/14` (that would eat `10.0.0.0`–`10.3.255.255` and collide with the node `/20`). GCP rejects overlapping primary and secondary ranges on the same subnet at create time; the review habit is to check the spans before you paste.
+
+Pods burn through addresses much faster than nodes do. Two Learn replicas are already two Pods; add an ingress controller, metrics, External Secrets, and another Deployment, and the count climbs quickly. If the Pod CIDR is too small, new Pods stay **Pending** even when the nodes still have free CPU.
+
+<GkeAddressRangesDiagram />
+
+**Alias IP** is Google’s name for assigning those secondary ranges so the VPC sees Pod IPs as first-class addresses. GKE wires alias IP for a VPC-native cluster. You still choose non-overlapping CIDRs at create time. Those three strings are exactly what Terraform will need later (`ip_cidr_range`, `secondary_ip_range` blocks).
+
+### Firewall create options
+
+**Firewall rules** are separate VPC resources that say which traffic may reach which VMs on which ports.
+
+When Maya opens Learn as a stranger, her browser should hit the load balancer on ports **80** or **443**, not a database listening on the public internet. Postgres (or Neon behind a URL) stays on a private path or a managed endpoint she does not publish as an open port for the world.
+
+When she creates a rule so she can SSH to a practice VM, the form asks direction, targets, sources, protocols, and priority. If she sets the source to `0.0.0.0/0` on port 22, anyone on the internet can reach SSH.
+
+| Option | What it means | Classroom habit |
+|---|---|---|
+| **Direction** | **Ingress** = traffic arriving at VMs; **egress** = traffic leaving VMs | Ingress when the question is “who may reach my VMs” |
+| **Action** | Allow the matching traffic, or deny it | Allow only what the job needs |
+| **Targets** | Which VMs the rule applies to: every instance in the VPC, or only those with a **network tag** / service account | Tag the VM `portfolio-lab`, then target that tag |
+| **Source filters** | Who may send the traffic (CIDR ranges or tags) | Your laptop IP as a `/32` for SSH; never `0.0.0.0/0` for admin ports |
+| **Protocols / ports** | Which protocol and port numbers (for example `tcp:22`) | Only the ports the job needs |
+| **Priority** | When two rules disagree, the **lower** number wins | Leave **1000** until you deliberately design overlaps |
+| **Enforcement** | Whether the rule is active | Leave enabled |
+
+GKE adds its own rules for health checks and control-plane talk. Before you delete a rule you do not recognize, read its target tags. On the Portfolio path, public HTTP usually arrives through the **load balancer** Ingress creates, so you rarely open node port 80 to the whole internet yourself.
+
+**IPv4** is enough for this specimen. Managed **Neon** and **Upstash** stay outside the VPC today so the classroom bill stays small; their invoices still sit next to the GCP line items. When a team later runs **Cloud SQL** with a private IP, that database joins (or peers into) the same VPC story.
+
+## Put compute on that network
+
+An empty VPC does not serve Learn yet. Maya first creates a **practice VM** to prove the subnet hands out a real private IP, then creates **GKE** so watched nodes (also VMs) on that same network can run the Portfolio image as Pods. The lab walks those creates with gcloud.
+
+### One practice VM
+
+After Maya creates `portfolio-subnet` with `10.0.0.0/20`, she still has no proof a computer can take an address from that block. She creates one small **Compute Engine** instance on that subnet and reads its private IP.
+
+A **Compute Engine VM** is a rented computer: CPU, memory, disk, and a way to join the network. The join point is a **NIC** (**network interface card**, or network interface): the adapter that sends and receives packets. On a laptop that is Wi‑Fi or Ethernet. On a GCP VM it is a **virtual NIC** Google attaches to your subnet. The private IP you read in `describe` (for example `networkInterfaces[0].networkIP`) lives on that NIC, taken from the subnet’s primary CIDR.
+
+| Place | What the NIC is | What you check |
+|---|---|---|
+| Laptop | Physical Wi‑Fi / Ethernet adapter | Settings shows an IP on your home network |
+| Practice VM | Virtual NIC on `portfolio-subnet` | Private IP inside `10.0.0.0/20` |
+| GKE node | Same idea, one NIC per node VM | Node addresses also come from the primary CIDR |
+
+### Machine type: the size of one computer
+
+On the create form for that practice VM (or later for a GKE node pool), Google asks for a **machine type**: a named package of **vCPU** (virtual CPU) and **memory** for one VM. Maya picks `e2-micro` for the lab VM and later `e2-medium` for a small GKE node. Google bills roughly by how large that package is and how long the VM runs.
+
+| Where you set it | Example | What changes |
+|---|---|---|
+| Practice VM | `e2-micro` | Tiny bill; enough to prove the subnet |
+| Standard GKE node | `e2-medium` (or quickstart default) | More CPU/RAM per node; more Pods can fit; higher hourly bill |
+
+| Family (examples) | Character | Classroom default |
+|---|---|---|
+| **e2** | Cost-focused general purpose | Yes for Learn labs |
+| **n2** / **n2d** | Balanced general purpose | Common in steady production |
+| **c3** / compute-optimized | More CPU per dollar | Workers, not Learn HTML |
+| **m** families | High memory | In-memory stores you run yourself |
+
+A larger machine type gives each node more CPU and memory, and a higher hourly bill. If the current nodes are full, adding more Pods does not create capacity; you add another **node** or pick a larger machine type.
+
+**Spot** (preemptible) VMs cost less because Google can reclaim them. That trade works for batch jobs. For a Learn demo that must stay up during a share, leave Spot off. The same checkbox shows up on VM create and on GKE node pools.
+
+### VM create options (what to pick)
+
+The create form (and `gcloud compute instances create`) offers many toggles. For the classroom proof you only need a few; the rest stay at safe defaults.
+
+| Option | What it means | Classroom pick | Pick differently when |
+|---|---|---|---|
+| **Name** | Instance id in the project | `portfolio-lab-vm` | Env naming scheme |
+| **Region / zone** | **Region** = geographic area (for example `us-central1`); **zone** = one failure domain inside it (`us-central1-a`). One VM lives in one zone | Your configured zone | High availability across zones (then you want more than one VM) |
+| **Machine type** | Named package of vCPU + memory for this one VM | `e2-micro` (or current free-tier shape) | App needs more CPU/RAM |
+| **Boot disk** | The disk the OS boots from: image (Debian/Ubuntu), size (GB), and disk type (balanced / SSD) | Default image, small pd-balanced or SSD | Custom images, or a larger disk for data |
+| **VPC / subnet** | Which private network and CIDR the NIC joins | `portfolio-vpc` / `portfolio-subnet` | Shared VPC from a host project |
+| **External (public) IP** | Public routable address for the VM. **None** = private IP only (enough for CIDR proof). Public IP is reachable from the internet and billable while reserved. SSH without a public IP often uses **Identity-Aware Proxy (IAP)** instead of opening port 22 to the world | **None** (`--no-address`) for the subnet proof | SSH from home without IAP |
+| **Network tags** | Labels firewall rules can match (see firewall targets above) | Optional `portfolio-lab` | You will add an SSH allow rule aimed at that tag |
+| **Service account** | *Who* the VM is to Google APIs (Google identity) | Default Compute Engine service account for lab | A least-privilege custom service account in prod |
+| **Scopes / access** | *How much* that service account may do from this VM | Default | Tighten in prod |
+| **Spot / preemptible** | Cheaper VM that Google may stop and reclaim | Off | Batch jobs that tolerate interruption |
+| **Startup script** | Shell that runs once at first boot | Empty for the IP proof | Install agents or join a pool |
+
+| After create | Classroom habit |
 |---|---|
-| App code and image SHA | Hostname (`dev…` vs apex) |
-| Env **names** (`DATABASE_URL`, `AUTH_SECRET`) | Secret **values** and which Neon/Upstash project |
-| Deployment shape | Who may apply Terraform or promote |
+| Check private IP | `describe` → address inside `10.0.0.0/20` |
+| Next step | **Delete** the VM; keep the VPC for GKE |
 
-## Infrastructure as code with Terraform
+If the IP falls outside the primary CIDR, the VM is on the wrong subnet or the range was mistyped. Fix the network before you pay for a cluster.
 
-Clicking “create cluster” in a console works once. Six months later nobody knows who opened which firewall rule. **Infrastructure as code (IaC)** means cloud resources are declared in files, reviewed like app code, and applied by a tool.
+A GKE **node** is the same kind of machine under another name. On **Standard** GKE, each node is a Compute Engine VM in a **node pool**. The practice VM is the cheap rehearsal of subnet + machine type + disk before those choices multiply across a pool.
 
-**Terraform** is a common IaC tool. You write **.tf** files that describe desired resources. Terraform compares that desire to **state** (what it last applied), shows a **plan**, and on approval runs **apply**.
+### GKE create options (what to pick)
 
-```text
-edit .tf files → terraform plan → human reads destroy/create → terraform apply → state updates
-```
+**Google Kubernetes Engine (GKE)** is Google’s managed Kubernetes control plane plus the nodes that run your workloads. You still use the same Pod, Deployment, Service, and Ingress objects you used on kind ([Kubernetes](/learn/engineering/kubernetes-networking)), but the nodes live on **your** VPC and show up on the bill. When you apply Ingress, Google often provisions a real **Cloud HTTP(S) Load Balancer** in front.
 
-The obvious move is to keep a wiki of console screenshots. That fails when two engineers click different regions or recreate a project by memory.
+The Create Cluster wizard spans several pages. Each important field matches a row you will later put in Terraform (`google_container_cluster`, `google_container_node_pool`).
 
-**State** is Terraform’s memory of real resource IDs. Remote state (for example a GCS bucket) with locking stops two applies from colliding. Who may apply **prod** is a product rule, not an eng preference.
+| Option | What it means | Classroom pick | Pick differently when |
+|---|---|---|---|
+| **Name** | Cluster id in the project | `portfolio-lab` | Env prefix (`dev-learn`) |
+| **Mode: Autopilot vs Standard** | **Autopilot:** Google picks and patches node VMs; you pay mostly for what Pods request. **Standard:** you create a **node pool** (machine type, disk, labels) and own the VM-hour bill. Tickets that say “bump the machine type” assume Standard | Autopilot for least ops, **or** Standard to see machine type | GPUs or custom pools → Standard |
+| **Location type** | **Zonal:** control plane in one zone (cheaper; a zone outage can take the API server with it). **Regional:** control plane across zones in the region (survives a single-zone failure). Nodes can spread either way; this dial is mainly control-plane resilience and cost | **Zonal** | Production uptime needs a regional control plane |
+| **Zone / region** | Which zone (zonal cluster) or region (regional cluster) the cluster lives in | Your configured zone | Multi-region product (separate design) |
+| **Release channel** | How soon Google upgrades this cluster’s Kubernetes version after create. **Rapid** = newest first (experiments). **Regular** = middle (versions already spent time on Rapid). **Stable** = slowest (fewer surprise upgrades). Separate from machine type | **Regular** | Rapid for early features; Stable for cautious prod |
+| **Network / subnet** | Which VPC and subnet the nodes join | `portfolio-vpc` / `portfolio-subnet` | Shared VPC from a host project |
+| **IP alias / VPC-native** | Use the subnet’s **secondary** `pods` / `services` ranges so Pod and Service IPs are real VPC addresses (sizes in the three-ranges section above). Prefer this over old routes-based mode | On; ranges named `pods` / `services` | Legacy routes-based (avoid for new work) |
+| **Node pool machine type** (Standard) | vCPU + RAM package for each node VM in the pool | Small **e2** (for example `e2-medium`) | Heavier app requests |
+| **Number of nodes** (Standard) | How many node **VMs** start in the pool. Separate from Deployment **replicas** (Pod copies in app YAML; see Scale later) | **1** for lab | High availability: 3+ across zones |
+| **Autoscaling** | GKE adds or removes **node VMs** between min and max when Pods cannot fit or the pool is idle. Still not the same dial as replicas | Off or max=1 for lab | Traffic that needs more nodes over time |
+| **Spot nodes** | Node VMs that are cheaper because Google may reclaim them | Off | Batch / fault-tolerant workloads |
+| **Disk type / size** | Boot disk on each node (OS + image layers) | Default | Image-heavy workloads filling disk |
+| **Public / private endpoint** | Who may reach the Kubernetes **API server** with `kubectl` (still needs credentials). **Not** the same as Pod private IPs. **Public** = laptop over the internet. **Private** = only trusted networks (VPN, bastion) | **Public** for classroom `kubectl` | Compliance → private + VPN or bastion |
+| **Workload Identity** | Maps a Kubernetes service account to a Google service account so a Pod can call Secret Manager (and other APIs) **without** a JSON key file in the Pod | Off until External Secrets | Prod secret access from Pods |
+| **HTTP load balancing / Ingress** | Google addon that turns an Ingress object into a Cloud HTTP(S) Load Balancer | On (default) | You install only nginx or Traefik yourself |
+| **Network policy / Dataplane** | Cluster-internal allow lists for which Pods may talk to which Pods | Default for lab | Prod needs explicit Pod-to-Pod rules |
 
-**Modules** or **workspaces** split **dev** and **prod** so you do not copy-paste a whole tree. Values that differ (project id, secret names) are variables. Secrets themselves stay out of git.
+**Quotas** (project limits on CPUs, IPs, load balancers) are not a cluster-form row, but a “quota exceeded” error during create means you hit a GCP ceiling. Request more quota or shrink the machine type before you debug Deployment YAML. Every create-options row above is an argument Terraform will expect later.
 
-An **infra repo** (working name for this product: a private `portfolio-infra` repository) holds Terraform and later Helm charts. The Next app repo stays about product code. App PRs should not require cloud-admin credentials. Until that repo is public, treat paths below as the classroom shape you will commit there.
+### From empty project to Ready nodes
 
-```hcl
-# Illustrative shape ,  not a full production module
-resource "google_secret_manager_secret" "database_url" {
-  secret_id = "DATABASE_URL"
-  replication {
-    auto {}
-  }
-}
-# Secret versions (the actual connection string) are added out of band
-# or via a carefully gated pipeline ,  never committed as plaintext in git.
-```
+Before you paste lab commands, retell this create path in your own words. The lab fills in the same steps.
 
-Terraform creates the **slot** and IAM so a runtime identity may read it. Filling the version with the real Neon URL is a separate, audited step.
+1. **Project + billing + budget** exist; region and zone are set in gcloud config.
+2. **APIs** enabled: Compute Engine (VPC/VM), Kubernetes Engine (GKE), Secret Manager when you touch secrets.
+3. **Custom VPC + subnet** with primary CIDR and (for GKE) secondary ranges for Pods and Services.
+4. **Practice VM** on the subnet → read private IP → delete VM (lab required; proves the CIDR).
+5. **Secret Manager** slot + placeholder version (lab required; cheap; real Neon values stay out of git).
+6. **Create the cluster** (optional in lab while credits are thin): Autopilot, or Standard with one small `e2` node pool, attached to that VPC/subnet and secondary range names.
+7. **get-credentials** so `kubectl` talks to this cluster (writes a context into your kubeconfig).
+8. **`kubectl get nodes`** shows Ready. Until nodes are Ready, Deployments cannot schedule Pods.
+9. **Wire secrets into the app path** (ESO later; for now you know the GSM hop). **Apply** Deployment / Service / Ingress for the Portfolio image. Nodes **pull** the image from a registry.
+10. **Note the load balancer IP** (or nip.io host). Open it in a browser.
+11. **Delete the cluster** (and confirm the LB is gone) when the lab sleeps.
 
-Handoff: Terraform does not roll the Portfolio image tag. That remains [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) after the cluster exists.
+The Cloud console and gcloud create the same kinds of resources. This lab sticks to gcloud so the steps stay pasteable in notes and easy to review. Terraform later declares the same path in files.
 
-## Networks, addresses, and reading a plan
+After the cluster exists, Maya’s laptop still aims `kubectl` at kind (or at nothing) until she runs get-credentials. `gcloud container clusters get-credentials …` writes this cluster’s API endpoint and credentials into **kubeconfig**. From there, `kubectl get nodes` and `kubectl apply -f …` talk to Google’s API server the way they talked to kind. Release channel, public vs private endpoint, and Workload Identity stay as you set them on the GKE create form above.
 
-[Kubernetes](/learn/engineering/kubernetes-networking) already taught VPC as a private neighborhood, public vs private IP, and Pod IP vs Service IP. On GCP you deepen the same picture.
-
-A **VPC** (virtual private cloud) is the private network for the project. **Subnets** carve regions and **CIDR** ranges (blocks of addresses such as `10.0.0.0/24`). Ask whether a range is private, and whether a firewall rule opens the database to `0.0.0.0/0`. Those same questions show up when you read a Terraform plan.
-
-**Firewall rules** decide who may talk to whom. Strangers need the load balancer on 80/443. They must not need Postgres on a casual public port.
-
-**Ingress** (billing sense) is traffic into Google’s network. **Egress** is traffic out to readers and the public internet. For a Learn site, page weight and asset CDN strategy (later edge lesson) move the egress number more than micro-optimizing one API JSON body.
-
-**IPv4** is enough for this classroom. **IPv6** or dual-stack on a load balancer is a later product checkbox when your audience or compliance needs it.
-
-Managed **Neon** and **Upstash** stay outside the VPC today so the specimen stays cheap. The app still reads `DATABASE_URL` and Redis URLs. When a team later runs **Cloud SQL** or in-cluster Postgres, the private-network rule from Kubernetes still applies; only the operator changes.
+With Ready nodes, Maya still needs secret values and a public hostname before scale debates matter.
 
 ## Secrets in the cloud
 
-On kind, Maya built a Kubernetes Secret from `.env.local`. That is fine for a laptop lab. On a shared cloud, the system of record for secret **values** should be a managed store.
+On kind, Maya built a Kubernetes Secret from `.env.local`, which is normal for a laptop lab. On a shared cloud, secret **values** need a managed store as the system of record.
 
-**Secret Manager** (Google Secret Manager, often shortened GSM in eng talk) holds secret payloads with IAM and versions. Terraform may create the secret **resource** and grant a runtime service account `secretmanager.secretAccessor`. Values are added by a human or a gated pipeline.
+A contractor who clones the app repo should not find Neon’s connection string in git or in a Dockerfile `ENV`. If it lives there, every clone is a leak, and rotation means rewriting history or rebuilding every image.
 
-**External Secrets Operator (ESO)** runs in the cluster and syncs from Secret Manager into a Kubernetes Secret. The Deployment keeps `envFrom.secretRef` with the same names the app already reads (`DATABASE_URL`, `AUTH_SECRET`). [Kubernetes](/learn/engineering/kubernetes-networking) already showed why ConfigMaps are the wrong place for Neon.
+**Secret Manager** (Google Secret Manager, often shortened GSM) holds secret payloads with IAM and versions. You create a secret **resource** (the named slot), then add a **version** (the bytes). A runtime **service account** gets `secretmanager.secretAccessor` so the app can read the value. Humans and CI add versions through the console, gcloud, or a gated pipeline.
 
-```text
-Secret Manager (value)
-  → ExternalSecret (cluster)
-  → Kubernetes Secret
-  → Pod env (process.env)
-```
+### Secret Manager create options
 
-The obvious move is to bake `.env` into the image “for GKE.” Same leak as in Docker; rotation means rebuild forever.
+| Option | What it means | Classroom pick | Pick differently when |
+|---|---|---|---|
+| **Secret id / name** | The slot’s permanent name in APIs and IAM bindings. Creating the **resource** opens the slot; a separate **version** stores the bytes (Neon URL). Terraform often creates the slot and IAM; humans or a gated pipeline add the version so the URL never sits in git | `portfolio-classroom-demo` (lab); prod often uses `DATABASE_URL`-style names | Env prefixes (`prod-DATABASE_URL`) |
+| **Replication** | Which regions hold copies of the secret bytes. **Automatic** = Google picks (fine for Learn). **User-managed** = you name locations for residency rules | **Automatic** | User-managed when compliance lists exact regions |
+| **Labels** | Key/value tags for ownership, cost, or search | Optional | Required by company tagging policy |
+| **Rotation** | Reminders or messages (via Google **Pub/Sub**, a publish/subscribe bus) that it is time to mint a new version | Off for the placeholder lab | Prod credentials with a named rotation owner |
+| **IAM on the secret** | Who may read values (`secretmanager.secretAccessor` for the runtime that syncs into the Pod) or add versions (humans / gated pipelines only) | You as Owner in lab; later runtime SA with `secretAccessor` | Contractors get accessor only, not admin |
 
-Base64 in a Kubernetes Secret is still encoding, not encryption. IAM on Secret Manager plus least-privilege kube access are the real controls.
+### Sync into the cluster
+
+**External Secrets Operator (ESO)** runs in the cluster and syncs from Secret Manager into a Kubernetes Secret. The Deployment keeps `envFrom.secretRef` with the same names the app already reads (`DATABASE_URL`, `AUTH_SECRET`). [Kubernetes](/learn/engineering/kubernetes-networking) already showed Neon belongs in a Secret, not a ConfigMap. Full ExternalSecret YAML hardens with portfolio-infra; this page teaches the hop list and the gcloud create options.
+
+<SecretManagerToPodDiagram />
+
+| Place | Holds | Who reads it |
+|---|---|---|
+| Secret Manager | Source of truth for the value | IAM-checked users and service accounts |
+| Kubernetes Secret | Cluster-local copy after sync | Pods via `envFrom` |
+| App process | `process.env.DATABASE_URL` | Next.js on the server only |
+
+If eng bakes `.env` into the image “so GKE works,” the leak matches baking secrets into a Docker image for a VM, and every rotation forces a rebuild.
+
+Base64 in a Kubernetes Secret only encodes the bytes; it does not encrypt them. IAM on Secret Manager and least-privilege access inside the cluster are the controls that matter.
 
 ## Hostnames without a domain, then with one
 
-Readers should not need your laptop. They also should not need a branded domain on day one of the GKE lab.
+After Ingress, readers need a public address for Learn. For the first GKE lab, open the load balancer IP or a temporary **nip.io** hostname. A branded domain comes later, once DNS and TLS are worth the setup ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)).
+
+### Load balancer (created with Ingress)
+
+On GKE, applying an Ingress often **creates** a Cloud HTTP(S) Load Balancer for you. You still make product choices around it.
+
+| Choice | Classroom | Later |
+|---|---|---|
+| Who creates the LB | GKE Ingress controller | Same, or Gateway API |
+| Static vs ephemeral IP | Ephemeral is fine for lab | Reserve a static IP before branded DNS |
+| HTTP vs HTTPS | HTTP to IP / nip.io first | HTTPS at the edge ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)) |
+| When to delete | With the cluster | Confirm forwarding rule and IP are gone on the bill |
 
 ### Load balancer IP
 
-After Ingress on GKE provisions a Google **Cloud HTTP(S) Load Balancer**, you get a public **IP address**. Opening `http://34.x.x.x` proves something answers. Ugly, but honest.
+After Ingress provisions that load balancer, you get a public **IP address**. Opening `http://34.x.x.x` proves the load balancer answers before you buy a domain.
 
 ### Temporary DNS names (nip.io)
 
 Services such as **nip.io** map a name that embeds an IP back to that IP. If the load balancer is `34.1.2.3`, then `http://dev.34.1.2.3.nip.io` resolves to `34.1.2.3` without buying a domain. You can put that string in an Ingress `host:` rule for acceptance tests.
 
-The **job** is “dev hostname for acceptance.” The **string** is disposable. Third-party DNS magic is fine for classroom reachability; your brand name comes later when you own a real domain.
+Use that hostname for acceptance tests, then discard it. nip.io proves the load balancer answers; it is not a long-term product hostname.
 
 ### Real domain later
 
 When you own a domain (this product plans **anadi.space**), you create DNS records at the registrar (for example Hostinger) or at a DNS host like Cloudflare: point `dev.anadi.space` and `anadi.space` at the load balancer (or later at a PaaS origin). Decide separate hostnames for dev and prod, separate secrets, and the same image SHA. A vs CNAME, apex rules, and TLS at the edge are in [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
 
-**Moving the host** later (GKE → Vercel or the reverse) means changing DNS targets and re-checking TLS. Billing, IAM, and Secret Manager still matter after the front door string moves.
+Moving the host later (GKE → Vercel or the reverse) means changing DNS targets and re-checking TLS. Billing, IAM, and Secret Manager still matter after the hostname string moves.
 
-## Practice with gcloud
+Once the cluster, secrets, and public hostname exist, the product question shifts to growth: which dial you turn when traffic rises.
 
-Paths assume you use a classroom Google account and a GCP project on free credits. Replace IDs with yours. Do not paste real Neon URLs into chat, git, or screenshots.
+## Scale: which dial you turn
 
-### Confirm account and project
+On a launch day when Learn traffic triples, Maya hears “scale the cluster.” That phrase hides three different dials. Turning the wrong one wastes money or leaves Pods **Pending**.
+
+### More copies of the app (replicas)
+
+A **replica** is another Pod of the same Deployment. Maya sets `replicas: 2` (or higher) so two copies of Learn can serve readers. The scheduler places those Pods on nodes that still have free CPU and memory matching each Pod’s **requests**.
+
+If six replicas fit on the current node pool, the GCP bill for nodes stays mostly flat because you added processes, not more VMs.
+
+### More computers (nodes)
+
+When Pods stay **Pending** because no node has free capacity, you need more **nodes** (more VMs) or a larger machine type. **Cluster autoscaler** (when enabled) adds or removes nodes as Pending and idle capacity change. That dial moves the VM-hour line on the invoice directly.
+
+### Bigger ask per Pod (vertical)
+
+**Vertical** sizing raises each Pod’s CPU/RAM request (or uses a Vertical Pod Autoscaler). Keep that dial rare at the start of a product; a bigger request can force more nodes even when `replicas` is still 1.
+
+| Dial | What changes | Who usually turns it | Bill impact |
+|---|---|---|---|
+| **Deployment replicas** | More Pods of the same app | App chart / `kubectl` / HPA | Indirect: needs free CPU/RAM on nodes |
+| **Horizontal Pod Autoscaler** | Replica count follows CPU or custom metrics | Cluster + metrics | Same as replicas |
+| **Cluster / node autoscaler** | Adds or removes **nodes** when Pods are Pending or idle | GKE autoscaling settings | Direct VM hours |
+| **Vertical** (VPA / bigger requests) | Each Pod asks for more CPU/RAM | Careful, rare at first | Can force more nodes |
+
+When traffic spikes and nodes still have free CPU, raise **replicas** (or let the Horizontal Pod Autoscaler do it) before you buy more nodes. Overnight with almost no visitors, shrink replicas and node count so you are not paying for empty capacity.
+
+**What burns credits on GKE** (same parts as the billing table)
+
+- Node VMs (or Autopilot Pod resources) while the cluster exists
+- The load balancer and a reserved public IP while they exist
+- Egress to readers and to managed Neon/Upstash outside the VPC
+- Control-plane fee on Standard clusters (check current pricing)
+- Idle clusters left running between lab days
+
+Delete the classroom cluster when the lab sleeps. Budget alerts from earlier stages are how you notice before credits hit zero.
+
+Once you have walked those create decisions by hand, the next skill is owning them in files. The sections below teach Terraform from zero for a reader who has never opened a `.tf` file. The second practice lab then makes you run the same loop on your project.
+
+## After the gcloud path: Terraform
+
+This part is for someone who can run gcloud but has never declared cloud infrastructure in code. Open `portfolio-infra/terraform/envs/platform`, explain modules versus the platform root, read a `resource` block out loud, run plan safely, import what gcloud already made, and create one new subnet from a file.
+
+### Why gcloud alone is not enough
+
+In the gcloud lab you create a VPC, a subnet, a practice VM, and optionally GKE so each resource is something you chose on purpose. That is the right order for learning the create form. It is a weak long-term home for a product that more than one person will change.
+
+Picture Maya six months later. A contractor opens a firewall to `0.0.0.0/0` “for a minute.” Nobody can find which click did it. A second engineer rebuilds “the same” project in another region from memory. Ranges collide. The bill climbs. The runbook is a wiki of screenshots that go stale.
+
+**Infrastructure as code (IaC)** means you write the desired cloud setup in files, review those files like application code (pull requests, blame history), and let a tool create or update the real resources to match. The files become the source of truth. The Google Cloud console stays useful as a viewer and as break-glass when something is on fire. It stops being the place where production is invented by clicking.
+
+Companies use several IaC tools. This specimen uses **Terraform**, which is widely used with GCP, AWS, and Azure. Learning the loop here transfers: desired files → plan → human review → apply → state.
+
+### What Terraform is
+
+**Terraform** is a program you install on your laptop (or in CI). You point it at a folder of configuration files. Those files describe the cloud objects you want (a VPC, a subnet, a secret slot). Terraform talks to Google’s APIs, compares “what the files say” to “what Google already has,” and tells you the difference before it changes anything.
+
+Three words matter every day:
+
+| Word | Plain meaning |
+|---|---|
+| **Configuration** | The `.tf` files you edit and commit. They describe *desired* infrastructure. |
+| **Plan** | Terraform’s report: create this, change that, destroy the other. A plan does not change GCP until you approve an apply. |
+| **State** | Terraform’s private notebook of which real Google objects it already manages (IDs, attributes). Without state, Terraform cannot tell “already imported” from “brand new.” |
+
+```text
+You edit .tf files
+    → terraform plan (read-only preview)
+    → you read create / change / destroy lines
+    → terraform apply (makes the change)
+    → state file updates
+```
+
+Terraform does **not** build or deploy the Next.js image. Image promote stays on [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd). Terraform owns the *platform under* the app: networks, IAM, secret slots, later the cluster pointer.
+
+The live classroom files sit in **portfolio-infra**, a sibling of `Portfolio` (the web app) and `portfolio-data` (analytics). Inside that repo, **`terraform/`** holds the `.tf` files. Later, `charts/` and `argocd/` will hold Helm and Argo CD. Keeping infra separate stops Neon URLs and VPC CIDRs from mixing into frontend PRs.
+
+### The language inside .tf files
+
+Terraform configs are written in **HashiCorp Configuration Language (HCL)**. HCL is text, like a strict recipe card. You can read it aloud. This specimen stays readable without a general programming background.
+
+A **block** starts with a keyword (`terraform`, `provider`, `variable`, `resource`, `output`), then usually one or two quoted labels, then `{ ... }` for the body.
+
+```hcl
+# Everything after # on a line is a comment for humans. Terraform ignores it.
+
+resource "google_compute_network" "portfolio" {
+  name                    = var.vpc_name
+  auto_create_subnetworks = false
+  routing_mode            = "REGIONAL"
+}
+```
+
+Read that block left to right:
+
+1. `resource` means “manage one real cloud object.”
+2. `"google_compute_network"` is the **type**. The Google provider defines this type. It maps to a VPC network in Compute Engine (the same family of object as `gcloud compute networks create`).
+3. `"portfolio"` is a **local name** you choose. It is not the Google display name. Other blocks refer to this object as `google_compute_network.portfolio`.
+4. Inside the braces, each `argument = value` line sets one field. `false` is a boolean. `"REGIONAL"` is a string. `var.vpc_name` means “use the variable named `vpc_name`.”
+
+| Syntax piece | What it is | Example |
+|---|---|---|
+| `resource` / `variable` / `provider` | Block kind | `resource "…" "…" { }` |
+| Type string | Which Google object | `"google_compute_subnetwork"` |
+| Local name | Nickname inside this folder | `"portfolio"` |
+| `argument = value` | One field on that object | `region = var.region` |
+| `var.NAME` | Read a variable | `var.project_id` |
+| Nested block | A sub-object Google expects | `secondary_ip_range { ... }` |
+| `count = N` | Create N copies (0 or 1 is a common on/off switch) | `count = var.create_lab_extra_subnet ? 1 : 0` |
+
+The expression `condition ? value_if_true : value_if_false` is a tiny if-then. `count = var.create_lab_extra_subnet ? 1 : 0` means: if the flag is true, create one of this resource; if false, create zero (skip it).
+
+**References** wire resources together. The subnet must hang off the VPC. Instead of pasting a long Google URL by hand, the subnet asks Terraform for the VPC’s id:
+
+```hcl
+network = google_compute_network.portfolio.id
+```
+
+That line means: “whatever id Google gave the network we named `portfolio` locally, put it here.” Terraform builds a dependency graph from references. It creates the VPC before the subnet because the subnet needs the VPC id.
+
+Contrast with gcloud: in Stage 6 you typed `--network=portfolio-vpc` as a string name. In Terraform the subnet points at the *resource address* so rename and recreate stay consistent inside one apply.
+
+### How the terraform/ files call each other
+
+When you run Terraform inside the **platform folder** (`portfolio-infra/terraform/envs/platform`), it loads every `*.tf` file in that folder and merges them into one configuration. Shared building blocks live under `terraform/modules/` and are pulled in with `module` blocks in `main.tf`. File names are for humans.
+
+Values flow like this:
+
+```text
+ci.auto.tfvars / terraform.tfvars  (project id, flags)
+        ↓
+variables.tf      (declares which knobs exist and their types)
+        ↓
+main.tf           (module "network" / "secrets" / "runner")
+        ↓
+modules/…         (real google_* resources)
+        ↓
+Google APIs via the provider
+        ↓
+GCS remote state (notebook; Stage 8)
+```
+
+| Path | What a beginner should see when they open it |
+|---|---|
+| `envs/platform/versions.tf` | Terraform + Google provider pins, plus the GCS `backend` block (bucket and prefix). |
+| `envs/platform/providers.tf` | Talk to Google; project and region from variables. Auth comes from ADC or CI, not a password string in this file. |
+| `envs/platform/variables.tf` | Catalog of knobs: `project_id`, CIDRs, enable flags. |
+| `envs/platform/ci.auto.tfvars` | Non-secret classroom answers committed for CI. Local `terraform.tfvars` (gitignored) can override. |
+| `envs/platform/main.tf` | `module` blocks that call shared modules when flags are true. |
+| `modules/portfolio_network/` | VPC, primary subnet, optional lab subnet. |
+| `modules/portfolio_secrets/` | Secret Manager **slot** (not the Neon password). |
+| `modules/portfolio_runner/` | Runner SA plus project IAM bindings for CI. |
+| `envs/platform/outputs.tf` | Results printed after apply (subnet link, SA email). |
+
+Open `variables.tf` and find `variable "project_id"`. That block **declares** the knob. Open `terraform.tfvars` and set `project_id = "…"`. That file **supplies** the value. Open `providers.tf` and see `project = var.project_id`. That line **consumes** the value. Three files, one idea: declare → supply → use.
+
+A `variable` block looks like this:
+
+```hcl
+variable "project_id" {
+  type        = string
+  description = "GCP project id (not the display name)."
+}
+```
+
+`type = string` means the value must be text. `description` is for humans reading the PR. Some variables also set `default = "..."` so classmates can omit them in `terraform.tfvars` when the classroom default is fine.
+
+An `output` block is the opposite direction: after apply, print something useful:
+
+```hcl
+output "vpc_name" {
+  value       = try(module.network[0].vpc_name, null)
+  description = "Custom VPC name."
+}
+```
+
+You read outputs with `terraform output`. They are how one stack shares a subnet self link with a later GKE module without copy-paste.
+
+### Provider, credentials, and who may apply
+
+A **provider** is a plugin Terraform downloads that knows one vendor’s API. `provider "google"` means “use HashiCorp’s Google Cloud plugin.” Without `terraform init`, that plugin is not on disk yet.
+
+```hcl
+provider "google" {
+  project = var.project_id
+  region  = var.region
+}
+```
+
+Those two lines set defaults for resources that need a project or region. They do not log you in.
+
+Credentials are separate. In this classroom Terraform uses **Application Default Credentials (ADC)**, the same credential file Stage 5 created with `gcloud auth application-default login`. When the provider calls Google, Google asks “who is this?” and ADC answers with your classroom user. The password stays out of `providers.tf`.
+
+| Who applies | When | How Terraform authenticates |
+|---|---|---|
+| You on a laptop | Classroom, first labs | ADC from `gcloud auth application-default login` |
+| A **service account** | Company CI / shared prod | Non-human identity with limited roles; pipeline impersonates it |
+
+```text
+Laptop bootstrap:  you → ADC (or impersonate runner) → terraform apply → Google APIs
+Daily company path: CI job → WIF → portfolio-tf-runner → terraform apply → Google APIs
+```
+
+#### Service accounts as apply identities
+
+A **service account** is a Google identity for software, not for a person. Companies create one (for example `portfolio-tf-runner`) so CI can apply infra without giving every engineer `roles/owner`. The first import lab still uses your user ADC. Creating the runner SA is practice for the company shape, not a requirement to finish the required Terraform stages.
+
+Two different objects matter:
+
+| Step | What you create | What changes in Google |
+|---|---|---|
+| **1. Service account resource** | The identity (account id + email) | A principal exists; it still has almost no project power |
+| **2. IAM binding(s)** | `role` + `member` on a project (or on one secret) | That email may now run the verbs in the role |
+
+The `portfolio_runner` module does both when you set `create_terraform_runner_sa = true`. The `google_service_account` block opens the identity. Each `google_project_iam_member` block is one **binding**: project + role + `member = "serviceAccount:…email…"`. Terraform’s plan shows the SA plus its IAM member rows.
+
+Picture a coat-check tag. The service account is the tagged jacket (who). Each IAM binding is the stamp that says which rooms that jacket may enter. Without stamps, the jacket hangs in the closet and nobody opens the VPC door.
+
+#### Roles the classroom runner gets
+
+The specimen grants three **project-level** predefined roles to `portfolio-tf-runner`. Each covers a job this repo’s `.tf` files perform:
+
+| Role | Who sends the verbs | Plain language | Why this specimen needs it |
+|---|---|---|---|
+| `roles/compute.networkAdmin` | The runner, once CI (or you) applies as that SA | Create and update VPC networks, subnets, and related network objects | The network module manages the VPC and subnets |
+| `roles/secretmanager.admin` | Same | Create and manage Secret Manager secrets (slots and admin on them) | Secret slot resources in this stack |
+| `roles/iam.serviceAccountUser` | Same | Act as / attach other service accounts where Google requires that verb | Common when later resources run *as* another SA; included so the classroom identity is not missing a typical apply piece |
+
+These roles are **wider than** a production Neon-reader SA. A runtime that only needs the database URL should get `secretmanager.secretAccessor` on that one secret, not Secret Manager admin on the whole project. The Terraform runner is an *infra apply* identity. Keep those two jobs separate in review.
+
+| Job | Typical principal | Typical grant |
+|---|---|---|
+| Human edits `.tf` and reviews PRs | User accounts | Editor or custom apply roles in a shared project; never “everyone is Owner” |
+| Pipeline runs `terraform apply` | Runner service account | Network / IAM / secret-slot roles the modules need |
+| App Pod reads `DATABASE_URL` | Runtime service account (often via Workload Identity) | `secretmanager.secretAccessor` on the secret |
+
+`count = var.create_terraform_runner_sa ? 1 : 0` on those resources means: flag false → Terraform manages zero SA objects; flag true → it manages the SA and the three bindings. That is why a plan with the flag still false prints “No changes” and `terraform output terraform_runner_email` fails until you flip the flag and apply.
+
+Prefer short-lived **impersonation** in CI (the job temporarily acts as the runner SA) over downloading a JSON key file into the repo. A key in git is an incident waiting to happen. This classroom creates the SA and bindings; Stage 8 wires GitHub Actions to that runner through Workload Identity Federation.
+
+### State, plan, and apply
+
+**State** is Terraform’s notebook of which configuration addresses map to which real Google objects. After you import the VPC, state says: address `module.network[0].google_compute_network.portfolio` equals this live network id. The next plan can then say “no change” instead of “create a VPC.”
+
+For instance, take Maya’s first import: Terraform writes that notebook as a file on her Mac (`terraform.tfstate`). That works until a second laptop (or CI) applies the same stack with a different local file. Each notebook then lies about ownership.
+
+Teams put the notebook in **Google Cloud Storage (GCS)** instead. GCS is Google’s **object storage**: you store named blobs (files) and read them back by name, the way you open a file path. A **bucket** is the named container for those objects inside a project (a labeled bin in a warehouse). Each object has a path inside the bucket. Terraform’s remote **backend** points at one bucket and a **prefix** (a folder-like path). This specimen uses prefix `terraform/portfolio/dev` for the single platform notebook (the path name is historical; the folder that owns it is `envs/platform`).
+
+| Place | What it holds | Who can see it |
+|---|---|---|
+| Local `terraform.tfstate` on a laptop | One person’s notebook | Only that machine (until someone copies the file) |
+| GCS bucket + prefix | Shared notebook + lock file | Anyone (or any SA) with bucket IAM; CI and laptops agree |
+
+Picture a shared Google Drive folder titled `portfolio-tfstate-…` with one notebook file for the platform. Stage 8 creates the real bucket with `gcloud storage buckets create`. Companies that run a hard wall often add a second prefix (or a second bucket) when a second GCP project appears. Soft-wall Portfolio keeps one.
+
+Classroom state for this specimen lives in that shared bucket, not only as a file on one laptop. A remote backend with locking stops two applies from fighting over the same notebook.
+
+Walk the commands as a story:
+
+1. **`terraform init`** reads `versions.tf`, downloads the Google provider into `.terraform/`, and prepares the working directory. Run it once on a new machine, and again when provider versions change. Init does not create a VPC.
+2. **`terraform plan`** reads configuration + variables + state, asks Google what exists, and prints the diff. Plan is safe rehearsal. Read every destroy line before you apply.
+3. **`terraform apply`** shows a plan again, asks you to type `yes`, then performs creates, updates, or destroys. Afterward it writes results into state.
+4. **`terraform import ADDRESS ID`** attaches an object that already exists in Google to an address in your configuration. Import updates state. It does not rewrite the object’s settings by itself. The next plan shows whether your `.tf` matches reality.
+5. **`terraform destroy`** plans deletion of everything in state. Treat it like deleting production. This classroom usually deletes one optional subnet by flipping a flag, not by destroying the whole stack.
+
+| You want to… | Command | Touches GCP? |
+|---|---|---|
+| Download providers | `terraform init` | No (downloads plugins) |
+| Preview | `terraform plan` | Reads APIs; no create/destroy |
+| Make changes | `terraform apply` | Yes, after you approve |
+| Adopt existing object | `terraform import …` | Reads; binds into state |
+| Tear managed objects down | `terraform destroy` | Yes, after you approve |
+
+Plan symbols you will see:
+
+| Symbol | Meaning |
+|---|---|
+| `+` | Create a new object |
+| `-` | Destroy an object |
+| `~` | Update in place |
+| `-/+` | Replace (destroy then create) |
+
+After a clean import, `terraform plan` should print that there are no changes. That empty plan is the win: files, state, and Google agree.
+
+### Import versus create
+
+Two company stories use the same tool.
+
+**Greenfield:** nobody created the VPC yet. You write `.tf`, run `plan` (shows creates), run `apply`. Google creates the objects. State records them.
+
+**Brownfield:** someone already created the VPC with gcloud or the console (your Stages 6–8). You still write `.tf` that **describes the same thing**. Then you `import` so state learns the live ids. Then you `plan` until it says no changes. From that moment, the next subnet or firewall should come from a PR, not from memory.
+
+Your classroom is brownfield for `portfolio-vpc` and `portfolio-subnet`. The import command needs two pieces:
+
+1. **Address** in your config, such as `module.network[0].google_compute_network.portfolio` (module + type.local_name).
+2. **Google id** string, such as `projects/YOUR_PROJECT_ID/global/networks/portfolio-vpc`.
+
+Import binds them. It does not invent a VPC. If `.tf` and Google disagree (wrong CIDR, missing secondary ranges), the next plan proposes updates. Fix the module inputs to match what you intended in the gcloud VPC stage, or accept the update deliberately. Do not apply a surprise destroy on the classroom VPC.
+
+After import is clean, you can flip `create_lab_extra_subnet = true` and **create** `portfolio-subnet-tf-lab` from files on `10.0.16.0/20`. That second subnet is the greenfield feeling inside the same project: Maya sees `+ create` on the plan, types `yes`, and `gcloud … describe` shows the new CIDR.
+
+State also explains who owns the shared floor. The next section is practice vs readers: soft wall on one cluster, and when companies open a hard wall instead.
+
+### Dev and prod: what you isolate
+
+For instance, take Maya shipping a Learn change. She needs a practice URL she can break, and a reader URL that stays stable. Both can share one GCP project and one cluster if each install gets its own namespace, database URL, and secret ids. That is a **soft wall**: one bill for the cluster, two drawers for the app.
+
+An **environment** here is a place you can break without taking the other place down with it. On Portfolio that means **app installs** (`learn-dev` and `learn-prod`), not a second empty Terraform twin.
+
+#### Soft wall: what Portfolio runs toward
+
+```text
+One GCP project (classroom bill)
+  portfolio-vpc (+ later one GKE)     ← Terraform envs/platform
+  namespace learn-dev  → practice Neon URL, values-dev hostname
+  namespace learn-prod → reader Neon URL, values-prod hostname
+```
+
+Terraform under `envs/platform` owns the **shared platform**: VPC, runner SA, Secret Manager slots, and later the cluster pointer. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) owns how the same image tag lands in `learn-dev`, then (after acceptance) in `learn-prod`. Stubs already live at `charts/portfolio-web/values-dev.yaml` and `values-prod.yaml`.
+
+[Kubernetes](/learn/engineering/kubernetes-networking) calls each labeled drawer a **namespace**. The VPC and nodes stay shared; the drawer only separates Kubernetes objects. Practice and readers still use **different databases** and secret ids on that shared cluster.
+
+Promote for the **app** looks like this (both installs stay up):
+
+1. Open a pull request; CI builds and tests the image.
+2. Merge deploys that tag to **learn-dev** (practice hostname, often nip.io first).
+3. Someone checks practice still works.
+4. A release step deploys the **same image tag** to **learn-prod**.
+
+Destroy is for lab cleanup. You do not delete the practice install to “make” prod.
+
+<EnvToolsConnectDiagram />
+
+#### Hard wall for companies
+
+A **hard wall** gives prod its own GCP project (often its own VPC and GKE). IAM, billing alerts, and blast radius get cleaner. A second live GKE with a similar node pool roughly doubles cluster spend. Portfolio teaches that option; this classroom does **not** open a second project on free credits.
+
+| Approach | What you share | What you split | Cost feel | Use when |
+|---|---|---|---|---|
+| Soft wall (this specimen) | Project, VPC, one GKE | Namespaces, DB URLs, secrets, hostnames | **One** GKE bill | Teaching and mid-size products |
+| Hard wall | Little or nothing | Projects, often VPC + GKE + DB | Near **2×** if both GKEs stay up | Auditors, large teams, regulated prod |
+
+Many teams stay on the soft wall for a long time. They open a second project when blast radius or IAM review needs the harder wall.
+
+<EnvIsolationShapesDiagram />
+
+#### What the platform folder does today
+
+| Piece | Portfolio classroom |
+|---|---|
+| Terraform root | `terraform/envs/platform` only |
+| State notebook | GCS prefix `terraform/portfolio/dev` (one notebook) |
+| Creates today | VPC, subnet, runner SA, demo secret slot |
+| App installs | Named in `charts/portfolio-web`; full Helm/Argo in the next lesson |
+| Second GCP project | Taught, not created |
+
+Stage 8 wires GitHub Actions to `terraform plan` / `apply` on that one platform root.
+
+### What you can skip on day one
+
+You can finish Stages 1–5 without GitHub Actions and without Helm installs. Keep these habits either way: reading a resource or module block, knowing where variables are declared and supplied, running plan before apply, and treating state as how Terraform remembers Google. Stage 8 is optional and matches how this repo runs CI and remote state for the platform.
+
+Secret **values** (the Neon connection string) still stay out of git and out of `.tf` files. Terraform may manage the **slot** and who can read it. A human or a gated pipeline adds the version bytes.
+
+<TechDepth>
+
+VPC and subnet live in `modules/portfolio_network/main.tf` (same create decisions as the gcloud VPC stage). The env root wires them with:
+
+```hcl
+module "network" {
+  source = "../../modules/portfolio_network"
+  count  = var.enable_network ? 1 : 0
+  # vpc_name, CIDRs, create_lab_extra_subnet, …
+}
+```
+
+Inside the module the addresses stay `google_compute_network.portfolio` and `google_compute_subnetwork.portfolio`. From the env root, state lists them as `module.network[0].google_compute_network.portfolio`.
+
+The runner module (`modules/portfolio_runner`) creates `portfolio-tf-runner` plus project IAM bindings (network admin, Secret Manager admin, `serviceAccountUser`, project IAM admin). Creating the SA alone grants no power; the member rows are the bindings. Flip `create_terraform_runner_sa` only when that identity should exist in this env.
+
+</TechDepth>
+
+## Practice lab: build the path for one app
+
+This lab is the gcloud specimen. You need a classroom Google account, the [Google Cloud SDK](https://cloud.google.com/sdk/docs/install) (`gcloud`), and a GCP project on free credits (or a card you watch). Replace IDs and regions with yours. Do **not** paste real Neon URLs into chat, git, or screenshots. Terraform has its own practice lab next.
+
+**Aim:** account → project → budget → CIDRs + **custom VPC/subnet** → **practice VM** → **Secret Manager** → optional **GKE**.
+
+Before each create stage, skim the matching **create options** table above. The flags below are those decisions typed into gcloud.
+
+Required for the classroom check: stages 1–8 (through deleting the practice VM and the Secret Manager round trip). Stages 9–10 are optional and burn more credits. **Keep** `portfolio-vpc` and `portfolio-subnet` when you finish; the Terraform lab imports them.
+
+### Stage 1: account and named config
 
 ```bash
+gcloud version
+gcloud auth login
 gcloud auth list
-gcloud config get-value account
-gcloud config get-value project
-gcloud projects describe $(gcloud config get-value project)
+gcloud config configurations create portfolio
+gcloud config set account YOUR_CLASSROOM@example.com
+gcloud config configurations activate portfolio
 ```
 
-Expected shape: the active account is the classroom identity; the project id matches `gcloud projects list`, not the friendly name alone.
+Example result from `gcloud auth list` (account and config names are yours):
 
-### Billing awareness
+```text
+Credentialed Accounts
+ACTIVE  ACCOUNT
+*       YOUR_CLASSROOM@example.com
+```
 
-In the Google Cloud console: **Billing** → confirm the project is linked → **Budgets & alerts** → create a budget with an email threshold (for example 50% and 90% of monthly credits). The PM owns that the alert reaches a human who can stop GKE nodes.
+**How to read it:** the star marks the account this config will use. If another account is `ACTIVE`, activate `portfolio` again before you create resources.
 
-### Enable APIs you will need
+### Stage 2: project ID, not the friendly name
+
+In the console, create a project if you do not have one, or pick an existing classroom project. Then:
 
 ```bash
-gcloud services enable secretmanager.googleapis.com
-# When you are ready for a cluster lab (credits burn while nodes run):
-# gcloud services enable container.googleapis.com compute.googleapis.com
+gcloud projects list
+gcloud config set project YOUR_PROJECT_ID
+gcloud config get-value project
+gcloud projects describe "$(gcloud config get-value project)"
 ```
 
-### Secret Manager round trip (safe placeholder)
+Example result from `get-value project`:
+
+```text
+your-classroom-project-id
+```
+
+**How to read it:** that string must match the **Project ID** column in the console, not only the display name. Typing the word `PROJECT_ID` fails on purpose.
+
+### Stage 3: region for later labs
+
+```bash
+gcloud config set compute/region YOUR_REGION
+gcloud config set compute/zone YOUR_ZONE
+gcloud config list
+```
+
+Example snippet from `gcloud config list`:
+
+```text
+[compute]
+region = us-central1
+zone = us-central1-a
+[core]
+account = YOUR_CLASSROOM@example.com
+project = your-classroom-project-id
+```
+
+**How to read it:** region and zone are where later VMs and the optional GKE cluster run. Write them down; overnight node bills are easier to find when you know where you put them.
+
+### Stage 4: billing linked and budget alert
+
+```bash
+gcloud beta billing projects describe "$(gcloud config get-value project)"
+```
+
+The first run may offer to install `gcloud beta` and enable `cloudbilling.googleapis.com`. Accept those prompts when they appear. Example result when billing is linked:
+
+```text
+billingAccountName: billingAccounts/XXXXXX-XXXXXX-XXXXXX
+billingEnabled: true
+projectId: your-classroom-project-id
+```
+
+**How to read it:** `billingEnabled: true` means creates can charge this project. If the field is false or the command errors on a missing billing account, stop and link billing in the console before Stage 6.
+
+In the Google Cloud console: **Billing** → confirm this project is linked → **Budgets & alerts** → create a budget with at least one email threshold (for example 50% and 90% of credits). Write one sentence in your notes: who receives the mail, and what you turn off first when it fires (usually GKE nodes).
+
+### Stage 5: Application Default Credentials
+
+Same split as **Google identity and gcloud** above: interactive login is already done; ADC is for Terraform and other laptop tools that are not the `gcloud` CLI. Sign in with the classroom account, then point quota at your project id.
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project "$(gcloud config get-value project)"
+```
+
+Example ending after both commands:
+
+```text
+Credentials saved to file: […/application_default_credentials.json]
+Quota project "your-classroom-project-id" was added to ADC …
+```
+
+**How to read it:** the file is for libraries, not a substitute for `gcloud auth login`. The quota project string must match `gcloud config get-value project`.
+
+### Stage 6: custom VPC and subnet
+
+This stage turns the **Carve a VPC** decisions into gcloud. You already sized three non-overlapping CIDRs and chose **custom** mode with **one** subnet in your region. Each line of the script maps to one of those decisions.
+
+**Read project and region from config.** The shell variables avoid retyping ids and keep the subnet in the same region you set in Stage 3.
 
 ```bash
 PROJECT_ID="$(gcloud config get-value project)"
+REGION="$(gcloud config get-value compute/region)"
+```
 
+**Enable the Compute Engine API.** GCP APIs are off until you turn them on for the project. VPC, subnet, and VM calls use Compute Engine (`compute.googleapis.com`). Without this enable, create commands fail even when billing is linked.
+
+```bash
+gcloud services enable compute.googleapis.com --project="$PROJECT_ID"
+```
+
+**Create the VPC in custom mode.** `--subnet-mode=custom` means you will add subnets and type every CIDR yourself (the classroom pick from the VPC table). Auto mode would invent a subnet per region. Terraform later maps this resource to `google_compute_network`.
+
+```bash
+gcloud compute networks create portfolio-vpc \
+  --subnet-mode=custom \
+  --project="$PROJECT_ID"
+```
+
+Example result:
+
+```text
+NAME           SUBNET_MODE  BGP_ROUTING_MODE  …
+portfolio-vpc  CUSTOM       REGIONAL
+```
+
+**How to read it:** `CUSTOM` means you own every subnet CIDR. gcloud may tip that instances stay unreachable until firewall rules exist; Stage 7’s private IP proof does not need an SSH allow yet.
+
+**Create the subnet with primary + two secondaries.** Attach it to `portfolio-vpc` in `$REGION`. `--range` is the **primary** CIDR for VM/node IPs (`10.0.0.0/20` → `10.0.0.0`–`10.0.15.255` using the octet walk in **How the CIDR numbers are calculated**).
+
+Each `--secondary-range` uses gcloud’s `NAME=CIDR` form (not Terraform’s `rangeName` / `ipCidrRange` field names):
+
+- `pods=10.4.0.0/14` → name `pods`, span `10.4.0.0`–`10.7.255.255`
+- `services=10.8.0.0/20` → name `services`, span `10.8.0.0`–`10.8.15.255`
+
+You attach the Pod and Service blocks **now** so a later GKE create can reference those names without renumbering the subnet. The practice VM in Stage 7 only needs the primary; GKE needs all three. Terraform later uses `google_compute_subnetwork` with `ip_cidr_range` and `secondary_ip_range` blocks for the same three strings.
+
+```bash
+gcloud compute networks subnets create portfolio-subnet \
+  --project="$PROJECT_ID" \
+  --network=portfolio-vpc \
+  --region="$REGION" \
+  --range=10.0.0.0/20 \
+  --secondary-range=pods=10.4.0.0/14 \
+  --secondary-range=services=10.8.0.0/20
+```
+
+**Describe and check.** If create failed with `rangeName` equal to `ipCidrRange`, the flag used Terraform-shaped `rangeName=…,ipCidrRange=…`; gcloud splits on commas and treats `ipCidrRange` as a name. Use `NAME=CIDR` as above.
+
+```bash
+gcloud compute networks subnets describe portfolio-subnet \
+  --region="$REGION" \
+  --project="$PROJECT_ID" \
+  --format="yaml(ipCidrRange,secondaryIpRanges)"
+```
+
+Example result:
+
+```text
+ipCidrRange: 10.0.0.0/20
+secondaryIpRanges:
+- ipCidrRange: 10.4.0.0/14
+  rangeName: pods
+- ipCidrRange: 10.8.0.0/20
+  rangeName: services
+```
+
+**How to read it:** primary holds VM/node IPs; `pods` and `services` are the named secondaries Stage 10 will pass as `--cluster-secondary-range-name` and `--services-secondary-range-name`.
+
+### Stage 7: practice VM on that subnet
+
+From the VM table, use the zone in your gcloud config, machine type **`e2-micro`**, subnet **`portfolio-subnet`**, and **no external IP** so this stays a private proof. Leave Spot off and skip a startup script. Only open an SSH firewall rule if you add a network tag and allow your own `/32` source on purpose.
+
+```bash
+ZONE="$(gcloud config get-value compute/zone)"
+
+# Terraform later: google_compute_instance with matching network_interface + machine_type
+gcloud compute instances create portfolio-lab-vm \
+  --project="$PROJECT_ID" \
+  --zone="$ZONE" \
+  --machine-type=e2-micro \
+  --subnet=portfolio-subnet \
+  --no-address
+
+gcloud compute instances describe portfolio-lab-vm \
+  --zone="$ZONE" \
+  --project="$PROJECT_ID" \
+  --format="get(networkInterfaces[0].networkIP)"
+```
+
+Example create table (zone and exact IP vary):
+
+```text
+NAME              ZONE           MACHINE_TYPE  …  INTERNAL_IP  EXTERNAL_IP  STATUS
+portfolio-lab-vm  us-central1-a  e2-micro         10.0.0.2                  RUNNING
+```
+
+Example from `describe` (one line):
+
+```text
+10.0.0.2
+```
+
+**How to read it:** the internal IP falls inside `10.0.0.0/20`, so the VM joined **your** subnet. The external IP column stays empty because of `--no-address`. Without a public IP the demo stays smaller, and `describe` is enough proof without SSH.
+
+```bash
+gcloud compute instances delete portfolio-lab-vm \
+  --zone="$ZONE" \
+  --project="$PROJECT_ID" \
+  --quiet
+```
+
+Example delete ending:
+
+```text
+Deleted […/instances/portfolio-lab-vm].
+```
+
+Delete the VM when you are done so it stops billing. Keep the VPC for the optional GKE stage, or delete it at the end of the lab.
+
+### Stage 8: Secret Manager placeholder
+
+For Secret Manager, choose a lab secret id, **automatic** replication, and a placeholder version only (never a real Neon URL). Create the slot first, then add a version.
+
+```bash
+gcloud services enable secretmanager.googleapis.com --project="$PROJECT_ID"
+
+# Slot (Terraform often owns this + IAM). Version stays out of git.
 gcloud secrets create portfolio-classroom-demo \
   --replication-policy="automatic" \
   --project="$PROJECT_ID"
 
-printf 'classroom-placeholder-not-real' | gcloud secrets versions add portfolio-classroom-demo --data-file=-
+printf 'classroom-placeholder-not-real' | \
+  gcloud secrets versions add portfolio-classroom-demo --data-file=-
 
 gcloud secrets versions access latest --secret="portfolio-classroom-demo"
 ```
 
-You should see the placeholder string. Delete the secret when the exercise is done if you do not need it:
+Example create lines:
+
+```text
+Created secret [portfolio-classroom-demo].
+Created version [1] of the secret [portfolio-classroom-demo].
+```
+
+Example from `versions access latest`:
+
+```text
+classroom-placeholder-not-real
+```
+
+**How to read it:** the slot exists, version 1 holds the placeholder, and your identity could read it. That access line is the “who can read secrets” risk made visible. Never put a real Neon URL here.
 
 ```bash
 gcloud secrets delete portfolio-classroom-demo --quiet
 ```
 
-### Optional: thin GKE (credits burn)
+### Stage 9 (optional): glance at IAM
 
-Create a small cluster only when you accept node charges. Prefer a single small node pool and delete the cluster when the lab sleeps. Exact flags change; follow current GKE quickstart docs for a **zonal**, low-size cluster in a region close to you, then apply the same Deployment/Service/Ingress ideas from [Kubernetes](/learn/engineering/kubernetes-networking) with a real load balancer IP. Reach first via IP or `dev.<ip>.nip.io`. Wire `anadi.space` only after DNS is ready ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)).
+```bash
+gcloud projects get-iam-policy "$(gcloud config get-value project)" \
+  --flatten="bindings[].members" \
+  --format="table(bindings.role, bindings.members)" | head -40
+```
 
-Terraform versions of “enable API + secret + IAM + optional GKE” belong in the private **portfolio-infra** repo as that repository grows. Until apply pipelines exist, gcloud above is the honest v1 specimen.
+Example rows (service agents and emails will differ):
+
+```text
+ROLE                                            MEMBERS
+roles/compute.serviceAgent                      serviceAccount:service-…@compute-system.iam.gserviceaccount.com
+roles/owner                                     user:YOUR_CLASSROOM@example.com
+```
+
+**How to read it:** Google’s own service agents appear next to human Owners. Circle any `roles/owner` binding that is not you. Least privilege starts with noticing who is already Owner.
+
+### Stage 10 (optional): GKE on the same VPC
+
+Create a small cluster only when you accept node charges. Use the **From empty project to Ready nodes** checklist and the **GKE create options** table. The example below uses **Standard**, a **zonal** location, **one** `e2-medium` node, **VPC-native** networking on your custom subnet, Spot off, and a public control plane so classroom `kubectl` stays simple.
+
+```bash
+gcloud services enable container.googleapis.com --project="$PROJECT_ID"
+
+# Terraform later: google_container_cluster + google_container_node_pool with the same fields
+gcloud container clusters create portfolio-lab \
+  --project="$PROJECT_ID" \
+  --zone="$ZONE" \
+  --num-nodes=1 \
+  --machine-type=e2-medium \
+  --network=portfolio-vpc \
+  --subnetwork=portfolio-subnet \
+  --cluster-secondary-range-name=pods \
+  --services-secondary-range-name=services \
+  --enable-ip-alias
+
+gcloud container clusters get-credentials portfolio-lab \
+  --zone="$ZONE" \
+  --project="$PROJECT_ID"
+
+kubectl config current-context
+kubectl get nodes
+```
+
+Create can take several minutes. Example ending when the cluster is up:
+
+```text
+NAME           LOCATION       MASTER_VERSION      MASTER_IP     MACHINE_TYPE  NODE_VERSION        NUM_NODES  STATUS
+portfolio-lab  us-central1-a  1.35.x-gke.…        34.x.x.x      e2-medium     1.35.x-gke.…        1          RUNNING
+kubeconfig entry generated for portfolio-lab.
+```
+
+Example after `get-credentials` / `current-context` and `get nodes` (project id and node suffix vary):
+
+```text
+gke_your-classroom-project-id_us-central1-a_portfolio-lab
+NAME                                           STATUS   ROLES    AGE   VERSION
+gke-portfolio-lab-default-pool-…               Ready    <none>   93s   v1.35.x-gke.…
+```
+
+**How to read it:** context name starts with `gke_`, not `kind-`. One node shows `Ready`. That is the Stage 10 proof. Do not leave the cluster running overnight unless you intend to pay.
+
+Then apply the same Deployment / Service / Ingress ideas from [Kubernetes](/learn/engineering/kubernetes-networking). Note the load balancer IP; try `http://dev.<ip>.nip.io`. When the lab sleeps:
+
+```bash
+gcloud container clusters delete portfolio-lab \
+  --zone="$ZONE" \
+  --project="$PROJECT_ID" \
+  --quiet
+```
+
+Confirm the LB IP is gone. **Keep** `portfolio-vpc` and `portfolio-subnet` for the Terraform lab. Do not delete them until that lab’s import stages are done (or you are ending the whole classroom project).
+
+## Practice lab: infrastructure as code
+
+This lab is the Terraform specimen. You need everything from the gcloud lab’s required stages (especially the custom VPC and subnet still in the project), plus [Terraform](https://developer.hashicorp.com/terraform/install) 1.5+. The live infra repo is **portfolio-infra** on GitHub (`anadi2311/portfolio-infra`; separate from the Next app). Clone it, or follow the same folder layout locally. Stages 1–7 teach the loop inside `terraform/envs/platform`; Stage 8 is remote state and GitHub Actions for that platform root. Do **not** paste real Neon URLs into chat, git, or screenshots.
+
+Use the **`portfolio`** gcloud configuration (classroom account + project) for every `gcloud` line below. Activate it before Stage 1 if another config is active:
+
+```bash
+gcloud config configurations activate portfolio
+gcloud config get-value account
+gcloud config get-value project
+```
+
+Example:
+
+```text
+portfolio.anadi@gmail.com
+project-e829cadf-c283-4627-9fd
+```
+
+**How to read it:** account and Project ID must match the classroom project you used in the gcloud lab. If you see an employer project here, stop and activate `portfolio` again.
+
+Paste only real shell commands. Lines that start with `#` in a lesson are comments for humans. If you paste them into zsh, the shell tries to run `#` and prints `command not found: #`.
+
+**Aim:** init → lying first plan → import VPC/subnet/(secret) → empty plan → runner SA → create a lab subnet → tear that subnet down while impersonating the runner → remote state + GitHub Actions as the runner on `envs/platform`.
+
+Required for the classroom check: stages 1–5 (empty plan after import). Stages 6–8 are optional and closer to a company shape. Principal, role, binding, and “SA vs ADC” are taught under **Who may do what (IAM)** and **Provider, credentials, and who may apply**; this lab turns those ideas into commands.
+
+### Stage 1: install Terraform and open terraform/
+
+Confirm the Terraform program exists, enter the folder that holds the specimen files, then create a local knobs file.
+
+```bash
+terraform version
+```
+
+Example:
+
+```text
+Terraform v1.16.5
+on darwin_arm64
+```
+
+**How to read it:** the CLI is on your PATH. Version 1.5+ matches `versions.tf`.
+
+From the parent that contains both `Portfolio` and `portfolio-infra`, open the **dev** env root (company layout). Stages 2–7 run here after Stage 8’s reshape; if you are mid-lab on an older flat folder, finish Stage 7 then jump to Stage 8:
+
+```bash
+cd portfolio-infra/terraform/envs/platform
+ls
+```
+
+Example:
+
+```text
+ci.auto.tfvars  main.tf  outputs.tf  providers.tf
+terraform.tfvars.example  variables.tf  versions.tf
+```
+
+**How to read it:** `main.tf` calls shared modules under `../../modules/`. Stay in `envs/platform` for day-to-day plans. Nested `cd portfolio-infra/terraform` from the wrong parent fails with `no such file or directory`.
+
+```bash
+cp terraform.tfvars.example terraform.tfvars
+```
+
+Open `terraform.tfvars`. Set `project_id` to the exact Project ID from `gcloud config get-value project`. Leave both flags false for the import path:
+
+```hcl
+create_lab_extra_subnet     = false
+create_terraform_runner_sa  = false
+```
+
+Confirm Application Default Credentials still work (gcloud lab Stage 5). Terraform’s Google provider uses that file. Leave keys out of `providers.tf`.
+
+```bash
+gcloud auth application-default print-access-token >/dev/null && echo "ADC ok"
+```
+
+Example:
+
+```text
+ADC ok
+```
+
+**How to read it:** libraries (and Terraform) can mint a token as your classroom user. Without this, later plans fail with auth errors that look like Terraform bugs.
+
+### Stage 2: init (download the Google plugin)
+
+`terraform init` does not create a VPC. It reads `versions.tf`, downloads the Google provider into `.terraform/`, and records the version in `.terraform.lock.hcl`.
+
+```bash
+terraform init
+```
+
+Example ending:
+
+```text
+Terraform has been successfully initialized!
+```
+
+**How to read it:** the provider plugin is on disk. You can plan. If init fails on network, fix connectivity and retry. If it complains about version constraints, install a newer Terraform CLI.
+
+### Stage 3: first plan before import
+
+Run a plan **before** import so you see empty state:
+
+```bash
+terraform plan
+```
+
+Terraform reads every `.tf` file, loads `terraform.tfvars`, and asks Google what exists. State is still empty, so Terraform often proposes **creating** the VPC, subnet, and secret even though gcloud already made them.
+
+Example shape:
+
+```text
+Plan: 3 to add, 0 to change, 0 to destroy.
+```
+
+**How to read it:** this plan is a lie about the real world. The objects exist; state does not know yet. Do **not** apply. Applying would try to create duplicates (“already exists”) or a second network if names differed. The fix is import.
+
+### Stage 4: import (teach state about live objects)
+
+Import attaches one Google object to one address in your configuration. The address is `TYPE.LOCAL_NAME` from the `.tf` file. The id is Google’s path string.
+
+```bash
+PROJECT_ID="$(gcloud config get-value project)"
+REGION="$(gcloud config get-value compute/region)"
+echo "$PROJECT_ID" "$REGION"
+```
+
+Example:
+
+```text
+project-e829cadf-c283-4627-9fd us-central1
+```
+
+Import the VPC. The resource lives in the network module; from `envs/platform` the address is `module.network[0].google_compute_network.portfolio`:
+
+```bash
+terraform import 'module.network[0].google_compute_network.portfolio' \
+  "projects/${PROJECT_ID}/global/networks/portfolio-vpc"
+```
+
+Example:
+
+```text
+module.network[0].google_compute_network.portfolio: Import successful!
+```
+
+**How to read it:** state now maps that module address to the live VPC. Google did not recreate the VPC. Import only filled Terraform’s notebook.
+
+Import the subnet (region is part of the id):
+
+```bash
+terraform import 'module.network[0].google_compute_subnetwork.portfolio' \
+  "projects/${PROJECT_ID}/regions/${REGION}/subnetworks/portfolio-subnet"
+```
+
+Example:
+
+```text
+module.network[0].google_compute_subnetwork.portfolio: Import successful!
+```
+
+If the classroom secret slot still exists, import it. The secrets module is also behind `count`, so the address uses `[0]`. Quotes keep the shell from eating the brackets:
+
+```bash
+terraform import 'module.secrets[0].google_secret_manager_secret.classroom_demo' \
+  "projects/${PROJECT_ID}/secrets/portfolio-classroom-demo"
+```
+
+Example:
+
+```text
+module.secrets[0].google_secret_manager_secret.classroom_demo: Import successful!
+```
+
+If you already deleted that secret, set `manage_classroom_secret = false` in a local `terraform.tfvars` (or temporarily in `ci.auto.tfvars`) and skip this import.
+
+### Stage 5: plan until it says no changes
+
+```bash
+terraform plan
+```
+
+Goal:
+
+```text
+No changes. Your infrastructure matches the configuration.
+```
+
+**How to read it:** configuration, state, and Google agree. That is the brownfield win. If plan wants to change secondary ranges, `private_ip_google_access`, or names, open `modules/portfolio_network` and the env `variables.tf` / `ci.auto.tfvars`, align them with the VPC you created in the gcloud lab, and re-plan. Do not apply a surprise destroy on the classroom VPC.
+
+```bash
+terraform state list
+```
+
+Example after import (before Stage 6 creates the runner):
+
+```text
+module.network[0].google_compute_network.portfolio
+module.network[0].google_compute_subnetwork.portfolio
+module.secrets[0].google_secret_manager_secret.classroom_demo
+```
+
+**How to read it:** these addresses are what state manages. Anything not listed is invisible to Terraform until you import or create it.
+
+### Stage 6 (optional): Terraform runner service account
+
+Companies often apply from CI as a **service account**, not as a human Owner. Do this before the extra-subnet demo: first who may apply, then what they apply. The teach sections above already define principal, role, binding, and why an SA starts with no power until bindings exist.
+
+In this specimen `ci.auto.tfvars` already sets `create_terraform_runner_sa = true` for **dev**. Confirm:
+
+```bash
+grep create_terraform_runner_sa ci.auto.tfvars terraform.tfvars 2>/dev/null
+```
+
+Example:
+
+```text
+ci.auto.tfvars:create_terraform_runner_sa = true
+```
+
+Open `modules/portfolio_runner/main.tf`. You should find one `google_service_account` (`portfolio-tf-runner`) and project IAM member bindings (network admin, Secret Manager admin, `serviceAccountUser`, and project IAM admin for full plans).
+
+```bash
+terraform plan
+terraform output terraform_runner_email
+```
+
+If the runner already exists in state (this classroom after Stage 8 migration), plan prints **No changes** and the output still shows the email. That is success. If you are on a fresh project with the flag true and empty state for the module, expect creates under `module.runner[0]`:
+
+```text
+  # module.runner[0].google_service_account.terraform_runner will be created
+  + resource "google_service_account" "terraform_runner" {
+      + account_id = "portfolio-tf-runner"
+      + email      = "portfolio-tf-runner@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+      …
+
+  # module.runner[0].google_project_iam_member.tf_runner_network_admin will be created
+  + member = "serviceAccount:portfolio-tf-runner@…"
+  + role   = "roles/compute.networkAdmin"
+
+Plan: N to add, 0 to change, 0 to destroy.
+```
+
+**How to read it:** the SA create is who. Each `google_project_iam_member` create is a binding (member + role on the project). If the flag is false, you get no runner resources and `terraform output terraform_runner_email` is empty.
+
+```bash
+terraform apply
+```
+
+Type `yes` only when plan shows creates you intend. Example ending when creating:
+
+```text
+Apply complete! Resources: N added, 0 changed, 0 destroyed.
+```
+
+Example output:
+
+```text
+"portfolio-tf-runner@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+```
+
+**How to read it:** that email is the non-human principal. Creating it does **not** switch Terraform to use it yet until you impersonate or CI uses Workload Identity Federation. Keep the SA in **dev**; do not flip the flag back to `false` unless you intend to destroy the identity and its bindings. **Prod** keeps `create_terraform_runner_sa = false` on the shared project so you do not manage a second copy of the same account id.
+
+### Stage 7 (optional): greenfield subnet and SA destroy
+
+Two jobs in one stage. First create a lab subnet as your user. Then impersonate the runner and delete that subnet so you prove the company apply path without leaving an extra CIDR around.
+
+Put the create flag in a **local** `terraform.tfvars` (gitignored) so you do not commit a lab CIDR into `ci.auto.tfvars`:
+
+```hcl
+create_lab_extra_subnet = true
+```
+
+```bash
+grep create_lab_extra_subnet terraform.tfvars ci.auto.tfvars
+terraform plan
+```
+
+Example:
+
+```text
+terraform.tfvars:create_lab_extra_subnet = true
+
+  # module.network[0].google_compute_subnetwork.portfolio_tf_lab[0] will be created
+  + resource "google_compute_subnetwork" "portfolio_tf_lab" {
+      + name          = "portfolio-subnet-tf-lab"
+      + ip_cidr_range = "10.0.16.0/20"
+      …
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+```
+
+**How to read it:** one create on `10.0.16.0/20` (non-overlapping with `10.0.0.0/20`). No destroy of the imported VPC. If you see unrelated destroys, stop.
+
+```bash
+terraform apply
+```
+
+Example:
+
+```text
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+```bash
+gcloud compute networks subnets describe portfolio-subnet-tf-lab \
+  --region="$REGION" \
+  --project="$PROJECT_ID" \
+  --format="get(ipCidrRange)"
+```
+
+Example:
+
+```text
+10.0.16.0/20
+```
+
+**How to read it:** the object exists because a file said so, and apply carried that out. Google still saw **your user** for this create.
+
+Creating the SA only made the identity. To apply *as* that identity, your user needs permission to mint a short-lived token for it (**Token Creator** on the SA). No JSON key file. Replace the member email with yours if different:
+
+```bash
+gcloud iam service-accounts add-iam-policy-binding \
+  "portfolio-tf-runner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --project="$PROJECT_ID" \
+  --member="user:YOUR_CLASSROOM_EMAIL" \
+  --role="roles/iam.serviceAccountTokenCreator"
+```
+
+Example ending:
+
+```text
+Updated IAM policy for serviceAccount [portfolio-tf-runner@…].
+bindings:
+- members:
+  - user:YOUR_CLASSROOM_EMAIL
+  role: roles/iam.serviceAccountTokenCreator
+```
+
+**How to read it:** your human account may borrow the robot’s identity for a while. Terraform still starts from ADC; the next export tells Google to chain into the runner.
+
+Point **this terminal** at the runner (do not commit this into git):
+
+```bash
+export GOOGLE_IMPERSONATE_SERVICE_ACCOUNT="portfolio-tf-runner@${PROJECT_ID}.iam.gserviceaccount.com"
+echo "$GOOGLE_IMPERSONATE_SERVICE_ACCOUNT"
+```
+
+If `terraform plan` fails immediately with `iam.serviceAccounts.getAccessToken` denied, wait a minute for the Token Creator binding to propagate and retry. Confirm ADC is the same user you granted, not a different Google account.
+
+Flip the flag in the file:
+
+```hcl
+create_lab_extra_subnet = false
+```
+
+A **full** `terraform plan` as the runner may show the correct destroy and then fail while refreshing the runner’s own project IAM bindings. Two common blockers:
+
+1. **Cloud Resource Manager API** is off (needed to read project IAM). Enable it **as yourself**. Clear impersonation for that one command:
+
+```bash
+unset GOOGLE_IMPERSONATE_SERVICE_ACCOUNT
+
+gcloud services enable cloudresourcemanager.googleapis.com \
+  --project="$PROJECT_ID"
+```
+
+**How to read it:** `unset` returns this shell to your user so you can turn an API on. The runner is not the identity that enables APIs in this classroom.
+
+2. A full plan as the runner can still feel noisy. For this teardown, target only the lab subnet after you re-export impersonation (flag already false above):
+
+```bash
+export GOOGLE_IMPERSONATE_SERVICE_ACCOUNT="portfolio-tf-runner@${PROJECT_ID}.iam.gserviceaccount.com"
+
+terraform apply -target='module.network[0].google_compute_subnetwork.portfolio_tf_lab[0]'
+```
+
+Example plan shape inside that apply:
+
+```text
+  # module.network[0].google_compute_subnetwork.portfolio_tf_lab[0] will be destroyed
+Plan: 0 to add, 0 to change, 1 to destroy.
+```
+
+Type `yes`. Example ending:
+
+```text
+Apply complete! Resources: 0 added, 0 changed, 1 destroyed.
+```
+
+Confirm only the imported subnet remains:
+
+```bash
+gcloud compute networks subnets list \
+  --network=portfolio-vpc \
+  --format="table(name,ipCidrRange)"
+```
+
+Example:
+
+```text
+NAME              RANGE
+portfolio-subnet  10.0.0.0/20
+```
+
+**How to read it:** Google deleted `portfolio-subnet-tf-lab` while acting as `portfolio-tf-runner`. Clear the export when you are done practicing so later commands run as you again:
+
+```bash
+unset GOOGLE_IMPERSONATE_SERVICE_ACCOUNT
+```
+
+A full `plan` as the runner (without `-target`) needs enough project IAM to refresh bindings. The classroom runner also has `roles/resourcemanager.projectIamAdmin` for that. Stage 8 moves apply into GitHub Actions so the laptop export is break-glass, not the daily path.
+
+### Stage 8 (optional): remote state and CI
+
+Stages 1–7 taught the loop on your laptop with local state. This stage puts that loop where companies run the **platform**: infra in its **own git repo**, state in a GCS **bucket**, shared **modules** called from `envs/platform`, and **CI** that plans on pull requests and applies on merge as the runner SA. Laptop ADC stays for bootstrap and emergencies.
+
+Soft wall vs hard wall (app installs vs second project) is already in **Dev and prod: what you isolate**. Here you seed the bucket, confirm the platform backend, and watch GitHub Actions plan that one root.
+
+The specimen repo is `anadi2311/portfolio-infra`. Layout:
+
+```text
+portfolio-infra/
+  terraform/
+    modules/portfolio_network/
+    modules/portfolio_secrets/
+    modules/portfolio_runner/
+    envs/platform/     # GCS prefix terraform/portfolio/dev
+  charts/portfolio-web/  # values-dev + values-prod stubs
+  argocd/                # Applications later
+  .github/workflows/
+    terraform-plan.yml
+    terraform-apply.yml
+```
+
+Terraform **workspaces** (`terraform workspace new prod`) keep one folder and switch state files. Mistyping the workspace name can aim an apply at the wrong notebook. This specimen uses one **folder** (`envs/platform`) for the shared cloud floor. App-level prod is a Helm install, not a second Terraform twin.
+
+Confirm the platform flags (from `portfolio-infra/terraform`):
+
+```bash
+grep enable_network envs/platform/ci.auto.tfvars
+```
+
+Example:
+
+```text
+envs/platform/ci.auto.tfvars:enable_network = true
+```
+
+**How to read it:** this root owns `portfolio-vpc` for the classroom project.
+
+#### Seed the state bucket (once, as your user)
+
+This creates the GCS **bucket** (empty bin). Terraform later writes state **objects** under prefixes inside it. The bucket name must be globally unique across all of GCP, which is why the specimen includes a short random suffix.
+
+```bash
+unset GOOGLE_IMPERSONATE_SERVICE_ACCOUNT
+PROJECT_ID="$(gcloud config get-value project)"
+BUCKET="portfolio-tfstate-e829cadf"
+
+gcloud storage buckets create "gs://${BUCKET}" \
+  --project="$PROJECT_ID" \
+  --location=us-central1 \
+  --uniform-bucket-level-access
+
+gcloud storage buckets update "gs://${BUCKET}" --versioning
+
+gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" \
+  --member="serviceAccount:portfolio-tf-runner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --role="roles/storage.objectAdmin"
+```
+
+Example describe:
+
+```text
+name: portfolio-tfstate-e829cadf
+location: US-CENTRAL1
+versioningEnabled: true
+```
+
+**How to read it:** you now have a named bin in the project. Versioning keeps prior versions of state objects if a bad apply needs undo. The runner SA may read and write objects (and locks) in this bucket for CI. The `backend "gcs"` block below picks the bin and the path prefix; it does not create the bucket.
+
+`envs/platform/versions.tf` already points at the bucket:
+
+```hcl
+backend "gcs" {
+  bucket = "portfolio-tfstate-e829cadf"
+  prefix = "terraform/portfolio/dev"
+}
+```
+
+After a first-time migrate from local state (`terraform init -migrate-state -force-copy` in `envs/platform`), confirm:
+
+```bash
+cd portfolio-infra/terraform/envs/platform
+terraform plan
+gcloud storage ls "gs://portfolio-tfstate-e829cadf/terraform/portfolio/"
+```
+
+Example:
+
+```text
+No changes. Your infrastructure matches the configuration.
+
+gs://…/terraform/portfolio/dev/
+```
+
+**How to read it:** state is no longer only on your Mac. One prefix holds the platform notebook (the path still says `dev` from the first migrate).
+
+#### Workload Identity Federation (CI acts as the runner)
+
+**Workload Identity Federation (WIF)** lets GitHub prove the job is from `anadi2311/portfolio-infra`. Google then mints a short-lived token for `portfolio-tf-runner`, and Terraform runs as that SA. Teams prefer WIF over a long-lived JSON key stored in GitHub secrets because a leaked key keeps working until someone rotates it; a WIF token expires with the job.
+
+Classroom setup (already applied on the specimen project): pool `github-pool`, OIDC provider `github-provider`, SA binding `roles/iam.workloadIdentityUser` for `attribute.repository/anadi2311/portfolio-infra`.
+
+#### GitHub Actions
+
+| Workflow | When | What |
+|---|---|---|
+| `terraform-plan.yml` | Pull request or manual dispatch | `terraform plan` in `envs/platform` as the runner |
+| `terraform-apply.yml` | Push to `main` under `terraform/**`, or manual dispatch | `terraform apply` for `envs/platform` |
+
+Both workflows share a concurrency group for the platform so plan and apply do not fight over the GCS state lock.
+
+Open the Actions tab on the repo, run **Terraform plan**, and confirm the job succeeds. Example green ending:
+
+```text
+No changes. Your infrastructure matches the configuration.
+```
+
+**How to read it:** CI authenticated with WIF (no JSON key), read remote state, and planned as `portfolio-tf-runner`. That is the company daily path for **infrastructure**. Keep laptop impersonation for break-glass.
+
+For this lesson, Git and CI mean a private infra repo, a pull request that triggers plan, and a merge that can apply. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) covers the **app** path on the same tools: enough Git for a solid PR, the test ladder, GitHub Actions on the Next repo, image build and promote, and where Helm fits. Read that when you care about shipping the Docker image, not only the VPC under it.
+
+Wire `anadi.space` only after DNS is ready ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)). GKE-as-code and External Secrets Operator YAML grow in **portfolio-infra** after this specimen.
 
 ## What the PM owns
 
@@ -296,7 +1820,7 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 </ProductDecision>
 <ProductDecision title="Terraform for cloud resources">
 
-- **Used in:** declaring projects’ networks, IAM, Secret Manager slots, and cluster pointers in an infra repo.
+- **Used in:** declaring networks, IAM, Secret Manager slots, and cluster pointers in an infra repo.
 - **Prefer when:** more than one human will change production infrastructure, or you need plan/apply audit.
 - **Avoid when:** you only needed a one-hour sandbox you will delete today and never recreate.
 
@@ -305,7 +1829,14 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 
 - **Used in:** two hostnames, two Neon (or similar) paths, two Secret Manager prefixes or projects.
 - **Prefer when:** a bad migration in dev must not wipe readers.
-- **Avoid when:** you still share one database URL “to save time” across envs.
+- **Avoid when:** you still share one database URL across envs to save time.
+
+</ProductDecision>
+<ProductDecision title="How far to split environments">
+
+- **Used in:** soft wall = one `envs/platform` + `learn-dev` / `learn-prod` installs (this specimen); hard wall = second GCP project for readers.
+- **Prefer when:** the review names what is shared (project, VPC, cluster) and what is duplicated (namespace, database, secrets, or whole project).
+- **Avoid when:** the ticket says “prod” but practice and readers still share one database URL on one install.
 
 </ProductDecision>
 <ProductDecision title="Secret Manager then pod env">
@@ -329,10 +1860,53 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 - **Avoid when:** nobody owns the alert inbox and nodes run empty all month.
 
 </ProductDecision>
+<ProductDecision title="Name the cost parts before you ship the feature">
+
+- **Used in:** any platform ticket that adds GKE capacity, a load balancer, public IPs, or heavy downloadable assets.
+- **Prefer when:** the review names compute hours, control plane, LB/IP, disk, egress, and non-GCP data invoices before “ship it.”
+- **Avoid when:** the ticket ships capacity, a load balancer, or heavy assets without naming who pays for each line.
+
+</ProductDecision>
+<ProductDecision title="Autopilot vs Standard GKE">
+
+- **Used in:** first cloud cluster for Learn; later company clusters with explicit node pools.
+- **Prefer Autopilot when:** you want Kubernetes objects without sizing VMs every week.
+- **Prefer Standard when:** you need a specific machine type, GPU, or multi-pool layout and will own the node bill.
+- **Avoid when:** you create Standard with large idle pools on free credits before traffic needs them.
+
+</ProductDecision>
+<ProductDecision title="CIDR and subnet sizing for GKE">
+
+- **Used in:** VPC-native cluster create: node primary + Pod secondary + Service secondary.
+- **Prefer when:** ranges are private, non-overlapping, and Pod CIDR is large enough to grow.
+- **Avoid when:** you reuse `10.0.0.0/24` for Pods and nodes, or open data stores to `0.0.0.0/0`.
+
+</ProductDecision>
+<ProductDecision title="Custom VPC with create decisions written down">
+
+- **Used in:** first Portfolio cloud network; later Terraform `google_compute_network` / `subnetwork`.
+- **Prefer when:** the ticket lists subnet mode, region, primary CIDR, secondary names, and how many subnets (usually one per region for Learn).
+- **Avoid when:** auto mode VPC with unexplained ranges, or a subnet in every region with no owner.
+
+</ProductDecision>
+<ProductDecision title="VM and GKE create forms share the same knobs">
+
+- **Used in:** practice VM proof and Standard node pools (machine type, disk, Spot, public IP, network).
+- **Prefer when:** the review can say why each selected option exists (for example no external IP on the lab VM).
+- **Avoid when:** console defaults are accepted for admin SSH (`0.0.0.0/0`) or Spot on a lone demo replica.
+
+</ProductDecision>
+<ProductDecision title="Scale replicas before scale nodes">
+
+- **Used in:** traffic spikes on Learn; HPA and Deployment replica count.
+- **Prefer when:** free CPU/RAM still exists on the pool; more Pods fit without new VMs.
+- **Avoid when:** you add nodes while Pods are Pending for a different reason (bad image pull, quota, or oversized requests).
+
+</ProductDecision>
 <ProductDecision title="Moving the hostname later">
 
 - **Used in:** pointing `anadi.space` (or similar) at GKE today and at a PaaS origin later, or the reverse.
-- **Prefer when:** DNS is the front door and the app image contract stays stable.
+- **Prefer when:** DNS points at the origin and the app image contract stays stable.
 - **Avoid when:** you move the name without re-checking TLS, secrets, and which env is canonical.
 
 </ProductDecision>
@@ -355,24 +1929,56 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 | Mixing employer and classroom accounts | Applies resources to the wrong bill |
 | No budget alert on a credit project | Idle GKE drains credits overnight |
 | One Neon URL for dev and prod | Dev migration harms readers |
-| Secrets only in laptop `.env` for “prod” | No rotation path; laptop becomes the vault |
+| Secrets only in laptop `.env` for prod | No rotation path; laptop becomes the vault |
 | Calling Terraform the deploy of the Next image | Infrastructure apply and image promote are different paths |
-| Opening Postgres to the world “for a minute” | Scanners do not wait |
+| `terraform apply` before import when VPC already exists | “Already exists” errors or a second network you did not want |
+| Committing `terraform.tfstate` or `terraform.tfvars` | Leaks resource IDs and project knobs; state is not app source |
+| Putting Neon URLs in `.tf` files | Secret values in git; use Secret Manager versions out of band |
+| Downloading a JSON key for the runner SA into the repo | Key theft; prefer ADC locally and impersonation / workload identity in CI |
+| Pasting lesson `#` comments into the shell | `command not found: #`; the `.tfvars` flag never flips |
+| Leaving `create_terraform_runner_sa = false` then expecting `terraform_runner_email` | Output missing; flip the flag in the file, grep, then plan |
+| Full `terraform plan` as the runner without Cloud Resource Manager API (or with only network roles) | Refresh of project IAM bindings fails; enable the API as your user, or `-target` the one resource |
+| Opening Postgres to the world for a minute | Scanners do not wait |
 | Treating nip.io as permanent brand DNS | Third-party classroom trick, not product identity |
-| Skipping IAM least privilege because “solo founder” | Contractor access later inherits Owner |
+| Skipping IAM least privilege because solo founder | Contractor access later inherits Owner |
+| Pod secondary CIDR too small | Pods stay Pending with free CPU; renumbering hurts |
+| Overlapping node / Pod / Service ranges | Routing breaks; cluster create or growth fails |
+| Scaling with more nodes while replicas=1 | You pay for empty VMs; turn the replica dial first |
+| Spot-only nodes for a lone Learn replica | Preemption kills the demo mid-share |
+| Leaving Standard GKE up overnight “for tomorrow” | Control plane + nodes burn credits while you sleep |
+| Confusing Kubernetes Ingress with billing ingress | Reviews talk past each other; one is routing config, the other is bytes in |
+| Shipping a feature with no cost-part list | Idle nodes or egress show up after the demo, not in the ticket |
+| Reviewing GCP SKUs without an app path | The ticket cannot say how this Next image gets a VPC, a VM, and a cluster |
+| Shipping default VPC CIDRs you cannot recalculate | Peer or grow later becomes a guess |
+| Creating GKE before a subnet IP proof | Failures at cluster create are harder to attribute to network vs quota vs YAML |
+| Calling two namespaces on one GKE a hard wall | Soft wall is real isolation for data and secrets; RBAC or Ingress mistakes can still couple traffic |
+| Expecting Terraform `envs/platform` to create learn-dev and learn-prod | Those drawers come from Helm / Argo; platform TF owns the VPC and slots under them |
 
 ## Exercise
 
-1. Activate your classroom gcloud configuration. Paste (redact email locally if needed) `gcloud auth list` and `gcloud config get-value project` showing the project **id**.
-2. In Billing, create or screenshot a **budget alert** threshold for this project. Write one sentence: who receives it and what you turn off first when it fires.
-3. Run the Secret Manager placeholder create → access → delete flow. Note which command prints the value (that is the “who can read secrets” risk).
-4. In your own words, explain static page vs SSR vs why someone might prefer PaaS over GKE for a content-heavy Next site.
-5. Draw the hop list from Google account to Secret Manager to Pod env. Circle what Terraform owns vs what Helm/CD owns.
-6. Write the hostname plan: temp (`nip.io` or IP) for first LB proof; later `dev.` and apex on a real domain; what changes when the origin moves to PaaS.
+1. Complete Practice lab stages 1–8. Paste (redact email locally) `gcloud auth list`, `gcloud config get-value project`, and the `subnets describe` snippet showing your three CIDRs.
+2. Write the budget-alert sentence from stage 4: who receives it and what you turn off first.
+3. Derive `/20` on paper: host bits, raw address count, why the table says “about 4,000.” Write why this specimen uses `/20` for nodes and `/14` for Pods instead of `/24` for both.
+4. From the VPC create table: custom vs auto, and how many subnets you create for one Learn region. From the VM table: why `--no-address` for the lab proof.
+5. After the practice VM, write the private IP you saw and why it must sit inside the primary CIDR.
+6. After the Secret Manager round trip, name which command printed the placeholder value. Say which create options were automatic replication vs adding a version.
+7. In your own words, explain static page vs SSR vs why someone might prefer PaaS over GKE for a content-heavy Next site.
+8. Draw the path: app image → VPC → VM proof → GKE → LB. Circle five fields Terraform must receive from the create-options tables.
+9. Write the hostname plan: temp (`nip.io` or IP) for first LB proof; later `dev.` and apex on a real domain.
+10. Retell the create path from APIs enabled to `kubectl get nodes` Ready. Mark where get-credentials sits.
+11. Pick Autopilot or Standard and one machine type. From the GKE table, list four other options you would set (location, channel, network, node count).
+12. Name the scale dials. Say which you turn first when traffic triples and nodes still have free CPU.
+13. List five cost parts for a thin GKE Learn site. Mark which usually burns free credits first while traffic is still quiet.
+14. Sketch one firewall rule for SSH to a tagged lab VM: direction, target, source, port, and why the source is not `0.0.0.0/0`.
+15. Complete the infrastructure-as-code lab stages 1–5. Paste a redacted `terraform plan` that shows **No changes** after import. Name which resource addresses `terraform state list` printed.
+16. In your own words: what `resource`, `variable`, and `var.project_id` each mean. Trace `project_id` from `terraform.tfvars` → `variables.tf` → `providers.tf`.
+17. Explain why the first plan (before import) proposed creates even though the VPC already existed. Say what import changes and what it does not change.
+18. Optional IaC lab stages 6–8: paste the runner SA email from `terraform output`. Paste the Stage 7 create/destroy evidence. For Stage 8, paste the GCS prefix listing for the platform notebook and a green GitHub Actions **Terraform plan** URL (or screenshot of No changes).
+19. From **Dev and prod: what you isolate**, write the soft-wall promote path (PR → learn-dev → learn-prod) and say whether you delete practice to make prod. Name which approach costs about one GKE bill versus about two. Say what `envs/platform` creates today versus what Helm owns.
 
 ## Check
 
-> A GCP **project** is the boundary for ___. **Terraform** declares ___; **state** remembers ___. Secret **values** belong in ___, not in ___. Free credits need a ___. Before a branded domain, acceptance can use ___ or ___. Dev and prod share ___ and differ on ___.
+> Path order: project and bill → CIDRs and **VPC** → practice **VM** → **GKE** → **secrets** → **Terraform import/plan** → **hostname** → **scale**. Host bits for `/20` are ___; raw addresses are ___. A **machine type** sets ___. After cluster create you run ___ so kubectl aims at GKE; `kubectl get nodes` should show ___. VPC-native needs ranges for ___, ___, and ___. On a spike with free CPU left, raise ___ before buying ___. Secret **values** belong in ___. Terraform **state** remembers ___. After a clean import, `terraform plan` should show ___. Free credits need a ___.
 
 <InlineLessonQuiz slug="engineering/platform-cloud" />
 
@@ -383,12 +1989,21 @@ Terraform versions of “enable API + secret + IAM + optional GKE” belong in t
 | gcloud and projects | [Google Cloud SDK](https://cloud.google.com/sdk/docs) | Install, auth, configurations |
 | Resource hierarchy | [Resource hierarchy](https://cloud.google.com/resource-manager/docs/cloud-platform-resource-hierarchy) | Org → folder → project |
 | Billing budgets | [Budgets and alerts](https://cloud.google.com/billing/docs/how-to/budgets) | PM-facing spend caps |
+| IAM | [IAM overview](https://cloud.google.com/iam/docs/overview) | Roles and principals |
 | Secret Manager | [Secret Manager docs](https://cloud.google.com/secret-manager/docs) | Versions and IAM |
+| GKE overview | [GKE docs](https://cloud.google.com/kubernetes-engine/docs) | Autopilot, Standard, upgrades |
+| VPC-native clusters | [Alias IP / VPC-native](https://cloud.google.com/kubernetes-engine/docs/concepts/alias-ips) | Pod and Service secondary ranges |
+| Machine types | [Compute Engine machine families](https://cloud.google.com/compute/docs/machine-resource) | e2, n2, and sizing |
+| Cluster autoscaler | [Cluster autoscaler](https://cloud.google.com/kubernetes-engine/docs/concepts/cluster-autoscaler) | When nodes grow and shrink |
+| Terraform CLI | [Install Terraform](https://developer.hashicorp.com/terraform/install) | `init` / `plan` / `apply` |
 | Terraform on GCP | [Terraform Google provider](https://registry.terraform.io/providers/hashicorp/google/latest/docs) | Resource types for plans |
+| Import | [Terraform import](https://developer.hashicorp.com/terraform/cli/import) | Attach existing objects to state |
+| Service accounts | [IAM service accounts](https://cloud.google.com/iam/docs/service-account-overview) | Non-human apply identities |
+| Specimen repo | [portfolio-infra](https://github.com/anadi2311/portfolio-infra) | Modules, envs/platform, charts stubs, GCS state, WIF CI |
 | External Secrets | [External Secrets Operator](https://external-secrets.io/) | GSM → Kubernetes Secret |
 | nip.io | [nip.io](https://nip.io/) | IP-based temporary DNS names |
 | Prior lesson | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Cluster objects and kind lab |
-| Image promote | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Image promote |
-| Next front door | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | Domain, TLS, CDN |
+| Git, CI/CD, Helm, image promote | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | PR craft, test ladder, app Actions, Helm; deeper than the Terraform plan/apply robots here |
+| Next: public DNS and edge | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | Domain, TLS, CDN |
 
 Previous: [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking). Next: [CDN, DNS, and the edge](/learn/engineering/cdn-edge).

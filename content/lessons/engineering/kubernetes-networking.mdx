@@ -10,7 +10,7 @@ For instance, take Jordan Spec after [Docker](/learn/engineering/docker). He can
 
 That laptop is not the product. When strangers open a real URL, someone has to keep that process alive, restart it when it dies, run more than one copy if traffic grows, and keep the database off the public internet. A **cluster** is a pool of machines with a **control plane** that watches what you asked for and keeps trying to make it true. **Kubernetes** is the usual name for that control plane and the API you talk to. You still ship the same Docker image. Kubernetes runs it and keeps it running.
 
-<Key>Same image as Docker. Cluster watches how many copies run. Public front door; private path to the database.</Key>
+<Key>You ship the same Docker image. The cluster keeps the copy count true, puts a public front door in front of the website, and keeps the path to the database private.</Key>
 
 ## Why a cluster exists
 
@@ -25,7 +25,7 @@ The pool of nodes and the **replica** count (how many copies you ask for) are wh
 
 <KindVsGkeKitchenDiagram />
 
-kind is the flight simulator. GKE or on-prem is the real aircraft. Same cockpit labels.
+kind is practice on one laptop. GKE or on-prem runs the same object names on machines that face real traffic. The labels stay the same; the blast radius does not.
 
 ## From the browser to the app
 
@@ -179,7 +179,7 @@ Three near misses that confuse reviews:
 
 3. **“Istio replaces Ingress.”** A **service mesh** such as Istio adds traffic smarts *between* many services inside the cluster (east-west). That is a different job from “stranger on the internet opens the Learn website” (north-south). Mesh features are for many services talking to each other. They are not the first front door for a single website.
 
-A **hop** is one stop on that path. When a reader opens Learn, the packet can land on the load balancer, then pass through rules the ingress controller applied, then hit the Service, then a Pod, then the Node process inside the container. The port can change at each stop. Strangers reach the load balancer on **443** or **80**. Inside the cluster, Portfolio’s Node process still listens on **3000**, same as on a laptop. That mismatch is normal. Only the front-door hop should be public; the Pod and the database stay private.
+A **hop** is one stop on that path. When a reader opens Learn, the packet can land on the load balancer, then pass through rules the ingress controller applied, then hit the Service, then a Pod, then the Node process inside the container. The port can change at each stop. Jordan’s browser reaches the load balancer on **443** (HTTPS) or **80** (HTTP), while Portfolio’s Node process inside the cluster still listens on **3000**, the same port it used on a laptop. That port change between hops is normal. Only the front-door hop should be reachable from the public internet; the Pod and the database stay on private addresses.
 
 | Choice | What you get | Prefer when |
 |---|---|---|
@@ -191,7 +191,7 @@ Internet → load balancer (programmed with Ingress rules via a controller) → 
 
 ### Private neighborhood
 
-A **VPC** (virtual private cloud) is the private neighborhood for cloud resources. The load balancer has a public face. Pods and the path to the database stay so strangers cannot open the database the way they open the website. Do not publish the database as a casual public port on a pet VM.
+A **VPC** (virtual private cloud) is the private neighborhood for cloud resources. Readers reach Learn through the load balancer’s public address. Pods and the path to the database stay inside that neighborhood so a stranger who can open the website cannot open Postgres the same way. Publishing the database on a casual public port on a pet VM breaks that rule.
 
 This specimen keeps **managed** Postgres and Redis (today: Neon and Upstash) so Learn stays cheap to run. Many production apps later run Postgres in the same private network (Cloud SQL, or a Postgres operator on the cluster). The app still reads `DATABASE_URL`. Who operates the database can change; the private-network rule stays the same. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers when to leave managed stores.
 
@@ -274,7 +274,7 @@ Create a Kubernetes **Secret** named `portfolio-runtime` from your laptop `.env.
 
 Docker runs the kind node as a container. Your browser runs on the **host** (the Mac). For Ingress later, something must connect “Mac port 80” to “port 80 inside the kind node.”
 
-**Host** means your Mac. **Container** here means the kind node container. **80** is the usual port for HTTP. **443** is the usual port for HTTPS. The kind config maps those doors:
+Here **host** means your Mac, and **container** means the kind node container. Port **80** is the usual door for HTTP; port **443** is the usual door for HTTPS. The kind config maps those doors:
 
 ```text
 Browser on Mac knocks on 127.0.0.1:80

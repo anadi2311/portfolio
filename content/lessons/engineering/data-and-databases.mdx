@@ -14,16 +14,7 @@ This page also **is** a specimen. Sign in, save a highlight, open the account li
 
 <Key>Pick the store for the job, then pick how late the copy may be.</Key>
 
-After this page you can:
-
-- put the same highlight on three desks (Postgres, Mongo-shaped document, Redis key) and say which job each desk fits
-- tell a **ledger** (must keep) from a **cache** (ok to lose or expire)
-- say how the browser reaches Neon or Upstash without ever holding the secrets
-- walk a schema change like a PM: nullable, backfill, rollback
-- picture ETL, ELT, reverse ETL, batch, stream, and CDC on one Jordan story
-- retell Postgres, Kafka, ClickHouse, and dbt jobs on this site's analytics path (and what the clap handler must not do)
-- know when Spark or Airflow appear versus Compose + dbt for this specimen
-- know that **Airflow / Superset / chart craft** continue in [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) after the mart exists
+The sections below put the same highlight on three desks (Postgres, Mongo-shaped document, Redis key), tell a **ledger** (must keep) from a **cache** (ok to lose or expire), show how the browser reaches Neon or Upstash without holding secrets, walk a schema change like a PM (nullable, backfill, rollback), and follow ETL, ELT, reverse ETL, batch, stream, and CDC on one Jordan story through Postgres, Kafka, ClickHouse, and dbt on this site's analytics path. Spark or Airflow appear later versus Compose + dbt for this specimen; **Airflow / Superset / chart craft** continue in [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) after the mart exists.
 
 Pipeline hops (Postgres, Kafka, ClickHouse, dbt): [Pipeline components in depth](#pipeline-components-in-depth). Hosting the cluster: platform lessons. Ship robots: [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd).
 
@@ -31,7 +22,7 @@ Pipeline hops (Postgres, Kafka, ClickHouse, dbt): [Pipeline components in depth]
 
 Engineering picks Postgres, MongoDB, or a warehouse product. You own who gets hurt when that choice fails, and how late a report copy may be.
 
-- **Name the job before you name the engine.** Reading a free lesson does not need a database write. Saving a highlight across devices does. Charging a card needs a must-keep store on the click path.
+- **Name the job before you name the engine.** Reading a free lesson usually does not need a database write. Saving a highlight across devices does. Charging a card needs a must-keep store on the click path.
 - **Who may see the raw fact.** For instance, take an intern who exports every highlight row (quote, email, user id) into a company Google Sheet titled "Lesson engagement." Leadership likes the chart. Legal sees personal data in a file half the company can open. That is a privacy incident, not a harmless dashboard.
 - **How late the copy may be.** Support answering "did my highlight save?" needs seconds. A weekly author email can wait until Monday. Streaming because Kafka looks good on a resume buys an always-on pager for a nightly job.
 - **What a wrong schema costs.** Renaming `lessonSlug` after a thousand rows exist is a migration, a dual-write window, and a support script. The PM locks whether the change is worth that week.
@@ -283,7 +274,7 @@ Mongo can look up by `_id`. So can Redis. The difference is durability: nested d
 
 ### Key-value stores
 
-A **key-value store** looks up a value by a string key. Fast. Simple. **Redis** is the common product name: data lives in memory (with optional persistence), so reads are cheap compared with disk-backed SQL for hot paths. Desk C above is this shape.
+A **key-value store** looks up a value by a string key, which keeps hot paths simple when you already know the label. **Redis** is the common product name: data lives in memory (with optional persistence), so reads are cheap compared with disk-backed SQL for those hot paths. Desk C above is this shape.
 
 For instance, take the clap button on [APIs](/learn/engineering/apis). The job is "count this visitor once per lesson" and keep the total after a cache flush. Postgres stores the visitor row. Redis holds `reaction:count:…` for a fast GET. Lose Redis and the next GET rebuilds from Postgres. Lose Postgres and claps and highlights both vanish; that is the ledger severity.
 
@@ -544,7 +535,7 @@ What you decide as the contract between eng and analytics:
 | **Connector** (`portfolio-neon`) | One configured job on the worker: which plugin, which Neon host, which tables. |
 | **Debezium** | The **plugin** inside Connect that reads Neon’s WAL and **produces** messages onto topics. |
 
-Redpanda is the bus. Connect is the worker. Debezium is the connector plugin that runs *inside* Connect after you register JSON that sets `connector.class` to the Postgres connector. Compose starts Redpanda + an empty Connect worker + ClickHouse. A script then POSTs the connector config to Connect; only then does Neon get a live replication reader.
+In this specimen, Redpanda is the ordered bus that carries change events, Kafka Connect is the worker process that runs plugins, and Debezium is the connector plugin that runs *inside* Connect after you register JSON that sets `connector.class` to the Postgres connector. Compose starts Redpanda, an empty Connect worker, and ClickHouse. A script then POSTs the connector config to Connect; only then does Neon get a live replication reader.
 
 A **message** is one change event on the bus (for us, a JSON object). A **topic** is a named ordered log of messages, for example `portfolio.public.lesson_reaction`. Debezium is the **producer** (writes the topic). ClickHouse’s Kafka engine is a **consumer** (reads the topic into `raw.*`).
 
@@ -937,7 +928,7 @@ Imagine three finish events written as full rows in a notebook (visitor, lesson,
 
 ClickHouse sits in `portfolio-data`. Raw tables land from Kafka. Transformed **mart** tables (from dbt or materialized views) feed Apache Superset. The Next app does not query ClickHouse on the clap path.
 
-Year-long aggregates stay off Neon. Login keeps capacity. Charts may be minutes behind the live product; write that sentence in the ticket. Cost shifts to storage and bytes scanned in ClickHouse (and to keeping CDC healthy).
+Keep year-long aggregates in ClickHouse so Neon is not scanning months of history while someone tries to sign in. Charts may be minutes behind the live product; write that freshness promise in the ticket. Cost shifts to storage and bytes scanned in ClickHouse (and to keeping CDC healthy).
 
 Next to the other desks:
 

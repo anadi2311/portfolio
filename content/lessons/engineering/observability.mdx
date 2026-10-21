@@ -12,7 +12,7 @@ Jordan Spec taps Clap and gets a spinner. Support asks whether that request fail
 
 This page also **is** a specimen. Key Learn API routes emit structured JSON logs (for Loki), Prometheus metrics on `GET /api/metrics`, and optional Sentry errors when you set free-tier env vars. Grafana Cloud is the Neon-shaped host: managed Loki, Prometheus, and Grafana UI without running those boxes on your laptop.
 
-<Key>Logs answer one request. Metrics answer rate and latency over time. Errors answer stack traces. Product events answer whether the scoreboard moved.</Key>
+<Key>When Jordan's clap hangs, Support pastes one request id into logs, eng charts rate and latency over time, and exceptions need a stack trace. Whether tech lessons are finishing still lives in Postgres product events, not in the ops chart.</Key>
 
 ## Why three desks beat one chart
 
@@ -93,7 +93,7 @@ The live path is small on purpose. You can earn self-hosted scrapers later.
 
 Env names live in `.env.template` (`GRAFANA_WRITE_TOKEN` / `GRAFANA_READ_TOKEN`, plus Loki/Prom URLs and instance ids, `SENTRY_DSN`, `METRICS_BEARER_TOKEN`). Same pattern as Neon and Upstash: secrets on the server, never in the browser bundle. Production still injects via Secret Manager → pod env ([data lesson](/learn/engineering/data-and-databases), platform later).
 
-**What this is not.** Scraping every GKE pod with ServiceMonitor YAML. Alertmanager Helm values. Frontend real-user monitoring. Those belong to infra and platform after the classroom habit is clear.
+This classroom stops at the habit: emit logs and metrics from the app, push them to Grafana Cloud, and page on a named rule. Scraping every GKE pod with ServiceMonitor YAML, wiring Alertmanager Helm values, and frontend real-user monitoring belong to infra and platform once that habit is clear.
 
 **Product events stay in Postgres.** `lesson_start` and `lesson_finish` are not Prometheus counters of "HTTP 200." Finish rate is a product question. Chart it from SQL or a warehouse copy, not from API p95.
 
@@ -183,7 +183,7 @@ which line Support searches by id (log), and which instrument answers "how many 
 
 ## Alerts versus charts
 
-A dashboard without an owner is wallpaper. An alert without a runbook is a pager tax.
+A dashboard with no owner becomes wallpaper nobody trusts. An alert with no runbook pages people without telling them what to do next.
 
 For instance, take eng adding a panel for clap POST count. Pretty. Nobody pages. Next week error rate hits 20% for an hour overnight. Nobody wakes. Jordan's claps fail silently. The chart existed. The **alert** did not: a rule on error rate or SLO burn, a channel (Slack/PagerDuty later), and a human who knows whether to roll back.
 

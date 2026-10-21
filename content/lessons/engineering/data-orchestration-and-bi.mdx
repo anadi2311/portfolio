@@ -8,11 +8,11 @@ order: 9
 
 This page continues [Data, databases, and pipelines](/learn/engineering/data-and-databases). Short recap if you are jumping in: **CDC** (change data capture) copies row changes from Postgres into an analytics store. **dbt** is a project of SQL models that turn raw copies into clean tables. A **mart** is one of those clean tables shaped for a chart (for example `marts.fct_lesson_engagement`: finishes and starts per lesson). **Grain** means “one row equals what” (one lesson-day, one user, one clap). Here the jobs are: **press the blender on a clock**, **chart the mart for humans**, and **write queries/charts that fit the engine**.
 
-<Key>Same mart. Different surfaces: runner UI vs BI UI vs Grafana ops.</Key>
+<Key>The reviewed mart can feed three UIs: the runner that presses `dbt run`, the BI chart an author opens, and the ops desk that watches API health in Grafana.</Key>
 
-After this page you can:
+Three jobs sit on that mart:
 
-- pick a **runner** for interval jobs and operate this specimen’s Airflow DAG (`portfolio_dbt_hourly`: pause, unpause, Trigger, why Actions cannot hit Docker Desktop ClickHouse)
+- pick a **runner** for interval jobs and operate this specimen’s Airflow DAG (`portfolio_dbt_hourly`: pause, unpause, Trigger, and why Actions cannot hit Docker Desktop ClickHouse)
 - plug **Superset** into ClickHouse marts, build an author chart, and tell BI from Grafana; write engine-aware SQL (Postgres OLTP vs ClickHouse OLAP)
 - name **grain / fact / dimension**, pick among common BI surfaces (Superset, Looker, Hex, …), and apply basic visualization craft
 
@@ -225,7 +225,7 @@ if the author chart may be one hour late, which runner is the smallest that stil
 
 <TechDepth>
 
-Picture CDC as a faucet into `raw` (while the connector runs). dbt = blender on a timer. The runner is the timer. Superset reads the blended mart; it does not replace the runner.
+Picture CDC as a faucet into `raw` while the connector runs, dbt as the blender that shapes those rows, and the runner as the timer that starts the blender. Superset reads the blended mart; it does not replace the runner.
 
 **Idempotency still matters.** Whatever presses run, Tuesday’s `dbt run` twice should not invent two finish rates. This specimen’s marts recompute from `raw` with clear grain (`lesson_slug`); design for replay.
 

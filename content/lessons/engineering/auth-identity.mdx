@@ -14,7 +14,7 @@ This page also **is** a specimen. Open [/login](/login): password always works; 
 
 <Key>Identity is a product decision about who gets hurt when login fails, and how much friction you add to prevent that.</Key>
 
-After this page you should be able to tell authentication from authorization with one product scene, walk TLS hop by hop, read session cookies / signed tokens / API keys as different proofs, follow password / magic link / OAuth on this specimen, name the crypto jobs and libraries here, revoke a stolen session, and save a highlight only when signed in.
+The sections below walk authentication versus authorization with one product scene, TLS hop by hop, session cookies / signed tokens / API keys as different proofs, password / magic link / OAuth on this specimen, the crypto jobs and libraries here, revoke of a stolen session, and a highlight save that only succeeds when signed in.
 
 Token shapes and header sketches live under **Optional details**. Schemas: [data and databases](/learn/engineering/data-and-databases). Edge certs on a cluster: platform lessons.
 
@@ -22,7 +22,7 @@ Token shapes and header sketches live under **Optional details**. Schemas: [data
 
 Engineering picks libraries (Passport, Auth.js, Clerk, a hand-rolled session table). You own how wide the damage goes if a credential leaks (**blast radius**), and how much friction login adds.
 
-- **The job that needs proof.** Name the job that needs proof before you name the login form. Reading a free lesson does not need login. Saving highlights across devices needs login. Charging a card needs login.
+- **The job that needs proof.** Name the job that needs proof before you name the login form. Reading a free lesson usually does not need it. Saving highlights across devices does. Charging a card always does.
 - **Who the caller is.** A browser user, a mobile app, a partner batch job, and an internal service each need a different kind of proof. A "log in with Google" button proves a person in the browser; a partner batch job needs an API key in a vault.
 - **What a leaked credential can do.** Ask whether a leak resets one person's password or empties every tenant. The PM locks that blast radius; eng picks rotation and storage.
 - **Friction vs conversion.** Every extra field and every "check your email" step loses people. Measure drop-off. Do not invent security theater that fails to shrink who gets hurt when a credential leaks.
@@ -154,7 +154,7 @@ For instance, take a billing worker that calls a ledger service on the same clou
 
 ## Authentication vs authorization
 
-Same lesson page, two decisions. They sound alike; they are not.
+On the same lesson page, Jordan Spec can face two different decisions. They share the word "auth," and teams still mix them up.
 
 **Authentication (AuthN)** answers: who is this caller? Email + password, magic link, passkey, Google button, or an API key the partner pasted into a vault.
 
@@ -207,7 +207,7 @@ which roles exist, and can role A read role B's data?
 
 ## Sessions, cookies, and tokens
 
-Reviews mix three proofs. Pick by caller, not by fashion.
+Design reviews mix three proofs of identity. Pick the proof that matches the caller, not the one that is fashionable this quarter.
 
 ### Session cookies
 
@@ -523,7 +523,7 @@ if Google is down for two hours, can password or magic link still save a highlig
 
 ## Three login methods on one product
 
-This site ships three paths on [/login](/login) so you can compare them as a PM and as an engineer: password, magic link, and Google OAuth. Reading stays free. Login unlocks **highlights** and **comments**. Claps still use anonymous `ap_vid` ([APIs](/learn/engineering/apis)).
+This site ships three paths on [/login](/login) so you can compare them as a PM and as an engineer: password, magic link, and Google OAuth. Anyone can read a free lesson without an account. Signing in unlocks **highlights** and **comments**. Claps still use anonymous `ap_vid` ([APIs](/learn/engineering/apis)).
 
 Shared outcome after every successful method: Auth.js issues a **JWT session** in an HttpOnly cookie. The JWT carries `sub` (user id), `role`, and `sessionVersion`. Bumping `sessionVersion` on the user row invalidates outstanding JWTs (Sign out everywhere on [/account](/account)).
 
@@ -547,7 +547,7 @@ For instance, take a reader who wants highlights on their laptop and phone witho
 | Server (`bcryptjs` here, cost 12) | Hashes on register; `bcrypt.compare` on sign-in |
 | Database `passwordHash` column | Stores the hash, never the clear password |
 
-Fast hashes like SHA-256 alone are wrong for passwords. Attackers can try huge lists quickly. Never log the password field.
+Fast hashes like SHA-256 alone are wrong for passwords, because attackers can try huge lists quickly against a stolen table. Use a slow password hash such as bcrypt, and never log the password field.
 
 1. **Register** on `/login`: email + password (min 8). Server bcrypt-hashes (cost 12), inserts `user`, sets `role` from `ADMIN_EMAILS` if matched.
 2. **Sign in**: `authorize` loads the row, `bcrypt.compare`, returns user claims into the JWT.
@@ -576,7 +576,7 @@ Browser POST credentials
 
 ### Magic link (passwordless) flow
 
-A magic link is a one-time URL emailed to the inbox. Clicking it proves the person can read that mailbox. No password database for that path.
+A magic link is a one-time URL emailed to the inbox. When Jordan clicks it, the server treats inbox access as proof of identity for that path, so this flow does not store a password hash for him.
 
 **TTL** (time-to-live) is how long the link stays valid. Short TTL (minutes, not days) means a leaked email sitting in a shared inbox goes stale fast.
 
@@ -735,7 +735,7 @@ Require at least these checks: happy path for each enabled provider, 401 on logg
 
 ## Eng checklist before you ship auth
 
-Print this for the review. Every line needs an owner.
+Bring this checklist to the review and assign an owner for every line.
 
 - Redirect URI allowlist matches prod + preview hosts character-for-character (OAuth breaks on one typo).
 - `AUTH_SECRET` ≥ 32 bytes random; never committed; rotation plan written.
@@ -753,7 +753,7 @@ Print this for the review. Every line needs an owner.
 
 ## Specimen walkthrough with real values
 
-Reading stays free. Login unlocks **highlights** and **comments**. Claps stay anonymous (`ap_vid`). Below is a captured localhost run for one fake person: cookie, encrypted token, and follow-on API calls with real ids.
+Anyone can read a free lesson without an account. Signing in unlocks **highlights** and **comments**. Claps stay anonymous through `ap_vid`. Below is a captured localhost run for one fake person: cookie, encrypted token, and follow-on API calls with real ids.
 
 ### Fake user for this classroom
 

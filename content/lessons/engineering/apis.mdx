@@ -22,7 +22,7 @@ Second trip (tap Clap)
 
 This page also **is** a specimen. Scroll to **Did this lesson land?** (or use [API docs](/api-docs)): a real clap and view API (Postgres ledger, Redis count cache and rate limits). Use it when you practice the Network tab.
 
-After this page you should be able to name the caller and the job, read one request in the Network tab, tell unit / integration / contract / end-to-end / load tests apart, name signals for a healthy API, and contrast this site’s Next `route.ts` BFF with a separate Nest (or similar) API process.
+The sections below name the caller and the job, walk one request in the Network tab, separate unit / integration / contract / end-to-end / load tests, name signals for a healthy API, and contrast this site’s Next `route.ts` BFF with a separate Nest (or similar) API process.
 
 Open **Optional details** for traces and payloads. Auth and TLS: [auth and identity](/learn/engineering/auth-identity). Schemas: [data and databases](/learn/engineering/data-and-databases). Cluster gateways: platform and Kubernetes lessons.
 
@@ -135,7 +135,7 @@ What does the work: validation (often **Zod** schemas in the same file), `auth()
 
 Why this shape fits **this** product: a handful of routes (comments, highlights, reactions, views, metrics, auth). One author. One deployable. A large separate API service with modules, controllers, and services pays off when the API *is* the product for many clients. Learn glue does not need that ceremony yet.
 
-The obvious move is to put the clap secret or the rate-limit decision only in browser JavaScript. The browser can be modified. Gatekeeping stays in `route.ts` on the server.
+The obvious move is to put the clap secret or the rate-limit decision only in browser JavaScript. Anyone who opens DevTools can change that script, so the door would open for forged taps. Keep those checks in `route.ts` on the server, where the visitor cannot edit them.
 
 if we later expose a public partner API with versioning and a sandbox, do we still keep it inside this Next app, or extract a service? Name the caller and the support burden before you name the framework.
 

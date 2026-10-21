@@ -737,7 +737,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
     nextLessonLabel: "Eng 13 · CDN, DNS, and the edge",
     readAgainHref: "/learn/engineering/platform-cloud#lesson-top",
     readAgainHint:
-      "Re-read accounts and projects, Terraform plan/apply/state, Secret Manager, and nip.io vs a real domain.",
+      "Re-read the Terraform beginner section (HCL, file flow, state/plan/apply, import) and the infrastructure-as-code practice lab (stages 1–5) until plan shows no changes.",
   },
   "engineering/helm-git-cicd": {
     lessonHeading: "Eng 14 · Helm, Git, and CI/CD",

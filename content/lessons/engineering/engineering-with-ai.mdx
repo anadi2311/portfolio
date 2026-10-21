@@ -26,7 +26,7 @@ Addy Osmani draws the same line ([Vibe coding is not the same as AI-assisted eng
 | Owner | Nobody | You. Always. |
 | Good for | Spikes, demos, learning | Anything that ships to users |
 
-<Key>You can outsource typing. You cannot outsource understanding.</Key> Karpathy’s line from Sequoia Ascent 2026: agents are fallible and stochastic. Speed without a quality bar ships vulnerabilities at agent speed.
+<Key>Agents can draft the code; you still own whether the change is correct, safe, and fit for the product.</Key> Karpathy’s line from Sequoia Ascent 2026: agents are fallible and stochastic. Speed without a quality bar ships vulnerabilities at agent speed.
 
 ## Where your value moves
 
@@ -77,7 +77,7 @@ Writing a short `CLAUDE.md` / `AGENTS.md` / Cursor rules file is part of enginee
 
 ## How strong teams run agents
 
-Six habits separate teams who get clean speed from agents from teams who get mess. They come from [Claude Code best practices](https://code.claude.com/docs/en/best-practices), Karpathy’s agentic framing, and Osmani’s production bar. Tools differ; the working loop stays the same.
+Six habits separate teams who get clean speed from agents from teams who get mess. They come from [Claude Code best practices](https://code.claude.com/docs/en/best-practices), Karpathy’s agentic framing, and Osmani’s production bar. Claude Code, Cursor, and Codex look different on the surface; the working loop below still applies.
 
 1. **Explore, then plan, then code.** Do not let the agent invent the problem. Read the relevant modules first, or force plan mode. Ask for a plan with the files it intends to touch, approve that plan, and only then let it implement.
 2. **Put standing rules in the repo.** Keep a root instruction file the agent loads every session: how to build, test, and lint, the map of packages in the repo, "never commit secrets," and house style. Keep it short and always true. Long procedures belong in skills or linked docs so they do not crowd the context window.

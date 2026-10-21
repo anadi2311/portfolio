@@ -10,7 +10,7 @@ Jordan Spec can clap a lesson on your laptop with `npm run dev`. Eng's machine h
 
 [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) already used **Docker Compose** for the analytics lab (many containers on one network). Here the main job is different: build **one image** for the Learn website. Compose stays in the picture for local multi-service testing. Running that image on a watched cluster is [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking).
 
-<Key>Image holds the app. Runtime holds the secrets. Cluster comes after the image works.</Key>
+<Key>Build the app into the image; inject secrets when the container starts; prove that image runs before you ask a cluster to watch it.</Key>
 
 ## Works on my machine, fails on yours
 

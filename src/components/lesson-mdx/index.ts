@@ -8,38 +8,50 @@ type LessonDiagrams = Record<string, ComponentType<any>>;
  * Keeps `mdx.tsx` light so Turbopack/webpack do not hold every lesson's SVG
  * modules in one graph (that was OOM'ing `next dev` on data-and-databases).
  */
+async function diagramsFrom(
+  loader: () => Promise<{
+    components?: LessonDiagrams;
+    default?: { components?: LessonDiagrams };
+  }>,
+): Promise<LessonDiagrams> {
+  const mod = await loader();
+  return mod.components ?? mod.default?.components ?? {};
+}
+
 export async function loadLessonDiagrams(
   slugPath: string,
 ): Promise<LessonDiagrams> {
   switch (slugPath) {
     case "engineering/data-and-databases":
-      return (await import("./data-and-databases")).components;
+      return diagramsFrom(() => import("./data-and-databases"));
     case "engineering/data-orchestration-and-bi":
-      return (await import("./data-orchestration-and-bi")).components;
+      return diagramsFrom(() => import("./data-orchestration-and-bi"));
     case "engineering/auth-identity":
-      return (await import("./auth-identity")).components;
+      return diagramsFrom(() => import("./auth-identity"));
     case "engineering/apis":
-      return (await import("./apis")).components;
+      return diagramsFrom(() => import("./apis"));
     case "engineering/cs-fundamentals":
-      return (await import("./cs-fundamentals")).components;
+      return diagramsFrom(() => import("./cs-fundamentals"));
     case "engineering/system-design":
-      return (await import("./system-design")).components;
+      return diagramsFrom(() => import("./system-design"));
     case "engineering/frontend":
-      return (await import("./frontend")).components;
+      return diagramsFrom(() => import("./frontend"));
     case "engineering/kubernetes-networking":
-      return (await import("./kubernetes-networking")).components;
+      return diagramsFrom(() => import("./kubernetes-networking"));
+    case "engineering/platform-cloud":
+      return diagramsFrom(() => import("./platform-cloud"));
     case "product/business-objective":
-      return (await import("./business-objective")).components;
+      return diagramsFrom(() => import("./business-objective"));
     case "product/design-vision-branding":
-      return (await import("./design-vision-branding")).components;
+      return diagramsFrom(() => import("./design-vision-branding"));
     case "product/experiments":
-      return (await import("./experiments")).components;
+      return diagramsFrom(() => import("./experiments"));
     case "product/how-pm-begins":
-      return (await import("./how-pm-begins")).components;
+      return diagramsFrom(() => import("./how-pm-begins"));
     case "product/mvp-weekly-scope":
-      return (await import("./mvp-weekly-scope")).components;
+      return diagramsFrom(() => import("./mvp-weekly-scope"));
     case "product/pricing-business-case":
-      return (await import("./pricing-business-case")).components;
+      return diagramsFrom(() => import("./pricing-business-case"));
     default:
       return {};
   }

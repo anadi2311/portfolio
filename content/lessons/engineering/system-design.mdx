@@ -59,7 +59,7 @@ That is a trust and support problem. Users forgive a slow day more than silent d
 | Software bug | Bad null check; bad deploy | Wrong totals; missing rows |
 | Human | Wrong table deleted; bad config | Instant outage or corruption |
 
-Reliable systems **expect** faults. They recover or degrade. Unreliable systems assume sunny weather.
+A reliable design assumes disks fail, deploys go bad, and humans mistype a delete. It recovers or degrades on purpose. A design that only works in sunny weather turns every fault into an outage.
 
 <TechDepth>
 
@@ -195,7 +195,7 @@ Ask before you design: what is the daily volume, and what is the shape of the pe
 
 ## Building blocks you will see on the whiteboard
 
-DS&A gave you maps, queues, and trees. System design places them across processes. The table is the tour. The sections after it are the decisions.
+[CS fundamentals](/learn/engineering/cs-fundamentals) covered maps, queues, and trees inside one process. System design places those same ideas across machines. The table below names the boxes you will see on a whiteboard; the sections after it cover the product decisions behind each box.
 
 | Box | What it does | Product stake |
 |---|---|---|
@@ -252,7 +252,7 @@ Sending email, generating an export, and fanning out notifications do not belong
 
 A near miss is using a shared pub-sub channel when you need exactly one worker to send one invoice email: two subscribers can both send it. Picture a ticket printer at a deli counter (queue) versus a bulletin board anyone can read (bus).
 
-Reliability shows up as retries and idempotency. Scalability shows up as adding more workers. Product craft is telling the user the job started instead of leaving them in silence. Event-driven architecture below is the bus-shaped cousin of this idea.
+Reliability on this path shows up as retries and idempotent workers so a double delivery does not send two invoices. Scalability shows up as adding more workers behind the same queue. Product craft is telling the user the job started instead of leaving them in silence. Event-driven architecture below is the bus-shaped cousin of this idea.
 
 **API boundaries.** When mobile and web share one backend, or a partner integrates, the **API** is the contract between them. The common styles differ in who can read the message and how much ceremony each call carries. REST sends JSON over HTTP with nouns you can read in a log. GraphQL lets the client name the fields it wants. Webhooks reverse the call: your system POSTs when something happens. For two services under your control that exchange tiny messages thousands of times a second, a named function call with a compiled schema often fits better than pastable JSON. That style is **gRPC**, usually packed with **Protocol Buffers**, often called **protobuf**: a shared schema compiled into compact bytes. Versioning and backwards compatibility are maintainability questions. Rate limits are scalability and fairness questions. [APIs](/learn/engineering/apis) is how you pick a style. [Auth and identity](/learn/engineering/auth-identity) covers who is allowed to call what.
 
@@ -405,7 +405,7 @@ which of the four forces is pushing us, load, latency, blast radius, or team thr
 
 Once you have more than one machine, you either copy the data, split the data, or both. Copying is **replication**. Splitting is **partitioning** (also called **sharding** when each piece lives on its own server). They solve different problems. Mixing them up is how a team buys a sharded cluster to fix a read spike that replicas would have handled.
 
-<Key>Replication copies the same data. Partitioning slices it.</Key>
+<Key>Replication keeps several copies of the same rows so more machines can serve reads. Partitioning (sharding) splits different rows onto different machines so one disk is not the whole dataset.</Key>
 
 <ReplicationVsPartitionDiagram />
 
@@ -670,7 +670,7 @@ who is the customer of this service, what do they do after a 500, and what would
 
 ## Running the design review
 
-Eight questions, in this order. Ask them out loud and the whiteboard fills itself in.
+Walk these eight questions in order. Answering them in sequence fills the whiteboard without jumping to fashion.
 
 1. What is the user job, and which metric proves it worked?
 2. What are the load parameters? "Lots of users" is not one.

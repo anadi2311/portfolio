@@ -54,6 +54,16 @@ const nextConfig: NextConfig = {
           "/learn/engineering/data-and-databases#clickhouse-the-analytics-store",
         permanent: true,
       },
+      {
+        source: "/learn/engineering/terraform",
+        destination: "/learn/engineering/platform-cloud",
+        permanent: true,
+      },
+      {
+        source: "/learn/engineering/platform-gcp",
+        destination: "/learn/engineering/platform-cloud",
+        permanent: true,
+      },
     ];
   },
 };

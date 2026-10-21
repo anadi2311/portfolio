@@ -62,14 +62,14 @@ export default async function LessonPage({ params }: PageProps) {
     );
   }
 
-  const MDX = page.data.body;
+  const { body: MDX, toc } = await page.data.load();
   const slugPath = slug.join("/");
   const quiz = getLessonQuiz(slugPath);
   const diagrams = await loadLessonDiagrams(slugPath);
 
   return (
     <LessonDocsShell
-      toc={withOutlineNumbers(page.data.toc ?? [])}
+      toc={withOutlineNumbers(toc ?? [])}
       full={page.data.full}
       quiz={quiz}
       reactionSlug={slugPath}

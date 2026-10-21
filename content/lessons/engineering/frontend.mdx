@@ -14,7 +14,7 @@ Open this site's home and you are looking at the product a person can point at: 
 
 ## What happens when you open a URL
 
-Before React and Figma, you need the trip every website takes. Type `https://…/learn/engineering/frontend` (or click a link). Here is the path in plain order.
+Type `https://…/learn/engineering/frontend` (or click a link). Every website still takes this trip before frameworks or design files matter:
 
 ```text
 You (browser)
@@ -327,7 +327,7 @@ A **design system** is tokens plus components in agreed states (default, hover, 
 
 **Figma** is where layout, type, color, and states get agreed. Eng maps Figma components to code components, often with shared names and tokens. [Vision, brand, and Figma](/learn/product/design-vision-branding) teaches that vocabulary. Without it, AI prompts collapse into “make it premium.”
 
-AI can scaffold HTML, React, motion, and hero video. It cannot invent your product feeling. Steal the *method* below, not the exact words.
+AI can scaffold HTML, React, motion, and hero video from a brief, but it cannot invent the product feeling your readers should recognize. Steal the *method* below, not the exact words.
 
 Name four things before any prompt: **feeling**, **first action**, **surfaces** (phone, tablet, desktop), **refusals** (no second Explore Learn CTA, no purple glow stack, no hover-only critical action).
 
@@ -477,11 +477,7 @@ Ship checklist: purpose (enter, feedback, or continuity), max weight on 4G, `pre
 | App bundle / CDN | Ships the file plus a small player runtime |
 | Browser | Player paints vectors each frame (play, reverse, seek) |
 
-You can scrub to a frame or change tempo without re-exporting a movie. What you still ship: instructions plus a runtime, not an H.264 clip.
-
-A muted MP4 is pixels in time. Lottie is a score the player performs.
-
-Picture sheet music versus a recording. The JSON is the score. The player is the musician.
+A muted MP4 is a finished recording of pixels over time. A Lottie file is instructions plus a small runtime, not an H.264 clip, so you can scrub, reverse, or change tempo without re-exporting a movie. Picture sheet music versus a finished recording: the JSON is the score, and the player is the musician.
 
 **.lottie (dotLottie)** is a zip package of that JSON plus a manifest, often much smaller than the raw JSON. Teams put `.lottie` on the critical path when weight matters, and keep the readable JSON in the repo for design review.
 

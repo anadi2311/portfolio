@@ -1,6 +1,6 @@
 import { LessonFigure } from "./LessonFigure";
 
-/** Vision → tokens → components → screens (lesson framework). */
+/** Vision → tokens → components → screens. */
 export function BrandStackDiagram() {
   return (
     <LessonFigure
@@ -8,7 +8,7 @@ export function BrandStackDiagram() {
       alt="Five steps from vision and principles through tokens and components to screens"
       width={2400}
       height={1200}
-      caption="Lesson framework: brand stack a head of design lays down from brief to screens."
+      caption="Brand stack a head of design lays down from brief to screens."
     />
   );
 }
@@ -66,7 +66,7 @@ export function LandingMotionDiagram() {
       alt="Four layers for landing pages plus a first-viewport sketch with brand headline CTA and visual"
       width={2400}
       height={1200}
-      caption="Lesson framework: structure and tokens before decoration; motion only for enter, feedback, continuity."
+      caption="Structure and tokens before decoration; motion only for enter, feedback, continuity."
     />
   );
 }

@@ -185,7 +185,7 @@ export function KindVsGkeKitchenDiagram() {
     <PaperFigure
       title="Practice kitchen and real kitchen"
       alt="Side by side: kind or k3s cluster on a laptop versus GKE or on-prem nodes running the same Portfolio image"
-      caption="Lesson framework: same Deployment labels on a laptop practice cluster and on GKE or company servers. Bigger machines, same cockpit."
+      caption="The same Deployment labels work on a laptop practice cluster and on GKE or company servers; only the machine size changes."
       viewBox="0 0 920 360"
     >
       <ArrowDefs />
@@ -203,7 +203,7 @@ export function KindVsGkeKitchenDiagram() {
       <Box x={560} y={100} w={260} h={60} label="GKE or on-prem" sub="many nodes (VMs)" highlight />
       <Box x={560} y={190} w={260} h={70} label="Portfolio Pods" sub="same Docker image" />
       <text x={460} y={330} textAnchor="middle" fill={INK} fontSize={14} fontFamily={DIAGRAM_FONT}>
-        Flight simulator on the left. Real aircraft on the right. Same instrument names.
+        Practice on the left; real traffic on the right. The object names stay the same.
       </text>
     </PaperFigure>
   );
@@ -215,7 +215,7 @@ export function ClusterRequestPathDiagram() {
     <PaperFigure
       title="Request path on a cluster"
       alt="Browser to Ingress load balancer to Service to Portfolio Pods to the database on a private path"
-      caption="Lesson framework: public front door, stable Service name, Pods running the image, database off the public internet."
+      caption="Readers hit a public front door; a stable Service name reaches Pods running the image; the database stays on a private path."
       viewBox="0 0 920 320"
     >
       <ArrowDefs />
@@ -243,7 +243,7 @@ export function DeploymentWatchDiagram() {
     <PaperFigure
       title="Deployment watches replica count"
       alt="Deployment declaration of two replicas creating and replacing Portfolio Pods on cluster nodes"
-      caption="Lesson framework: you set image and replica count; the control plane keeps that count true when a Pod dies."
+      caption="You set image and replica count; the control plane keeps that count true when a Pod dies."
       viewBox="0 0 920 340"
     >
       <ArrowDefs />
@@ -276,7 +276,7 @@ export function VpcPublicPrivateDiagram() {
     <PaperFigure
       title="Public front door, private neighborhood"
       alt="Internet reaching a load balancer while Portfolio Pods and the database stay inside a VPC private neighborhood"
-      caption="Lesson framework: VPC is the private neighborhood. Only the load balancer needs a public face for the website."
+      caption="The VPC is the private neighborhood for Pods and the database; only the load balancer needs a public address for the website."
       viewBox="0 0 920 360"
     >
       <ArrowDefs />
@@ -292,7 +292,7 @@ export function VpcPublicPrivateDiagram() {
       <Box x={510} y={110} w={140} h={60} label="Pods" sub="Portfolio" />
       <Box x={510} y={200} w={140} h={60} label="Database" sub="not public" />
       <text x={550} y={330} textAnchor="middle" fill={INK} fontSize={13} fontFamily={DIAGRAM_FONT}>
-        Strangers open the website. They do not get a direct socket to the database.
+        Readers can open the website; they should not get a direct socket to the database.
       </text>
     </PaperFigure>
   );
@@ -304,7 +304,7 @@ export function DevProdNamespaceDiagram() {
     <PaperFigure
       title="Dev and prod as separate drawers"
       alt="One cluster with dev and prod namespaces each holding Portfolio Deployment secrets and hostname"
-      caption="Lesson framework: same image SHA can roll to dev first; prod keeps its own secrets and hostname."
+      caption="Same image SHA can roll to dev first; prod keeps its own secrets and hostname."
       viewBox="0 0 920 340"
     >
       <rect width="920" height="340" fill={PAPER} />

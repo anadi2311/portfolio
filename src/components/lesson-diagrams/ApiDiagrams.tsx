@@ -1,6 +1,6 @@
 import { LessonFigure } from "./LessonFigure";
 
-/** Lesson framework: four API styles for the same waitlist job. */
+/** Four API styles for the same waitlist job. */
 export function ApiStylesDiagram() {
   return (
     <LessonFigure
@@ -8,12 +8,12 @@ export function ApiStylesDiagram() {
       alt="Four columns: REST, gRPC with protobuf, GraphQL, and webhooks, all serving waitlist join"
       width={2400}
       height={1200}
-      caption="Lesson framework: the same job, four contracts. Pick from the caller, not from fashion."
+      caption="The same job, four contracts. Pick from the caller, not from fashion."
     />
   );
 }
 
-/** Lesson framework: client to gateway to service to store. */
+/** Client to gateway to service to store. */
 export function ApiRequestPathDiagram() {
   return (
     <LessonFigure
@@ -21,12 +21,12 @@ export function ApiRequestPathDiagram() {
       alt="Five boxes in a row: Client, TLS and DNS, Gateway, API service, DB or cache, with arrows between them"
       width={2400}
       height={1200}
-      caption="Lesson framework: one click becomes a chain. Name which hop owns the p95 you promised."
+      caption="One click becomes a chain. Name which hop owns the p95 you promised."
     />
   );
 }
 
-/** Lesson framework: browser, CDN, and origin cache layers. */
+/** Browser, CDN, and origin cache layers. */
 export function ApiCacheFlowDiagram() {
   return (
     <LessonFigure
@@ -34,12 +34,12 @@ export function ApiCacheFlowDiagram() {
       alt="Browser cache, CDN edge cache, and origin API with hit and miss paths labeled"
       width={2400}
       height={1200}
-      caption="Lesson framework: Cache-Control decides freshness; ETag decides cheap revalidation."
+      caption="Cache-Control decides freshness; ETag decides cheap revalidation."
     />
   );
 }
 
-/** Lesson framework: token bucket rate limiting. */
+/** Token bucket rate limiting. */
 export function ApiRateLimitDiagram() {
   return (
     <LessonFigure
@@ -47,12 +47,12 @@ export function ApiRateLimitDiagram() {
       alt="Token bucket with refill arrow, spend arrow, and outcomes 200 versus 429 Retry-After"
       width={2400}
       height={1200}
-      caption="Lesson framework: burst is capacity; sustained rate is refill. Empty bucket returns 429."
+      caption="Burst capacity is how many tokens the bucket can hold; sustained rate is how fast tokens refill; an empty bucket returns 429."
     />
   );
 }
 
-/** Lesson framework: instrument, collect, visualize, alert. */
+/** Instrument, collect, visualize, alert. */
 export function ApiMonitoringPipelineDiagram() {
   return (
     <LessonFigure
@@ -60,12 +60,12 @@ export function ApiMonitoringPipelineDiagram() {
       alt="Four steps: Instrument, Collect with Prometheus, Visualize with Grafana, Alert on burn rate"
       width={2400}
       height={1200}
-      caption="Lesson framework: measure here; Prometheus and Grafana install details ship in a later observability section."
+      caption="Measure here; Prometheus and Grafana install details ship in a later observability section."
     />
   );
 }
 
-/** Lesson framework: annotated Network tab rows. */
+/** Annotated Network tab rows. */
 export function ApiNetworkTabDiagram() {
   return (
     <LessonFigure
@@ -73,7 +73,7 @@ export function ApiNetworkTabDiagram() {
       alt="Mock Network table with POST 201, GET 200, GET 304, and POST 429 rows"
       width={2400}
       height={1200}
-      caption="Lesson framework: status, time, and size tell the story before you open the JSON."
+      caption="Status, time, and size tell the story before you open the JSON."
     />
   );
 }

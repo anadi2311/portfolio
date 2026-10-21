@@ -205,7 +205,7 @@ export function AuthPasswordSwimlaneDiagram() {
     <SwimlaneFigure
       title="Password login swimlane"
       alt="Swimlane: Browser posts credentials to App; App queries DB and bcrypt-compares; App sets JWT cookie back to Browser"
-      caption="Lesson framework: password AuthN swimlane. Hash stays in the DB; only the comparison result crosses the trust boundary."
+      caption="Password AuthN swimlane. Hash stays in the DB; only the comparison result crosses the trust boundary."
     >
       <rect width="920" height="520" fill={PAPER} />
       <ActorHeader x={b - 80} label="Browser" />
@@ -250,7 +250,7 @@ export function AuthMagicLinkSwimlaneDiagram() {
     <SwimlaneFigure
       title="Magic link swimlane"
       alt="Swimlane: Browser submits email; App stores verification token and calls Resend; user clicks link; App consumes token and sets session"
-      caption="Lesson framework: magic-link swimlane. Inbox possession is the proof; the token is single-use."
+      caption="Magic-link swimlane. Inbox possession is the proof; the token is single-use."
       viewBox="0 0 920 560"
     >
       <rect width="920" height="560" fill={PAPER} />
@@ -297,7 +297,7 @@ export function AuthOauthSwimlaneDiagram() {
     <SwimlaneFigure
       title="OAuth authorization code swimlane"
       alt="Swimlane: Browser redirected to IdP; user consents; IdP returns code to App callback; App exchanges code for tokens with client secret"
-      caption="Lesson framework: OAuth 2.0 authorization code. The browser never holds the client secret; the server exchanges the code."
+      caption="OAuth 2.0 authorization code. The browser never holds the client secret; the server exchanges the code."
       viewBox="0 0 920 580"
     >
       <rect width="920" height="580" fill={PAPER} />
@@ -350,7 +350,7 @@ export function AuthTlsVsAppDiagram() {
     <SwimlaneFigure
       title="TLS vs application auth"
       alt="Two stacked boxes: TLS encrypts the wire; application AuthN and AuthZ decide who may act"
-      caption="Lesson framework: TLS seals the envelope; AuthN/AuthZ decide who opens which drawer."
+      caption="TLS seals the envelope; AuthN/AuthZ decide who opens which drawer."
       viewBox="0 0 920 360"
     >
       <rect width="920" height="360" fill={PAPER} />
@@ -589,7 +589,7 @@ export function AuthnAuthzDiagram() {
     <SwimlaneFigure
       title="AuthN versus AuthZ"
       alt="Two columns: Authentication proves identity; Authorization checks permission to save highlight"
-      caption="Lesson framework: AuthN answers who; AuthZ answers may they save this highlight."
+      caption="Authentication answers who Jordan is; authorization answers whether he may save this highlight."
       viewBox="0 0 920 400"
     >
       <rect width="920" height="400" fill={PAPER} />
@@ -710,7 +710,7 @@ export function AuthTlsHandshakeDiagram() {
     <SwimlaneFigure
       title="TLS on a login POST"
       alt="Four hops: browser, TLS tunnel, edge load balancer, app — password encrypted on the public hop"
-      caption="Lesson framework: café Wi-Fi sees ciphertext. The edge often terminates TLS; the app still must AuthN and AuthZ."
+      caption="Café Wi-Fi sees ciphertext. The edge often terminates TLS; the app still must AuthN and AuthZ."
       viewBox="0 0 920 280"
     >
       <rect width="920" height="280" fill={PAPER} />
@@ -780,7 +780,7 @@ export function AuthSessionRevokeDiagram() {
     <SwimlaneFigure
       title="JWT revoke with sessionVersion"
       alt="Two JWTs: old sessionVersion rejected after Sign out everywhere bumps the user row"
-      caption="Lesson framework: opaque DB sessions delete a row; JWT sessions here bump sessionVersion so old cookies fail."
+      caption="Opaque DB sessions delete a row; JWT sessions here bump sessionVersion so old cookies fail."
       viewBox="0 0 920 340"
     >
       <rect width="920" height="340" fill={PAPER} />
@@ -879,7 +879,7 @@ export function AuthBearerJwtDiagram() {
     <SwimlaneFigure
       title="Bearer token and JWT anatomy"
       alt="Phone sends Authorization Bearer header; JWT splits into header, payload with Jordan claims, and signature"
-      caption="Lesson framework: the Bearer string is the key. A JWT is one common shape of that key, with readable claims plus a signature."
+      caption="The Bearer string is the key. A JWT is one common shape of that key, with readable claims plus a signature."
       viewBox="0 0 920 620"
     >
       <rect width="920" height="620" fill={PAPER} />
@@ -1224,7 +1224,7 @@ export function AuthTokenStorageDiagram() {
     <SwimlaneFigure
       title="Where the bearer string lives"
       alt="Four boxes: HttpOnly cookie, mobile secure storage, localStorage XSS risk, and HTTPS vs café sniff"
-      caption="Lesson framework: TLS hides the hop. Storage choice decides whether JS, malware, or a laptop thief can reuse Jordan's proof."
+      caption="TLS hides the hop. Storage choice decides whether JS, malware, or a laptop thief can reuse Jordan's proof."
       viewBox="0 0 920 360"
     >
       <rect width="920" height="360" fill={PAPER} />

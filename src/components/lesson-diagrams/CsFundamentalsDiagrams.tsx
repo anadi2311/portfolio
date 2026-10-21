@@ -7,7 +7,7 @@ export function BigOGrowthDiagram() {
       alt="Sketch of Big-O growth curves for O of 1, log n, n, and n squared as input size grows"
       width={2400}
       height={1280}
-      caption="Lesson framework: Big-O is growth shape. Ask what n is at 10× scale."
+      caption="Big-O is growth shape. Ask what n is at 10× scale."
     />
   );
 }
@@ -19,7 +19,7 @@ export function StructureLookupDiagram() {
       alt="Array scan walking users versus hash map key to value lookup"
       width={2400}
       height={1280}
-      caption="Lesson framework: scanning a list is O(n); map lookup by id is O(1)."
+      caption="Scanning a list is O(n); map lookup by id is O(1)."
     />
   );
 }
@@ -31,7 +31,7 @@ export function FeatureToAlgorithmDiagram() {
       alt="Table mapping product features like popular lessons and search to algorithm families"
       width={2400}
       height={1280}
-      caption="Lesson framework: features imply sort, search, set, graph, or tree work underneath."
+      caption="Features imply sort, search, set, graph, or tree work underneath."
     />
   );
 }
@@ -43,7 +43,7 @@ export function PerformanceOutcomeDiagram() {
       alt="Flow from slow algorithm to latency or cost to drop-off to conversion or margin"
       width={2400}
       height={1280}
-      caption="Lesson framework: performance is a product scoreboard issue, not only an eng preference."
+      caption="Performance is a product scoreboard issue, not only an eng preference."
     />
   );
 }
@@ -55,7 +55,7 @@ export function QueueStackDiagram() {
       alt="Stack as last-in first-out undo actions beside queue as first-in first-out jobs"
       width={2400}
       height={1200}
-      caption="Lesson framework: stacks for undo and nesting; queues for fair background work."
+      caption="Stacks for undo and nesting; queues for fair background work."
     />
   );
 }
@@ -68,7 +68,7 @@ export function DsaPatternMapDiagram() {
       alt="Rows mapping requirement phrases to algorithm patterns and the features they power"
       width={2400}
       height={1400}
-      caption="Lesson framework: the phrasing of a requirement usually names the pattern underneath."
+      caption="The phrasing of a requirement usually names the pattern underneath."
     />
   );
 }
@@ -80,7 +80,7 @@ export function RecursionToDpDiagram() {
       alt="Recursion tree with repeated subproblems, then a memo table, then a bottom-up table"
       width={2400}
       height={1400}
-      caption="Lesson framework: memoisation and tabulation are the same idea with more discipline."
+      caption="Memoisation and tabulation are the same idea with more discipline."
     />
   );
 }
@@ -93,7 +93,7 @@ export function IndexVsScanDiagram() {
       alt="Full table scan walking rows versus index mapping email keys to row pointers"
       width={2400}
       height={1200}
-      caption="Kleppmann / lesson framework: indexes trade write cost for hot-path read speed."
+      caption="Kleppmann: indexes trade write cost for hot-path read speed."
     />
   );
 }

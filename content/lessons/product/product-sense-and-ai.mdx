@@ -66,7 +66,7 @@ Two failure modes wait on either side of a capable model. One is letting it deci
 
 ### Do not rubber-stamp the model
 
-Lincoln names a failure mode: the model proposes options, frames trade-offs, recommends one, and drafts the rationale. You approve. The slide looks fine, and you added no independent thought.
+Lincoln names a failure mode: the model proposes options, frames trade-offs, recommends one, and drafts the rationale. You click approve. The slide looks fine, and you added no independent thought.
 
 | Good habit | Bad habit |
 |---|---|
@@ -99,17 +99,17 @@ Everything above is about **you** using AI to do PM work. A different problem ap
 
 ### Failure modes and minimum viable quality
 
-Models are probabilistic. They hallucinate, drift, and fail in corners demos skip. Marily Nika, in [Building AI product sense, part 2](https://www.lennysnewsletter.com/p/building-ai-product-sense-part-2) on Lenny's Newsletter:
+Models are probabilistic: they hallucinate, drift, and fail in corners demos skip. Marily Nika, in [Building AI product sense, part 2](https://www.lennysnewsletter.com/p/building-ai-product-sense-part-2) on Lenny's Newsletter:
 
 1. **Map failure modes.** Where does the model break?
 2. **Define minimum viable quality (MVQ).** What is good enough to ship?
 3. **Design guardrails.** Fallbacks, human handoff, refusal rules, logging for review.
 
-You must tell a product bug from a model limitation. Users will not tell that apart, and neither will support. Know before the demo is public.
+You must tell a product bug from a model limitation before the demo is public. Users will not tell those apart, and neither will support.
 
 ### Evaluations before and after launch
 
-For instance, take the same support copilot the day before launch. Eng ships a new prompt. The demo still looks fluent. Three tickets that used to get correct drafts now invent a refund policy the company does not offer. Without a repeatable **evaluation** (a fixed set of cases you score the same way each time), the team only notices after customers reopen tickets.
+For instance, take the same support copilot the day before launch. Eng ships a new prompt, the demo still looks fluent, and three tickets that used to get correct drafts now invent a refund policy the company does not offer. Without a repeatable **evaluation** (a fixed set of cases you score the same way each time), the team only notices after customers reopen tickets.
 
 Build the eval from the customer promise, not from model vanity:
 

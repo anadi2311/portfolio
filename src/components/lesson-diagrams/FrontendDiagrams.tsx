@@ -1,6 +1,6 @@
 import { LessonFigure } from "./LessonFigure";
 
-/** Lesson framework: HTML / CSS / JS layers in the browser. */
+/** HTML / CSS / JS layers in the browser. */
 export function BrowserLayersDiagram() {
   return (
     <LessonFigure
@@ -8,12 +8,12 @@ export function BrowserLayersDiagram() {
       alt="Three stacked layers: Structure HTML, Look CSS highlighted, Behavior JavaScript, with an SSR note"
       width={2400}
       height={1200}
-      caption="Lesson framework: the browser still receives HTML, CSS, and JS. React is how many teams author the result."
+      caption="The browser still receives HTML, CSS, and JS. React is how many teams author the result."
     />
   );
 }
 
-/** Lesson framework: nested components with props, children, and hooks. */
+/** Nested components with props, children, and hooks. */
 export function ReactComponentTreeDiagram() {
   return (
     <LessonFigure
@@ -21,12 +21,12 @@ export function ReactComponentTreeDiagram() {
       alt="Nested page organism molecule atom boxes beside props inputs and state hooks callouts"
       width={2400}
       height={1200}
-      caption="Lesson framework: pages import molecules; atoms take props; state and hooks remember and talk outside after paint."
+      caption="Pages import molecules; atoms take props; state and hooks remember and talk outside after paint."
     />
   );
 }
 
-/** Lesson framework: design tools to eng motion paths. */
+/** Design tools to eng motion paths. */
 export function MotionPipelineDiagram() {
   return (
     <LessonFigure
@@ -34,7 +34,7 @@ export function MotionPipelineDiagram() {
       alt="Design tools exporting to CSS Framer, Lottie, Rive Spline, and Three.js WebGL"
       width={2400}
       height={1200}
-      caption="Lesson framework: motion is a pipeline. Name the budget before design picks the heaviest path."
+      caption="Motion is a pipeline. Name the budget before design picks the heaviest path."
     />
   );
 }

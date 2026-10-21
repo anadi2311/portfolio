@@ -111,7 +111,7 @@ Practice: open any product Figma (or this diagram), pick one row in Layers, and 
 
 ### The PM loop inside Figma
 
-Figma is a large product. Skip most of its features. Keep a short loop:
+Figma can swallow a week if you treat every panel as required. Skip most of its features for now and keep a short loop:
 
 | Do this | Skip (for now) |
 |---|---|
@@ -137,7 +137,7 @@ Picture a beachhead PM who lands on your waitlist page, decides whether to join,
 1. **Name the job and the beachhead** in one line (from the brief).
 2. **List steps** as boxes in order: land → choose → confirm → done.
 3. **Mark decisions** (diamonds or labeled forks): paid vs free, logged in vs guest, success vs error.
-4. **Add one unhappy path** per critical step (empty, fail, timeout). Happy-path-only flows lie.
+4. **Add one unhappy path** per critical step (empty, fail, timeout). A flow that only shows the happy path hides the states users hit first.
 5. **Stop at the scoreboard moment:** the behavior you measure in the experiment.
 
 Do this in FigJam, on a whiteboard, or as a numbered list in the PRD. Boxes and arrows beat prose. Engineers and designers can attack a flow; they cannot attack a vibe paragraph.
@@ -152,7 +152,7 @@ Today, if you have a real design system (tokens + components) and you can attach
 
 <Key>You can skip low-fi as a mandatory stage; you cannot skip agreement.</Key>
 
-Cheap high-fi creates a new failure mode: ten polished ideas before anyone agreed on the job. Shipping is no longer the scarce resource. **Choosing the right thing** is. Structure that still works:
+Cheap high-fi creates a new failure mode: ten polished ideas before anyone agreed on the job. Generating screens is cheap; agreeing on the job before you paint is still the scarce step. Structure that still works:
 
 | Gate | Agree on this before AI paints screens |
 |---|---|
@@ -168,7 +168,7 @@ Agent surfaces and headless product UIs (chat as the interface) belong with prod
 
 ## From tokens to UI
 
-Tokens alone are not a product. Components compose screens.
+Color and type tokens are not a product by themselves. Components built from those tokens are what you compose into screens.
 
 1. Define tokens (color, type, space)
 2. Build atoms (button, input, label)
@@ -178,9 +178,9 @@ Tokens alone are not a product. Components compose screens.
 
 <TokenToUiDiagram />
 
-Brad Frost's [*Atomic Design*](https://atomicdesign.bradfrost.com/) names that ladder. Ask: is this a one-off drawing, or a component we will reuse? One-offs create drift. Components enforce the brand.
+Brad Frost's [*Atomic Design*](https://atomicdesign.bradfrost.com/) names that ladder. Ask: is this a one-off drawing, or a component we will reuse? One-off drawings drift from the brand across screens; shared components keep the brand consistent.
 
-Handoff language for eng: default / hover / focus / disabled; empty and error copy; mobile vs desktop frames. Enough to talk. Not enough to replace design.
+Handoff language for eng covers default / hover / focus / disabled states, empty and error copy, and mobile vs desktop frames. That list is enough to have a clear review conversation. It is not enough to replace design craft.
 
 ## Landing pages and motion
 

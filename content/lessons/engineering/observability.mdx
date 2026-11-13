@@ -6,26 +6,28 @@ status: published
 order: 15
 ---
 
-Jordan Spec taps Clap and gets a spinner. Support asks whether that request failed. You-the-author ask whether tech lessons are finishing. Those are three desks. Mixing them into one spreadsheet is how teams ship a green dashboard and a broken product in the same week.
+Jordan taps Clap and gets a spinner. Support asks whether that request failed. You, the author, want to know whether tech lessons are finishing. Those are three questions for three different desks, and teams that answer all of them from one spreadsheet end up with a green dashboard and a broken product in the same week.
 
-[APIs](/learn/engineering/apis) already taught **what** to measure: route, status, latency, request ids. Two short names show up in every ops review. An **SLI** (service level indicator) is the number you watch (for example, share of clap POSTs that return success under 400ms). An **SLO** (service level objective) is the promise you write down for that number (for example, 99% of those POSTs meet the SLI over 30 days). This page covers **where** those signals live and how you chart and page on them. Product starts and finishes stay in Postgres ([data and databases](/learn/engineering/data-and-databases)). Warehouse copies for year-long scans live under [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store). Cluster scrape YAML lives with the platform and infra repo.
+[APIs](/learn/engineering/apis) already taught what to measure: the route, the status, the latency, and the request ids. Two short names show up in every operations review. A **service level indicator (SLI)** is the number you watch, for example the share of clap POSTs that return success in under 400 milliseconds. A **service level objective (SLO)** is the promise you write down for that number, for example that 99% of those POSTs meet the SLI over 30 days. This page covers where those signals live and how you chart them and page on them. Product starts and finishes stay in Postgres ([data and databases](/learn/engineering/data-and-databases)), and warehouse copies for year-long scans live under [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store). The YAML that tells a cluster what to scrape lives with the platform and infra repo.
 
-This page also **is** a specimen. Key Learn API routes emit structured JSON logs (for Loki), Prometheus metrics on `GET /api/metrics`, and optional Sentry errors when you set free-tier env vars. Grafana Cloud is the Neon-shaped host: managed Loki, Prometheus, and Grafana UI without running those boxes on your laptop.
+This page is also a specimen. Key Learn API routes emit structured JSON logs (for Loki), Prometheus metrics on `GET /api/metrics`, and optional Sentry errors when you set free-tier environment variables. Grafana Cloud plays the role for monitoring that Neon plays for Postgres: it hosts managed Loki, Prometheus, and the Grafana UI, so you do not run those servers on your laptop.
 
-<Key>When Jordan's clap hangs, Support pastes one request id into logs, eng charts rate and latency over time, and exceptions need a stack trace. Whether tech lessons are finishing still lives in Postgres product events, not in the ops chart.</Key>
+<Key>When Jordan's clap hangs, Support pastes one request id into logs, engineering charts the rate and latency over time, and an exception needs a stack trace. Whether tech lessons are finishing is still answered by Postgres product events, and the operations chart cannot answer it.</Key>
 
-## Why three desks beat one chart
+## Three desks, one clap
 
-Engineering can put every number in one tool. You own who gets lied to when the desks collapse.
+Engineering can put every number into one tool, and you own the question of who gets misled when the desks collapse into one.
 
-For instance, take Monday morning. You open Grafana. Clap API p95 looks fine. Finish rate on tech lessons is flat. Those facts do not contradict each other. One desk is ops health. The other is product activation. A third desk is Support pasting an `X-Request-Id` into Loki to see one failing POST.
+For instance, take a Monday morning. You open Grafana and see that the p95 latency on the clap API looks fine, which means 95% of requests finish faster than that number. The finish rate on tech lessons is flat. Those two facts do not contradict each other, because one belongs to operations health and the other to product activation. Support, meanwhile, is pasting an `X-Request-Id` into Loki to look at one failing POST. That makes three desks, and a fourth one holds the exceptions. The table below pairs each desk with its question and with the place this specimen stores the answer.
 
-| Desk | Question | Store on this specimen |
+| Desk | The question it answers | Where this specimen stores it |
 |---|---|---|
-| Product event | Did Jordan start or finish a lesson? | Postgres `lesson_start` / `lesson_finish` |
-| Log | What happened on this `request_id`? | JSON stdout → Loki (Grafana Cloud when configured) |
-| Metric | How many requests, errors, p95? | Prometheus in process → `/api/metrics` and/or remote write → Grafana |
-| Error | Where did the exception throw? | Sentry (when `SENTRY_DSN` is set) |
+| Product event | Did Jordan start or finish a lesson? | Postgres, in the `lesson_start` and `lesson_finish` events. |
+| Log | What happened on this one `request_id`? | JSON lines on stdout that go to Loki, hosted by Grafana Cloud when configured. |
+| Metric | How many requests came in, how many failed, and what is the p95 latency? | Prometheus in the app process, exposed at `/api/metrics` or pushed by remote write to Grafana. |
+| Error | Where did the exception get thrown? | Sentry, when `SENTRY_DSN` is set. |
+
+One clap POST can feed all four desks, each with a different question:
 
 ```text
 One clap POST can feed four desks (different questions):
@@ -46,68 +48,66 @@ One clap POST can feed four desks (different questions):
                               (stack if it threw)
 ```
 
-Pick which desk answers which review question before the meeting starts. A green API chart is not proof the wedge is working.
+Decide which desk answers which review question before the meeting starts, because a green API chart says nothing about whether the wedge is working. If Support has one request id, which desk do they open? If someone asks whether finishes are rising, which desk answers?
 
-if Support has one request id, which desk do they open? If you ask "are finishes rising?", which desk?
+## The four tools
 
-## The stack names
-
-Four products show up in every design review. They are tools for different jobs, not logos to collect.
+Four products come up in nearly every design review, and each does a different job.
 
 ### Prometheus
 
-**Prometheus** stores **metrics**: numbers over time. Counters (how many POSTs), histograms (latency buckets for p95). Something scrapes an HTTP endpoint (here `GET /api/metrics`) or you remote-write. You ask PromQL questions like "error rate on clap in the last five minutes." You do not look up one `request_id` here.
+**Prometheus** stores **metrics**, which are numbers over time. A counter records how many POSTs arrived, and a histogram sorts latencies into buckets so you can read off p95. Prometheus gets its data when something scrapes an HTTP endpoint (here `GET /api/metrics`) or when the app pushes by remote write. You then ask PromQL, its query language, a question such as "what was the error rate on clap in the last five minutes?" Prometheus keeps no record of any single `request_id`, so it cannot tell you what happened on one request.
 
 ### Loki
 
-**Loki** stores **logs**: lines of text with labels. This app writes one JSON object per instrumented request (`type: "api_request"`, route, status, latency, request id). Grafana Cloud Loki (or a local agent) ingests those lines. Support searches by `request_id`. Logs grow with traffic; keep them structured and short.
+**Loki** stores **logs**, which are lines of text with labels. This app writes one JSON object per instrumented request, carrying `type: "api_request"`, the route, the status, the latency, and the request id. Grafana Cloud Loki (or a local agent) ingests those lines, and Support searches them by `request_id`. Logs grow with traffic, so keep each line structured and short.
 
 ### Grafana
 
-**Grafana** is the **chart and alert UI**. It queries Prometheus, Loki, and later Sentry, Postgres, or ClickHouse, then draws panels and alert rules. Free Grafana Cloud is the classroom host: one login, Loki + Prometheus + dashboards, like Neon for Postgres.
+**Grafana** is the chart and alert interface. It queries Prometheus and Loki, and later Sentry, Postgres, or ClickHouse, then draws panels and evaluates alert rules. Free Grafana Cloud is the classroom host. You get one login for Loki, Prometheus, and dashboards, much as Neon gives you one login for Postgres.
 
 ### Sentry
 
-**Sentry** stores **exceptions** with stack traces and release tags. When a clap handler throws on a null field, eng opens the stack and release tag there; a Loki line with status `500` alone does not show that frame. Wire Sentry when you need that desk. Keep SLOs and product events on Prometheus and your analytics path; Sentry owns the exception desk.
+**Sentry** stores **exceptions** along with stack traces and release tags. Suppose a clap handler throws on a null field. Engineering opens the stack and the release tag in Sentry, and a Loki line that only says status `500` does not show that frame. Wire Sentry in when you need that desk. Your SLOs and product events stay on Prometheus and your analytics path, because Sentry owns the exception desk.
 
-| Tool | Holds | PM question it answers |
+| Tool | What it holds | The PM question it answers |
 |---|---|---|
-| Prometheus | Time series (RPS, errors, latency) | Is the clap path sick this hour? |
-| Loki | Log lines | What happened on this request id? |
-| Grafana | Dashboards and alert rules | Can we see and page on the promise? |
-| Sentry | Exceptions | Which stack broke for which release? |
+| Prometheus | Time series such as requests per second, errors, and latency. | Is the clap path unhealthy this hour? |
+| Loki | Log lines. | What happened on this request id? |
+| Grafana | Dashboards and alert rules. | Can we see the promise and page someone when it breaks? |
+| Sentry | Exceptions. | Which stack broke, and in which release? |
 
-which tool would you refuse to buy first if the budget only covers two?
+If the budget only covers two of these, which one would you refuse to buy first?
 
 ## Specimen: this site and Grafana Cloud
 
-The live path is small on purpose. You can earn self-hosted scrapers later.
+The live path is small on purpose, and self-hosted scrapers can wait until the team has earned them.
 
-1. A Learn API handler finishes (clap, view, start, finish, highlight, comment).
-2. The shared helper records **latency** and **status**, emits one **JSON log** line, and updates **Prometheus** counters/histograms in process memory.
-3. `GET /api/metrics` exposes those metrics in Prometheus text format (optional bearer token) for local checks or a later Alloy scrape.
-4. When Grafana Cloud Loki env vars are set, the helper **pushes** the log line to Loki.
-5. When Grafana Cloud Prometheus remote_write env vars are set, the process **pushes** a debounced metrics snapshot (same idea as Loki: outbound from your laptop).
-6. When `SENTRY_DSN` is set, unhandled server errors report to Sentry.
-7. You open Grafana Cloud Explore and chart routes.
+1. A Learn API handler finishes its work. This covers clap, view, start, finish, highlight, and comment.
+2. The shared helper records the **latency** and the **status**, emits one **JSON log** line, and updates the **Prometheus** counters and histograms in process memory.
+3. `GET /api/metrics` exposes those metrics in Prometheus text format, with an optional bearer token, for local checks or a later Alloy scrape.
+4. With the Grafana Cloud Loki environment variables set, the helper **pushes** the log line to Loki.
+5. With the Grafana Cloud Prometheus remote_write variables set, the process **pushes** a debounced snapshot of the metrics. "Debounced" means it waits a few seconds and batches changes into one push. This works like the Loki push, with the connection going outbound from your laptop.
+6. With `SENTRY_DSN` set, unhandled server errors report to Sentry.
+7. You open Grafana Cloud Explore and chart the routes.
 
-Env names live in `.env.template` (`GRAFANA_WRITE_TOKEN` / `GRAFANA_READ_TOKEN`, plus Loki/Prom URLs and instance ids, `SENTRY_DSN`, `METRICS_BEARER_TOKEN`). Same pattern as Neon and Upstash: secrets on the server, never in the browser bundle. Production still injects via Secret Manager → pod env ([data lesson](/learn/engineering/data-and-databases), platform later).
+The environment variable names live in `.env.template`: `GRAFANA_WRITE_TOKEN` and `GRAFANA_READ_TOKEN`, the Loki and Prometheus URLs with their instance ids, `SENTRY_DSN`, and `METRICS_BEARER_TOKEN`. The pattern matches Neon and Upstash, with secrets staying on the server and out of the browser bundle. Production injects them from Secret Manager into the pod environment, as described in the [data lesson](/learn/engineering/data-and-databases) and the later platform lessons.
 
-This classroom stops at the habit: emit logs and metrics from the app, push them to Grafana Cloud, and page on a named rule. Scraping every GKE pod with ServiceMonitor YAML, wiring Alertmanager Helm values, and frontend real-user monitoring belong to infra and platform once that habit is clear.
+This classroom stops at the habit: emit logs and metrics from the app, push them to Grafana Cloud, and page on a named rule. Scraping every GKE pod with ServiceMonitor YAML, wiring Alertmanager Helm values, and frontend real-user monitoring belong to the infra and platform lessons, once the habit is clear.
 
-**Product events stay in Postgres.** `lesson_start` and `lesson_finish` are not Prometheus counters of "HTTP 200." Finish rate is a product question. Chart it from SQL or a warehouse copy, not from API p95.
+Product events stay in Postgres. `lesson_start` and `lesson_finish` are product records, so they are not Prometheus counters of HTTP 200 responses. Finish rate is a product question, and you chart it from SQL or a warehouse copy and never from API p95.
 
-if Loki credentials are missing, do claps still work? (Yes. Ops push is best-effort.)
+If the Loki credentials are missing, do claps still work? They do, because the operations push is best-effort.
 
 ## How this site wires logs and metrics
 
-For instance, take Jordan tapping Clap. The browser calls `POST /api/lessons/…/reactions`. Postgres may insert a clap row. Separately, when the handler knows the HTTP status, it stamps ops signals. Those stamps are not the product scoreboard. They are the clerk writing "this sale took 40 ms and returned 201" so Support and Grafana can answer later.
+For instance, take Jordan tapping Clap. The browser calls `POST /api/lessons/…/reactions`, and Postgres may insert a clap row. Separately, once the handler knows the HTTP status, it stamps the operations signals. Those stamps do not form the product scoreboard. They work like a clerk writing "this sale took 40 ms and returned 201," so Support and Grafana can answer questions later.
 
-The path has four hops you can retell: stopwatch in the route → one shared helper → numbers in memory → push or scrape to Grafana Cloud.
+The path has four hops you can retell: a stopwatch in the route, one shared helper, numbers in memory, and then a push or a scrape to Grafana Cloud.
 
 ### The handler stamps the stopwatch
 
-The route notes `started` when the request arrives. After the clap work finishes (or fails), it calls `logApiRequest` with the route name, method, status, and elapsed milliseconds. Live file: `src/app/api/lessons/[track]/[lesson]/reactions/route.ts`.
+The route notes `started` when the request arrives. After the clap work finishes or fails, it calls `logApiRequest` with the route name, the method, the status, and the elapsed milliseconds. The live file is `src/app/api/lessons/[track]/[lesson]/reactions/route.ts`.
 
 ```ts
 const started = Date.now();
@@ -122,15 +122,15 @@ await logApiRequest({
 });
 ```
 
-Views, starts, finishes, highlights, and comments use the same stamp. You do not invent a second monitoring style per endpoint.
+Views, starts, finishes, highlights, and comments use the same stamp, so no endpoint needs its own monitoring style.
 
 ### One helper writes the log and ticks metrics
 
-`logApiRequest` in `src/lib/api/request-log.ts` does three jobs so every route stays thin:
+`logApiRequest` in `src/lib/api/request-log.ts` does three jobs, which keeps every route thin:
 
-1. Build one JSON object (timestamp, `request_id`, route, method, status, latency).
-2. Print that line (`console.info`) and, when env vars are set, **push** it to Loki.
-3. Call `recordHttpMetric` so Prometheus counters and histograms move.
+1. It builds one JSON object with the timestamp, `request_id`, route, method, status, and latency.
+2. It prints that line with `console.info` and, when the environment variables are set, **pushes** it to Loki.
+3. It calls `recordHttpMetric` so the Prometheus counters and histograms move.
 
 ```ts
 const line = JSON.stringify({
@@ -147,16 +147,16 @@ recordHttpMetric({ /* method, route, status, latencyMs */ });
 pushLogToLoki(line, { level: input.status >= 500 ? "error" : "info" });
 ```
 
-**Loki** is the log store: searchable lines with labels. Support pastes `request_id` and finds that JSON. If Loki URL/user or `GRAFANA_WRITE_TOKEN` are missing, the clap still succeeds. The push is best-effort (`src/lib/observability/loki.ts`).
+Loki is the log store, with searchable lines and labels. Support pastes a `request_id` and finds that JSON line. If the Loki URL or user or `GRAFANA_WRITE_TOKEN` is missing, the clap still succeeds, because the push is best-effort (`src/lib/observability/loki.ts`).
 
 ### Counters and histograms in memory
 
-**Prometheus** metrics are named numbers kept in the Node process (a **registry**), not Postgres rows. This specimen defines two instruments in `src/lib/observability/metrics.ts`:
+Prometheus metrics are named numbers kept in the Node process, in a structure called a **registry**, and they never become Postgres rows. This specimen defines two instruments in `src/lib/observability/metrics.ts`:
 
-- A **counter** (`portfolio_http_requests_total`) that only goes up: how many requests.
-- A **histogram** (`portfolio_http_request_duration_seconds`) that buckets durations so you can ask for p95 later.
+- A **counter** named `portfolio_http_requests_total` only goes up, and it records how many requests arrived.
+- A **histogram** named `portfolio_http_request_duration_seconds` sorts durations into buckets so you can ask for p95 later.
 
-**Labels** are dimensions on each series (`method`, `route`, `status`) so you can filter: only `POST` clap with status 429.
+**Labels** are dimensions attached to each series (`method`, `route`, `status`), and they let you filter down to, say, only `POST` clap requests with status 429.
 
 ```ts
 httpRequests().inc({ method, route, status: String(status) });
@@ -166,41 +166,38 @@ httpDuration().observe(
 );
 ```
 
-Until something reads them, the numbers live only in memory. Restart the server and the in-process totals reset. That is normal for this classroom shape.
+Until something reads them, the numbers live only in memory, and restarting the server resets the in-process totals. That behavior is normal for this classroom setup.
 
 ### From memory to Grafana Cloud
 
-Two exits, both taught here:
+The numbers leave the process by one of two exits, and this lesson teaches both.
 
-| Exit | Direction | When to use |
+| Exit | Direction | When to use it |
 |---|---|---|
-| `GET /api/metrics` | Something **pulls** (scrape) | You on localhost; later Alloy next to a public app |
-| Remote write | App **pushes** a snapshot | Laptop → Grafana Cloud when `GRAFANA_WRITE_TOKEN` + Prom URL/user are set |
+| `GET /api/metrics` | Something outside **pulls** the numbers, which is called a scrape. | You are on localhost, or a later Alloy agent sits next to a public app. |
+| Remote write | The app **pushes** a snapshot. | You are on a laptop sending to Grafana Cloud, with `GRAFANA_WRITE_TOKEN` and the Prometheus URL and user set. |
 
-After each `recordHttpMetric`, the app schedules a debounced remote write (`src/lib/observability/remote-write.ts`): wait a few seconds, package the registry, POST to the Prometheus remote-write URL with basic auth. Same outbound idea as Loki. Grafana Cloud cannot scrape your `localhost`, so remote write is what fills Prom charts from a laptop.
+After each `recordHttpMetric`, the app schedules a debounced remote write (`src/lib/observability/remote-write.ts`). It waits a few seconds, packages the registry, and POSTs it to the Prometheus remote-write URL with basic auth, the same outbound idea as Loki. Grafana Cloud cannot scrape your `localhost`, so remote write is what fills the Prometheus charts from a laptop.
 
-which line Support searches by id (log), and which instrument answers "how many clap POSTs in five minutes" (counter)?
+Support searches by id in the log line, and the counter answers "how many clap POSTs in five minutes."
+## Alerts and charts
 
-## Alerts versus charts
+A dashboard with no owner turns into wallpaper that nobody trusts, and an alert with no runbook pages people without telling them what to do next.
 
-A dashboard with no owner becomes wallpaper nobody trusts. An alert with no runbook pages people without telling them what to do next.
+For instance, take an engineer who adds a panel for the clap POST count. The panel looks good, and it pages nobody. Next week the error rate hits 20% for an hour overnight, and nobody wakes up. Jordan's claps fail with no one paged while the chart sits there. The chart existed, and the **alert** did not. An alert is a rule on error rate or SLO burn, a channel (Slack or PagerDuty later), and a human who knows whether to roll back.
 
-For instance, take eng adding a panel for clap POST count. Pretty. Nobody pages. Next week error rate hits 20% for an hour overnight. Nobody wakes. Jordan's claps fail silently. The chart existed. The **alert** did not: a rule on error rate or SLO burn, a channel (Slack/PagerDuty later), and a human who knows whether to roll back.
+Before you call an alert done, write four fields into the ticket:
 
-Write these four fields into the ticket before you call the alert done:
+- The signal, meaning which metric or log pattern triggers it, for example the 5xx rate on `POST …/reactions` over five minutes.
+- The threshold, meaning when it pages someone and when it only opens a ticket.
+- The owner, meaning who is on call for that path.
+- The user symptom, meaning what Jordan sees while the problem burns.
 
-- **Signal:** which metric or log pattern (for example, 5xx rate on `POST …/reactions` over five minutes)
-- **Threshold:** when it pages versus when it only opens a ticket
-- **Owner:** who is on call for that path
-- **User symptom:** what Jordan sees while it burns
-
-Grafana Cloud can host alert rules against Prometheus. Cluster Alertmanager → Slack is the later infra path. The PM still owns which routes earn an SLO and a page.
-
-name one signal that should page tonight, and one that should only email weekly.
+Grafana Cloud can host alert rules against Prometheus, and the cluster path of Alertmanager to Slack comes later in the infra lessons. The PM still owns which routes earn an SLO and a page. Name one signal that should page tonight and one that should only send a weekly email.
 
 ## What stays elsewhere
 
-Keep the fences clear so this lesson does not swallow the rail.
+This lesson stays inside its own fence. The table below sends each neighboring topic to the lesson that owns it.
 
 | Topic | Owner |
 |---|---|
@@ -214,24 +211,24 @@ Keep the fences clear so this lesson does not swallow the rail.
 
 | Mistake | What goes wrong |
 |---|---|
-| Treating API p95 as finish rate | Ops looks green while activation is flat |
-| Storing every request as a Postgres ops table forever | Login path shares disk with log growth; Loki exists for that job |
-| Buying Grafana with no Prometheus or Loki behind it | Empty panels; no desk to query |
-| Alerting on every blip | On-call burns out; real fires get muted |
-| Logging secrets or full PII in JSON lines | Support paste becomes a privacy incident |
-| Skipping request ids | Support cannot join a user report to one log line |
+| Treating API p95 as the finish rate | Operations looks green while activation stays flat. |
+| Storing every request as a Postgres operations table forever | The login path shares disk with log growth, and Loki exists to take that job. |
+| Buying Grafana with no Prometheus or Loki behind it | The panels stay empty because no desk sits behind them to query. |
+| Alerting on every blip | On-call engineers burn out, and the real fires get muted. |
+| Logging secrets or full personal data in JSON lines | The line Support pastes becomes a privacy incident. |
+| Skipping request ids | Support cannot join a user report to one log line. |
 
 ## Exercise
 
-1. Write Jordan's clap failure as three questions: product, log, metric. Name the desk for each.
-2. Paste an imaginary `X-Request-Id` into a sentence: which tool do you open first?
-3. Retell the four hops from clap POST to Grafana (stopwatch → helper → registry → push/scrape) without looking.
-4. Name the counter and the histogram this specimen uses, and what a label is for.
-5. Open `.env.template` and list which vars are the shared write token versus Loki/Prom instance ids.
-6. Sketch `GET /api/metrics` versus remote write: which direction is pull, which is push?
-7. Write one alert rule in plain English for clap POST (signal, threshold, owner, user symptom).
-8. Say why `lesson_finish` rows are not the same as HTTP 200 counts on `/finishes`.
-9. Name one thing this lesson refuses to teach (cluster ServiceMonitor) and which later home owns it.
+1. Write Jordan's clap failure as three questions, one for product, one for logs, and one for metrics. Name the desk for each.
+2. Paste an imaginary `X-Request-Id` into a sentence and say which tool you open first.
+3. Retell the four hops from clap POST to Grafana (stopwatch, helper, registry, push or scrape) without looking.
+4. Name the counter and the histogram this specimen uses, and say what a label is for.
+5. Open `.env.template` and list which variables are the shared write token and which are the Loki and Prometheus instance ids.
+6. Sketch `GET /api/metrics` next to remote write and mark which direction is pull and which is push.
+7. Write one alert rule in plain English for clap POST, with the signal, threshold, owner, and user symptom.
+8. Explain why `lesson_finish` rows are a different thing from HTTP 200 counts on `/finishes`.
+9. Name one thing this lesson leaves out (cluster ServiceMonitor) and the later lesson that owns it.
 
 ## Check
 
@@ -253,4 +250,4 @@ Keep the fences clear so this lesson does not swallow the rail.
 | Sentry | [Sentry docs](https://docs.sentry.io/) | Error tracking and releases |
 | Ship path | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | CI vs CD vs later scrape robots |
 
-Previous: [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd). Next: back to [Learn](/learn), or [APIs](/learn/engineering/apis) to revisit what to measure.
+Previous: [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Next: back to [Learn](/learn), or [APIs](/learn/engineering/apis) to revisit what to measure.

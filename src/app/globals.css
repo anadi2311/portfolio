@@ -111,7 +111,9 @@
 }
 
 /* The moon beat is night even when the lamp last left the page in daylight. */
-html[data-shore="night"] {
+/* :root.light outranks html[...], so match it here or day ink lands on the night panel. */
+:root[data-shore="night"],
+:root.light[data-shore="night"] {
   /* The footer sits on the night sea too, not on daylight paper. */
   --paper: #06101c;
   --paper-2: #0b1828;

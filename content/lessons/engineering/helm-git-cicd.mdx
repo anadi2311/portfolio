@@ -1,47 +1,70 @@
 ---
 title: "Helm, Git, and CI/CD"
-summary: "How a change gets from a ticket to live: enough Git for a PR, continuous integration and delivery, the test ladder, GitHub Actions on this repo, cron vs data pipelines, and where Helm and deploy robots fit, without a deep Git textbook."
+summary: "How a Learn fix moves from a pull request to practice, then to readers: Git nouns, live CI on this repo, Helm values stubs, and the same-image promote rule. Honest about what is wired today."
 audience: Both
 status: published
-order: 14
+order: 13
 ---
 
-Jordan Spec asks for a fix: highlight save returns **401** when it should not. Eng does not edit production by hand. They change code on a **branch**, open a **pull request**, let a robot check the change, get a human review, merge to **main**, and only then does a release path update what readers see. That path is **CI/CD**. This page stays on the pull-request path: enough Git to read a PR, what the robots are for, and which gates a PM decides before a merge is "done."
+Jordan tries to save a highlight. The page returns **401** (the server did not accept who he is). He files a ticket.
 
-[Data, databases, and pipelines](/learn/engineering/data-and-databases) already split **data** pipelines (nightly reports) from **CI/CD** (did this commit break login?). This page covers CI/CD. Images: [Docker](/learn/engineering/docker). Cluster rollouts: [Kubernetes](/learn/engineering/kubernetes-networking). Cloud accounts: [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
+Maya opens a **branch**, commits a fix, and opens a **pull request**. On this Portfolio repo a robot already runs lint and TypeScript. That robot is `.github/workflows/ci.yml`. A human reviews. Someone merges to **main**.
 
-This page also **is** a specimen. Open `.github/workflows/ci.yml` in this repository. On every pull request and every push to `main`, GitHub Actions runs lint and TypeScript. That is real CI. Full unit/E2E suites and a production deploy robot are the next jobs to earn; the classroom still teaches the ladder.
+That is as far as the **live** ship path goes today. The rest of this page teaches the **promote rule** you will use once a cluster exists: build one Docker **image** tagged with the git commit, put it on practice (`learn-dev`) first, let a person confirm highlight save on that URL, then move the **same** tag to readers (`learn-prod`).
 
-<Key>Continuous integration (CI) is the gate on the proposal: robots check that a change is safe to merge. Continuous delivery (CD) is the path that can put that merge in front of users. Neither replaces a clear acceptance check from the PM.</Key>
+<Key>CI checks the proposal before merge. Acceptance is a person on a URL. Promote moves one tested image tag, practice first.</Key>
 
-## Why ship robots are a product decision
+## Live today versus later
 
-Engineering picks GitHub Actions or another runner. You own blast radius and speed of learning.
+Treat the two columns as a checklist. A green CI check is not a running cluster.
 
-- **How fast you learn you were wrong.** A broken highlight save that sits for three days without a failing check is a product delay dressed as "eng is busy."
-- **What "done" means.** Merged to `main` is not the same as "Jordan can save a highlight on the URL we promised." Acceptance still needs a human on a preview or production URL.
-- **Who may break production.** Manual SSH deploys do not scale and do not leave an audit trail. Robots plus reviews scale and leave a trail.
-- **Cost of waiting.** Slow CI that takes forty minutes trains people to skip it. Fast, meaningful checks train people to trust the gate.
+| Piece | Status on this specimen |
+|---|---|
+| Git branch, pull request, merge | Live. You do this on GitHub. |
+| App CI: lint + TypeScript | Live in Portfolio `.github/workflows/ci.yml`. |
+| Infra CI: Terraform plan/apply | Live in [portfolio-infra](https://github.com/anadi2311/portfolio-infra) (platform floor from [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud)). |
+| Unit / browser tests on Actions | Not wired yet. |
+| Docker image build → GitHub Container Registry | Not wired yet. |
+| GKE cluster for Learn | Not created for this Helm path. Platform Terraform owns VPC and runner only. |
+| Helm chart templates + `helm upgrade` / Argo | **Stubs** in `portfolio-infra/charts/portfolio-web/` (namespaces and image knobs). No live install. |
+| Branded DNS / TLS at the edge | [CDN, DNS, and the edge](/learn/engineering/cdn-edge). |
 
-Track time from "bug filed" to "fix verified on a URL," and how often a merge reaches users without someone getting paged. Workflow logos in the README do not measure that.
+[Docker](/learn/engineering/docker) builds the image when that job exists. [Kubernetes](/learn/engineering/kubernetes-networking) is where Pods and namespaces live once a cluster exists. Here you learn the **robots and the promote rule**, not a finished cluster.
 
-if this check is red, may we still merge? If it is green, what have we *not* proved yet?
+## Why the ship path is a product decision
+
+Jordan's highlight save stays broken for three days. Lint stays green, because lint never opens a browser and clicks Save. Support hears from Jordan first. Readers lost learning time.
+
+Engineering picks GitHub Actions or another runner. You still own how long that wait lasts and how wide a bad merge spreads.
+
+Two different "done" signals get mixed:
+
+- **Merged to `main`** means Git accepted the commits.
+- **Jordan can save a highlight on the URL you promised** means a person opened that URL and checked.
+
+Only the second one closes the ticket. On this site today, that check is a preview URL or a local run. On the future cluster path, it is the practice install first.
+
+Maya can also copy files over SSH from a laptop. That leaves almost no audit trail and collapses when a second engineer joins. A pull request with review and robots leaves a trail.
+
+If CI takes forty minutes on every copy fix, people skip the Checks tab. Short jobs that catch real mistakes earn trust.
+
+May we merge while this check is red? If it is green, what have we still not proved?
 
 ## Enough Git to follow a change
 
-Five nouns and one path are enough to review a ship.
-
-For instance, take the highlight **401** bug. Eng creates a **branch** (a named line of work off `main`). They make **commits** (saved snapshots with messages). They open a **pull request** (PR): a proposal to copy those commits into `main`, with discussion and checks. A reviewer approves. Someone **merges**. `main` moves forward. That history is what Git stores.
+**Git** stores snapshots of the project on a laptop and on GitHub. Shared undo history for the whole codebase.
 
 | Word | Plain job |
 |---|---|
-| **Repository (repo)** | The project folder Git tracks (this Portfolio site) |
-| **Branch** | A parallel line of commits so work does not land on `main` half-finished |
-| **Commit** | A saved snapshot plus a message ("fix highlight 401 when session cookie present") |
-| **Pull request** | Ask to merge a branch; run CI; collect review |
-| **main** | The branch we treat as the source of releases (some teams say `master`; same idea) |
+| **Repository (repo)** | The project folder Git tracks (this Portfolio site, or `portfolio-infra`) |
+| **Branch** | A parallel line of commits so unfinished work stays off `main` |
+| **Commit** | One saved snapshot plus a message |
+| **Pull request (PR)** | Ask to merge a branch; run CI; collect review |
+| **main** | The branch releases come from |
 
-**Git** is the tool that stores those snapshots on your laptop and on GitHub. Think of it as a careful undo history for the whole project, shared with the team.
+For instance, take the highlight 401 again. Maya creates a branch off `main`, makes commits, and opens a PR. CI runs. A reviewer approves. Someone **merges**. `main` moves forward.
+
+<GitPrPathDiagram />
 
 ```text
 main  ──●──●──●──────────────────●──►  (releases come from here)
@@ -50,102 +73,34 @@ main  ──●──●──●───────────────�
               fix/highlight-401
 ```
 
-**Clone / pull / push** in one breath: copy the repo to a laptop (clone), download latest `main` (pull), upload your branch commits to GitHub (push). That is enough for this lesson.
+**Clone** copies the repo to a laptop. **Pull** downloads the latest `main`. **Push** uploads your branch commits to GitHub.
 
-Interactive rebase, bisect, and recovering deleted commits matter when history went sideways. PMs rarely need them in the review. This page stays on the PR path above.
+Interactive rebase and bisect help when history went sideways. A normal PR review almost never needs them. Stay on branch → PR → merge.
 
-which branch will production track, and who is allowed to merge to it?
+## Continuous integration on this repo
 
-## CI, CD, and the nightly cron
+**Continuous integration (CI)** runs on every proposed change (usually every PR). It asks whether the branch already breaks the repo's rules.
 
-Three robots, three jobs. Mixing them is how teams "set up Actions" and still ship broken login.
+For instance, take a PR that renames a column in code and forgets the TypeScript type. CI runs the TypeScript compiler (`tsc`) and fails before a reviewer spends twenty minutes on the wrong diff.
 
-### Continuous integration
+**GitHub Actions** is GitHub's hosted robot. A **workflow** is a YAML file under `.github/workflows/`. A **job** is a set of steps on a virtual machine.
 
-**CI** runs on every proposed change (usually every PR). It answers: "If we merge this, do we already know it is broken?"
-
-For instance, take a PR that renames a Drizzle column but forgets the TypeScript type. CI runs `tsc` and fails before a reviewer spends twenty minutes. That is integration in the narrow sense: the change integrates with the codebase's rules *before* it hits `main`.
-
-CI is a **gate on the proposal**, not a proof that users are happy. Lint and types catch whole classes of mistakes. They do not click "Save highlight" in Chrome.
-
-### Continuous delivery and deployment
-
-**CD** is what happens after merge (or on a release tag). **Continuous delivery** means `main` is always in a releasable state and a human (or a click) promotes it. **Continuous deployment** means every green merge goes live without a manual gate. Pick the word your team means; write down who can press the button for money paths.
-
-For instance, take a preview URL on Vercel for each PR. The PM checks "highlight saves" there (acceptance). After merge, a deploy job updates production. That deploy path is CD. A green lint job alone never updates what Jordan sees.
-
-If CD is automatic and CI is thin, every merge is a production bet. Pair automatic deploy with stronger checks and a rollback story you can say in one sentence.
-
-### Cron versus CI
-
-A **cron** workflow wakes on a clock (`0 9 * * *` = 09:00 UTC daily). Teams use it to kick a nightly SQL aggregate or ping a health URL.
-
-For instance, take the author email "highlights per lesson yesterday" from the [data lesson](/learn/engineering/data-and-databases). A GitHub Actions cron can *start* that job. The freshness promise and the transform still belong to data engineering. CI still belongs to "did this PR break lint?" Same Actions product; different triggers and different failure owners.
-
-A red cron at 09:05 should page the person who owns the report, not the designer who opened a CSS PR at 09:06. Split workflows so the Checks tab tells the truth about blame.
-
-<ProductDecisions intro="Use these cards when you wire robots to the merge line. Each one names where the choice shows up, when to prefer it, and when to leave it alone.">
-
-<ProductDecision title="CI on every pull request">
-
-- **Used in:** GitHub Actions (or similar) that run lint, typecheck, tests, and image build on each PR before merge to `main`.
-- **Prefer when:** more than one person merges and a regression hurts readers or burns a deploy. A red check on the PR is cheaper than a red site after merge.
-- **Avoid when:** the only workflow is a forty-minute warehouse job that blocks unrelated Learn PRs. Split jobs and owners so a dbt failure does not stop a copy fix.
-
-</ProductDecision>
-<ProductDecision title="Preview deploys">
-
-- **Used in:** a temporary URL (or kind/staging hostname) that runs the PR’s image so acceptance is a click, not a green check alone.
-- **Prefer when:** design, PM, or QA must see the real page and Network tab before merge. “Tests passed” does not prove the clap button still works in a browser.
-- **Avoid when:** every tiny docs PR pays for a full preview environment you never open. Reserve previews for changes that need a human URL.
-
-</ProductDecision>
-<ProductDecision title="Split workflows by job">
-
-- **Used in:** separate pipelines for app CI, image publish, and long analytics or warehouse jobs.
-- **Prefer when:** a failure in one domain must not block merges in another. App PR gates stay fast; warehouse jobs run on their own schedule and owners.
-- **Avoid when:** one mega-workflow both gates every PR and runs a forty-minute job. A flake there freezes the whole merge queue.
-
-</ProductDecision>
-</ProductDecisions>
-
-## The test ladder
-
-Robots only catch what you taught them to catch. Name four rungs so "tests passed" means something.
-
-| Rung | What it proves | Who owns it | Specimen note |
-|---|---|---|---|
-| **Unit** | One function behaves (password rules, pure helpers) | Eng | Add when the function is worth locking |
-| **Integration** | Two pieces together (route + DB, Auth.js + session) | Eng | Often needs a test DB or PGlite |
-| **End-to-end (E2E)** | A browser clicks the real flow | Eng | Playwright/Cypress-style; slower, fewer |
-| **Acceptance** | The ticket's promise is true on a URL | **PM** (or design partner) with eng support | "Highlight saves and shows on /account/highlights" |
-
-For instance, take Jordan's bug. Unit tests will not catch a wrong cookie flag. An E2E that signs in and saves a highlight might. Acceptance is you opening the preview URL and confirming the save without reading the diff.
-
-This repo's Actions workflow today runs **lint** and **TypeScript** (`npm run lint`, `npx tsc --noEmit`). That is a real gate on the proposal. Unit and E2E jobs still wait to be earned; when eng adds them, they hang on the same Actions workflow. The PM still owns acceptance on preview or prod.
-
-which rung would have caught the last incident, and which rung are we pretending green CI replaces?
-
-## Specimen: GitHub Actions on this site
-
-GitHub Actions is GitHub's hosted robot. A **workflow** is a YAML file under `.github/workflows/`. A **job** is a set of steps on a virtual machine. A **step** is one command or reusable action.
-
-This repo ships `.github/workflows/ci.yml`. Walk it like a Network tab for deploys.
+This Portfolio repo ships `.github/workflows/ci.yml`.
 
 **When it runs**
 
-- Every **pull_request** (someone opened or updated a PR)
-- Every **push** to **main**
+- Every pull request
+- Every push to `main`
 
-**What it does**
+**What it does after checkout**
 
-1. Check out the repository code.
-2. Install Node.js 22 and npm dependencies (`npm ci`).
-3. Run ESLint (`npm run lint`).
-4. Run the TypeScript compiler with no emit (`npx tsc --noEmit`).
+1. Install Node.js 22 and dependencies (`npm ci`)
+2. Run ESLint (`npm run lint`)
+3. Run TypeScript with no emit (`npx tsc --noEmit`)
 
-**What green means today:** the branch did not introduce lint or type errors under that Node version.  
-**What green does not mean:** highlight save works in a browser; Redis is configured; Neon migrations applied; production is healthy.
+**Green today means:** this branch introduced no lint or type errors under that Node version.
+
+**Green today does not mean:** highlight save works in a browser, Redis or Neon are healthy, or `learn-prod` runs a new image (no image job yet).
 
 ```yaml
 # Shape of .github/workflows/ci.yml (abbreviated)
@@ -168,90 +123,284 @@ jobs:
       - run: npx tsc --noEmit
 ```
 
-Open a PR on this repo and watch the **Checks** tab. Red blocks merge if branch protection requires it. That protection is a product policy: eng configures GitHub; you decide whether "must be green" is non-negotiable for `main`.
+Open a PR and watch the **Checks** tab. Red can block merge when branch protection requires green checks. Eng configures GitHub; you decide whether green is non-negotiable for `main`.
+
+App CI (this file) and infra CI (`portfolio-infra` Terraform workflows) are separate. A red Terraform plan should not block a Learn copy fix. A red lint should not block an infra IAM change unless you wire them together on purpose.
+
+**Continuous delivery** and **continuous deployment** both shorten to **CD**. They cover what happens after merge. With continuous delivery, `main` stays releasable and a human or a click promotes the build. With continuous deployment, every green merge goes live with no manual gate. Write down which meaning your team uses.
+
+A **cron** workflow wakes on a clock (for example `0 9 * * *` = 09:00 UTC daily). Teams use it for a nightly report. That is not CI. A red cron should page the report owner, not the designer who opened a CSS PR.
+
+The **test ladder** ranks what green proves:
+
+| Rung | What it proves | Who owns it | On this site today |
+|---|---|---|---|
+| **Unit** | One function behaves | Eng | Not on Actions yet |
+| **Integration** | Two pieces together (route + database) | Eng | Not on Actions yet |
+| **End-to-end (E2E)** | A browser clicks the real flow | Eng | Not on Actions yet |
+| **Acceptance** | The ticket's promise is true on a URL | **PM** (with eng support) | You open a URL and check |
+
+Lint and types catch whole classes of mistakes. They never click Save highlight. Acceptance still closes the ticket.
 
 <TechDepth>
 
-**Concurrency.** This workflow cancels in-progress runs on the same ref when a newer push arrives. That saves minutes when someone force-pushes a fix.
+This workflow cancels in-progress runs on the same ref when a newer push arrives.
 
-**npm ci vs npm install.** `ci` installs from the lockfile exactly; preferred in robots so two runs get the same tree.
+`npm ci` installs from the lockfile exactly. Prefer it in CI over `npm install`.
 
-**Secrets.** Deploy tokens and `DATABASE_URL` for a staging job belong in GitHub **Secrets** or the host's secret store (for example Google Secret Manager into the pod as env vars), never in the YAML committed to git. The app still reads env var names; only the inject path changes.
-
-**Matrix / multiple jobs.** Larger repos split lint, unit, and E2E into parallel jobs. Failures should name the job so Support can say "E2E red" not "CI red."
+Deploy tokens and staging `DATABASE_URL` belong in GitHub Secrets or Secret Manager, not in committed YAML.
 
 </TechDepth>
 
-## From ticket to live URL
+## Soft wall: two installs when a cluster exists
 
-CI is one hop. The full path this curriculum maps:
+[Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud) left you a **soft wall** platform: one GCP project, one VPC, Terraform under `envs/platform`. App practice and app readers are meant to share **one GKE cluster** later, as two **installs**:
 
-1. **Ticket with acceptance.** "Highlight saves and appears on /account/highlights while signed in."
-2. **Feature branch + PR.** CI runs (this lesson's specimen).
-3. **Preview or dev URL.** PM checks acceptance (Vercel preview is a common shape; platform lesson owns domain craft).
-4. **Merge to main.** Release candidate.
-5. **Build an image.** [Docker](/learn/engineering/docker) packages the app.
-6. **Registry.** Image lands in GHCR (GitHub Container Registry) or similar.
-7. **Cluster sync.** [Argo CD](https://argo-cd.readthedocs.io/) (or host deploy) pulls the new image onto [GKE](/learn/engineering/kubernetes-networking).
-8. **DNS / edge.** Readers hit the load balancer; [CDN, DNS, and the edge](/learn/engineering/cdn-edge) owns the public name (Cloudflare specimen).
+```text
+One GKE (soft wall)  # not created for Helm yet
+  namespace learn-dev   ← practice; safe to break
+  namespace learn-prod  ← readers; update after acceptance
+```
 
-This Portfolio MVP may ship to a simpler host first (for example Vercel production from `main`) while the GKE path stays the teaching specimen for later. The PM still decides which URL is canonical, who verifies acceptance, and what rollback means (redeploy previous image or revert the merge).
+An **install** means a Kubernetes **namespace**, a Helm **values** file, its own database URL and secret ids, and its own hostname (nip.io or load balancer IP until branded DNS exists).
 
-**Helm** is a package manager for Kubernetes: charts that describe deployments, services, and config as versioned templates. Teams use Helm so "install Learn" is not a pile of one-off `kubectl` YAML. CI makes sense without a Helm chart. When the cluster path is live, Helm (or plain manifests) sits next to the image tag CD promotes. Chart authoring lives with Kubernetes practice; green PR checks do not wait on it.
+Terraform owns the shared floor (VPC, runner, secret slots). Helm (or Argo) will own the app installs. Platform Terraform does **not** create Learn pods today.
 
-**Still to teach (CD specimen).** Full classroom for these bullets ships when the cluster and domains exist. Until then, treat them as the CD half of this map:
+A **hard wall** (second GCP project) is the company option taught in platform-cloud. Free-credit labs stay soft wall.
 
-- Build image on green `main` → **push registry** (GHCR) with tag = git SHA
-- Auto (or one-click) deploy that SHA to **dev** (`dev.portfolio.app` or equivalent)
-- PM **acceptance** on dev (highlight save, clap, login), not only green CI
-- **Promote the same SHA** to **prod** (`portfolio.app`); do not rebuild “for production”
-- Separate GitHub Secrets / Secret Manager paths per env; never one shared prod DB for dev traffic
-- Who may press promote; rollback = redeploy previous SHA on prod
-- Optional: richer CI ladder (unit / integration / E2E) on the same Actions workflow (LATER)
-- Wire to [Kubernetes](/learn/engineering/kubernetes-networking), [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud), and [CDN, DNS, and the edge](/learn/engineering/cdn-edge) for namespaces, cloud accounts, and DNS
+<EnvToolsConnectDiagram />
 
-after merge, what is the first URL a human opens, and how do we roll back if that URL is wrong?
+## What Helm is
 
-## Operating CI/CD
+**Helm** is a package manager for Kubernetes. A **chart** is a folder of templates (Deployment, Service, and similar) plus default values. You render the chart with a **values** file so the same templates can describe practice and readers without copying YAML by hand.
 
-**Branch protection.** Require PR reviews and green CI on `main`. Exceptions ("admin bypass") should be rare and logged.
+| Piece | What it is | Where in this specimen |
+|---|---|---|
+| **Chart** | Templates + `Chart.yaml` | `portfolio-infra/charts/portfolio-web/` |
+| **values-dev.yaml** | Knobs for practice | `namespace: learn-dev`, image tag |
+| **values-prod.yaml** | Knobs for readers | `namespace: learn-prod`, image tag |
+| **Release** | One installed copy of a chart in a cluster | Appears when someone runs `helm upgrade` or Argo sync. **Not live yet.** |
 
-**Flaky tests.** An E2E that fails one in five runs trains the team to re-run until green. Fix or quarantine; do not normalize gamble merges.
+Today the chart is a **stub**: the files name namespaces and image knobs. Full Deployment templates land when the cluster path is live. The promote rule stays the same either way: same image tag, practice first.
 
-**Secret rotation.** A leaked `GITHUB_TOKEN` or deploy key is an incident. Rotate; audit workflow logs.
+<HelmChartValuesDiagram />
 
-**Who pages for red CI on main.** After merge, a red push to `main` means the release line is sick. Own that like a prod alert if CD deploys automatically.
+```yaml
+# values-dev.yaml (specimen stub)
+namespace: learn-dev
+replicaCount: 1
+image:
+  repository: ghcr.io/anadi2311/portfolio
+  tag: "replace-me"
+```
 
-**Cron failures.** A red nightly data job pages the data owner, not the person who opened a UI PR that morning. Split workflows so blame is obvious.
+```yaml
+# values-prod.yaml (specimen stub)
+namespace: learn-prod
+replicaCount: 1
+image:
+  repository: ghcr.io/anadi2311/portfolio
+  tag: "replace-me"
+```
+
+Both files point at the same image repository. On promote you set the **tag** on prod to the SHA you already ran on dev. Namespace and secrets stay different.
+
+Contrast: `kubectl apply -f deployment.yaml` pastes one whole object. Helm keeps one template and two shopping lists.
+
+<TechDepth>
+
+A chart template might look like this (abbreviated). `{{ .Values… }}` is Helm's fill-in-the-blank.
+
+```yaml
+# templates/deployment.yaml (shape; not fully shipped in the stub yet)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portfolio-web
+  namespace: {{ .Values.namespace }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  template:
+    spec:
+      containers:
+        - name: web
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          envFrom:
+            - secretRef:
+                name: portfolio-web-env
+```
+
+**Argo CD** watches git and keeps the cluster matching the charts. **GitOps** means the desired install lives in git. You can also run `helm upgrade` from Actions. Same product rule either way.
+
+</TechDepth>
+
+## Same image tag from practice to readers
+
+[Docker](/learn/engineering/docker) builds an **image**. A **registry** stores images so a cluster can pull them. **GitHub Container Registry (GHCR)** sits next to GitHub Actions (`ghcr.io/…`).
+
+Teams that promote safely often set the image **tag** to the git commit SHA (example: `a1b2c3d`). Avoid promoting on `latest`; that name drifts.
+
+```text
+# Future job shape (not wired on Actions yet)
+docker build -t ghcr.io/anadi2311/portfolio:a1b2c3d .
+docker push ghcr.io/anadi2311/portfolio:a1b2c3d
+```
+
+For instance, take Maya after the highlight fix merges and CI is green. When the deploy path exists, a build pushes `…/portfolio:a1b2c3d`. A robot sets `values-dev.yaml` to that tag and syncs **learn-dev**. Maya opens the practice URL and confirms highlight save. Someone then sets `values-prod.yaml` to the **same** `a1b2c3d` and syncs **learn-prod**.
+
+<PromotePathDiagram />
+
+```text
+1. Ticket with acceptance criteria
+2. Branch + PR → CI (lint / tsc today)
+3. Merge to main
+4. Build + push image tagged with git SHA     ← later
+5. Helm/Argo: learn-dev gets that SHA         ← later
+6. Human acceptance on practice URL
+7. Helm/Argo: learn-prod gets the same SHA    ← later
+8. Rollback = redeploy previous SHA on learn-prod
+```
+
+Both installs stay up. Promote updates the prod values tag. Deleting learn-dev is not how you create prod. Rebuilding a second image "for production" ships bits nobody accepted on practice.
+
+Until GKE exists, this Portfolio site may still reach readers from a simpler host (for example Vercel from `main`). The soft-wall path above is the teaching target, not a claim that pods are running in GCP today.
+
+## Secrets into the pod
+
+The Next app reads `DATABASE_URL` and `AUTH_SECRET` from the process environment. On a laptop those often come from `.env.local`. On a cluster they must not sit in the Docker image or in a committed values file.
+
+**Google Secret Manager** holds the values. Terraform may create the **slot** ([platform-cloud](/learn/engineering/platform-cloud)). **External Secrets Operator** copies a value into a Kubernetes Secret. The Pod mounts it with `envFrom`.
+
+```text
+Secret Manager → External Secrets → Kubernetes Secret → Pod env
+```
+
+Practice and readers get **different** secret ids on a soft wall. A bad migration against the practice Neon URL must not wipe reader rows. Keep Neon strings out of git and out of chat. Full External Secrets YAML is still to harden in `portfolio-infra`. In review, confirm each install has its own database and that secret values never appear in a PR diff.
+
+## Practice lab: read the robots and the stubs
+
+This lab is reading and sketching. You need the Portfolio repo and, for the stubs, **portfolio-infra**.
+
+### Open the app CI workflow
+
+```bash
+cd Portfolio
+sed -n '1,80p' .github/workflows/ci.yml
+```
+
+Write three lines in your notes: when it runs, which steps run after checkout, and one thing green leaves unproved.
+
+### Watch Checks on a PR
+
+On GitHub, open a recent pull request (or a tiny docs PR). Find the **Checks** tab. Note the job name, green or red, and duration.
+
+### Read the chart stubs
+
+```bash
+cd portfolio-infra
+cat charts/portfolio-web/Chart.yaml
+cat charts/portfolio-web/values-dev.yaml
+cat charts/portfolio-web/values-prod.yaml
+```
+
+Namespaces differ. Image repository matches. Tags are placeholders until a build job writes SHAs.
+
+### Sketch one promote
+
+On paper, pick a fake SHA `deadbeef`. Write the `image.tag` line for values-dev after deploy, the acceptance sentence Maya checks, and the values-prod line after promote. Both tags must be `deadbeef`.
+
+### Optional: infra Actions
+
+Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** exists for `envs/platform`. That robot owns the VPC floor, not the Learn image tag.
+
+## What the PM owns
+
+<ProductDecisions intro="Use these cards when you wire robots to the merge line and the soft-wall promote path.">
+
+<ProductDecision title="CI on every pull request">
+
+- **Used in:** GitHub Actions (or similar) that run lint, typecheck, tests, and later image build on each PR before merge to `main`.
+- **Prefer when:** more than one person merges and a regression hurts readers. A red check on the PR is cheaper than a red site after merge.
+- **Avoid when:** the only workflow is a forty-minute warehouse job that blocks unrelated Learn PRs. Split jobs and owners.
+
+</ProductDecision>
+<ProductDecision title="Preview or practice URL before calling the ticket done">
+
+- **Used in:** Vercel preview per PR, or learn-dev after merge, so acceptance is a click.
+- **Prefer when:** someone must see the real page. Green lint does not prove Save highlight works.
+- **Avoid when:** every tiny docs PR pays for a preview environment nobody opens.
+
+</ProductDecision>
+<ProductDecision title="Split workflows by job">
+
+- **Used in:** separate pipelines for app CI, image publish, Terraform, and long analytics jobs.
+- **Prefer when:** a failure in one domain must not block merges in another.
+- **Avoid when:** one mega-workflow gates every PR and also runs a forty-minute job.
+
+</ProductDecision>
+<ProductDecision title="Soft-wall promote with the same image SHA">
+
+- **Used in:** learn-dev then learn-prod on one GKE; values-dev / values-prod in portfolio-infra.
+- **Prefer when:** you need practice and readers without a second cluster bill.
+- **Avoid when:** auditors require a second GCP project, or you still share one Neon URL across installs.
+
+</ProductDecision>
+<ProductDecision title="Helm chart plus values per install">
+
+- **Used in:** packaging Kubernetes YAML for Learn; bumping image tags per namespace.
+- **Prefer when:** more than one install shares templates.
+- **Avoid when:** a one-hour sandbox will never be recreated and a single `kubectl apply` already ends the experiment.
+
+</ProductDecision>
+<ProductDecision title="Secrets out of git and out of the image">
+
+- **Used in:** Secret Manager → External Secrets → Pod env; GitHub Secrets for CI tokens.
+- **Prefer when:** values must rotate without rebuilding the image.
+- **Avoid when:** Neon lands in a committed values file or Dockerfile `ENV`.
+
+</ProductDecision>
+<ProductDecision title="Rollback = previous SHA">
+
+- **Used in:** learn-prod values tag set back to the last known good commit.
+- **Prefer when:** images were published by SHA.
+- **Avoid when:** only `latest` exists and nobody can name the prior commit.
+
+</ProductDecision>
+</ProductDecisions>
 
 ## Common mistakes
 
 | Mistake | What goes wrong |
 |---|---|
-| Green CI = done | Acceptance never checked; Jordan still broken on prod |
-| No CI until "later" | Regressions land on `main` and surprise the PM on a demo |
-| One mega-workflow for PR gates and warehouse ETL | Unrelated failures block merges; owners unclear |
-| Deploy by laptop from memory | No audit trail; cannot roll back cleanly |
-| Secrets in workflow YAML | Token in git history; rotate under incident pressure |
-| Skip preview; test only on prod | Users find the bug first |
-| Require forty-minute CI for a copy fix | People invent bypasses; gate dies |
+| Green CI = ticket done | Acceptance never checked; Jordan still broken |
+| Waiting on CI until "later" | Regressions land on `main` and surprise a demo |
+| One mega-workflow for PR gates and warehouse ETL | Unrelated failures block merges |
+| Deploy by laptop from memory | No audit trail; hard rollback |
+| Secrets in workflow YAML or values files | Token or Neon URL in git history |
+| Skip practice; test only on learn-prod | Readers find the bug first |
+| Rebuild a new image "for production" | Prod runs bits never accepted on learn-dev |
+| Tag everything `latest` | Cannot say which commit is live |
+| Expect Terraform to create learn-dev pods | Platform TF owns the floor; Helm owns installs |
+| Share one DATABASE_URL across learn-dev and learn-prod | Practice migration wipes reader data |
+| Assume this lesson left a GKE cluster running | Soft-wall promote is the rule; the cluster is still to build |
 
 ## Exercise
 
-1. Write acceptance criteria for one ticket on a product you know (one sentence Jordan can verify on a URL).
+1. Write acceptance criteria for one ticket (one sentence Jordan can verify on a URL).
 2. Sketch branch → PR → CI → merge → first human URL for that ticket.
-3. Open `.github/workflows/ci.yml` in this repo. List the four steps after checkout in order.
-4. Say what green on that workflow proves, and name two things it does not prove.
+3. Open `.github/workflows/ci.yml`. List the steps after checkout.
+4. Say what green proves, and name two things it leaves unproved.
 5. Map unit / integration / E2E / acceptance to the highlight-save bug. Which rung catches it?
-6. Explain CI vs a nightly cron to a partner in three sentences without using the word "pipeline" twice for different jobs.
-7. Name who may merge to `main` on your team and whether green CI is required.
-8. Sketch rollback if Tuesday's deploy breaks login (revert merge vs redeploy previous image).
-9. Find where deploy secrets should live for a staging Action (not in the committed YAML).
-10. Write one line for LATER: which test rung this repo should add next, and why.
+6. Explain CI vs a nightly cron in three sentences. Use "pipeline" at most once.
+7. Open `portfolio-infra/charts/portfolio-web/values-dev.yaml` and `values-prod.yaml`. How do namespaces differ, and how should image tags relate after a safe promote?
+8. Sketch rollback if Tuesday's learn-prod deploy breaks login (previous SHA vs revert the merge).
+9. Draw Secret Manager → External Secrets → Pod env for learn-dev. Mark where the Neon URL must never appear.
+10. Write who may promote to learn-prod, and whether that is automatic after acceptance.
+11. Write one line for a future ticket: which test rung this repo should add next on Actions, and why.
 
 ## Check
 
-> Branch and PR do ___. CI proves ___. CD does ___. Acceptance is owned by ___. This repo's Actions run ___. Green does not prove ___. Cron is for ___. Helm packages ___. Rollback means ___.
+> Branch and PR do ___. CI proves ___. Acceptance is owned by ___. This repo's Actions run ___. Green leaves ___ unproved. Soft wall shares ___ and splits ___. Helm chart is ___; values files are ___. Promote moves the same ___ from learn-dev to learn-prod. Rollback means ___. Secrets belong in ___, not in git. GKE for this path is ___ today.
 
 <InlineLessonQuiz slug="engineering/helm-git-cicd" />
 
@@ -259,12 +408,16 @@ after merge, what is the first URL a human opens, and how do we roll back if tha
 
 | Learning goal | Start here | What it adds beyond this lesson |
 |---|---|---|
-| Actions on this specimen | `.github/workflows/ci.yml` in the repo | Exact triggers and commands |
-| GitHub Actions docs | [GitHub Actions](https://docs.github.com/en/actions) | Workflow syntax and marketplace actions |
-| Data vs CI robots | [Data, databases, and pipelines](/learn/engineering/data-and-databases) | ETL freshness vs merge gates |
+| Actions on this specimen | `.github/workflows/ci.yml` in the Portfolio repo | Exact triggers and commands |
+| GitHub Actions docs | [GitHub Actions](https://docs.github.com/en/actions) | Workflow syntax |
+| Helm docs | [Helm](https://helm.sh/docs/) | Charts, values, releases |
+| Argo CD | [Argo CD](https://argo-cd.readthedocs.io/) | GitOps sync |
+| GHCR | [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) | Image tags |
 | Container image | [Docker](/learn/engineering/docker) | What CD often ships |
-| Cluster rollout | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Pods, services, Ingress |
-| Cloud accounts and IaC | [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) | Accounts, Terraform, Secret Manager, cost |
-| Git deeper (later) | Deferred craft lesson | Rebase, bisect, history recovery. Not required to review a PR. |
+| Cluster objects | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Pods, Services, namespaces |
+| Soft wall and Terraform platform | [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud) | `envs/platform`, chart stub home |
+| Specimen infra repo | [portfolio-infra](https://github.com/anadi2311/portfolio-infra) | Charts stubs, Terraform CI |
+| External Secrets | [External Secrets Operator](https://external-secrets.io/) | GSM → Kubernetes Secret |
+| Public DNS and edge | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | Domain, TLS, CDN |
 
-Previous: [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud). Next: [Monitoring and observability](/learn/engineering/observability).
+Previous: [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud). Next: [CDN, DNS, and the edge](/learn/engineering/cdn-edge).

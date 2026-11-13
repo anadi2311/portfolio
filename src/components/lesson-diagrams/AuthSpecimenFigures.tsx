@@ -16,13 +16,13 @@ export function AuthLoginPageFigure() {
   );
 }
 
-/** Specimen register form filled for Jordan Spec. */
+/** Specimen register form filled for Jordan. */
 export function AuthRegisterFilledFigure() {
   return (
     <LessonFigure
       src="/learn/diagrams/auth/register-filled.png"
-      alt="Create account form filled with Jordan Spec specimen credentials"
-      caption="Specimen register: Jordan Spec · jordan.spec@example.com · ShoreCanvas-Spec-2026!"
+      alt="Create account form filled with Jordan specimen credentials"
+      caption="Specimen register: Jordan · jordan.spec@example.com · ShoreCanvas-Spec-2026!"
       width={W}
       height={H}
     />
@@ -60,7 +60,7 @@ export function AuthJwtClaimsFigure() {
   return (
     <LessonFigure
       src="/learn/diagrams/auth/jwt-claims-panel.png"
-      alt="Encrypted JWE header and decrypted JWT payload for Jordan Spec"
+      alt="Encrypted JWE header and decrypted JWT payload for Jordan"
       caption="Wire format is JWE (encrypted). Payload shown after decrypt with AUTH_SECRET for teaching."
       width={W}
       height={H}
@@ -73,7 +73,7 @@ export function AuthSessionApiFigure() {
   return (
     <LessonFigure
       src="/learn/diagrams/auth/session-api-panel.png"
-      alt="GET /api/auth/session returning Jordan Spec user JSON"
+      alt="GET /api/auth/session returning Jordan user JSON"
       caption="GET /api/auth/session returns safe fields. sessionVersion stays inside the encrypted cookie."
       width={W}
       height={H}

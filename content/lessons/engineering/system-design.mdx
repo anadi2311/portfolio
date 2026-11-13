@@ -6,15 +6,17 @@ status: published
 order: 3
 ---
 
-[DS&A fundamentals](/learn/engineering/cs-fundamentals) covered structures and algorithms inside a problem. **System design** is what happens when the product spans many machines, data stores, and failure modes. The feature still has an `n`. Now load, faults, and human change cost sit in the room with you.
+Jordan, the PM reading this site, joins the waitlist. The browser sends one request to a Next.js process, which writes a row to Postgres and may bump a counter in Redis. On the Learn site that is the whole story, and Maya can hold it in her head. Put the same click inside a product with millions of sessions, a notifications service, a data warehouse, and forty engineers deploying every day, and the click stays the same while everything around it gets harder. **System design** is the work of arranging a product that spans many machines, data stores, and failure modes so it stays correct, fast enough, and changeable.
 
-A **process** is one running program (for example the Next.js Node process that serves this site). A **machine** (or host) is the computer that runs one or more processes. One hash map in one process is a decision a single engineer makes in an afternoon. A product that stores millions of sessions, fans out notifications, feeds a warehouse, survives a dead disk, and lets forty engineers deploy without coordinating is a decision a team lives inside for years. The choices are less about cleverness and more about what you are willing to pay: in latency, in money, in operational pain, and in the cost of changing your mind later.
+[DS&A fundamentals](/learn/engineering/cs-fundamentals) covered structures and algorithms inside one problem. The feature still has an `n` here, and now load, faults, and the cost of change sit next to it.
 
-Martin Kleppmann's *Designing Data-Intensive Applications* (DDIA) supplies the spine for the data chapters. **Optional details** panels hold mechanisms, so the product argument stays readable if you skip them. Where a technology deserves a full treatment of its own, other pages on this track go deep; this page stops at the decision that picks it.
+A **process** is one running program, for example the Next.js Node process that serves this site. A **machine** (or host) is the computer that runs one or more processes. One hash map in one process is a decision a single engineer makes in an afternoon. A product that survives a dead disk and lets forty engineers deploy without coordinating is a decision a team lives inside for years. Those choices depend less on cleverness than on what you are willing to pay in latency, money, operational pain, and the cost of changing your mind later.
+
+Martin Kleppmann's *Designing Data-Intensive Applications* (DDIA) supplies the spine for the data sections. The "Optional details" panels hold the mechanisms, so the product argument stays readable if you skip them. Technologies that deserve a full lesson get one elsewhere on this track, and this page stops at the decision that picks them.
 
 ## From one algorithm to a system
 
-Eng draws boxes: clients, API, cache, primary DB, replicas, workers, queue, search. Your job in that review is to say what the user must feel, how much load the feature carries, what happens when one of those boxes dies, which architecture you are buying and why, and how expensive the next change will be.
+In a design review, an engineer draws boxes: clients, API, cache, primary database, replicas, workers, a queue, search. Your job in that meeting is to say what the user must feel, how much load the feature carries, what happens when one box dies, which architecture the team is buying and why, and how expensive the next change will be.
 
 ```text
 Simplest product shape (this Learn site is close to this):
@@ -30,139 +32,137 @@ Simplest product shape (this Learn site is close to this):
 Add boxes only when a force (load, latency, blast radius, team) makes the simple shape fail.
 ```
 
-Four forces push a design away from the simple version. Name which force is pushing before you add a box:
+Four forces push a design away from that simple shape, so name the force before you add a box:
 
-- **Load.** More users, more data, or more requests per user than the current shape survives.
-- **Latency.** The answer is correct but arrives too late to be worth having.
-- **Blast radius.** One failure takes down more of the product than the business can accept.
-- **Team throughput.** The code works, but too many people need to touch the same thing to ship.
+- Load grows when more users, more data, or more requests per user arrive than the current shape survives.
+- Latency becomes the problem when the answer is correct but arrives too late to be worth having.
+- Blast radius is the size of the damage when one failure takes down more of the product than the business can accept.
+- Team throughput drops when the code works but too many people must touch the same thing to ship.
 
-Only the first two are about computers. The last two are about money and organizations, which is why senior engineers and platform PMs end up in the same arguments. A system that is technically elegant and impossible to deploy on Fridays is a failed design.
+Only the first two are about computers. The last two are about money and organizations, which is why senior engineers and platform PMs end up in the same arguments. A system that is technically elegant and impossible to deploy on a Friday is a failed design.
 
-<Key>Every architecture decision is a purchase.</Key> You spend complexity to buy latency, isolation, or independence. The failure mode is paying without knowing what you bought.
+<Key>Every architecture decision is a purchase.</Key> You spend complexity to buy latency, isolation, or independence, and the failure mode is paying without knowing what you bought.
 
 ## Three concerns behind every design review
 
-Engineers call a product data-intensive when keeping data **correct**, serving it under **growing load**, and letting humans **change** the system without heroics is the work. Kleppmann opens DDIA with those three concerns.
+Engineers call a product data-intensive when the work is keeping data **correct**, serving it under **growing load**, and letting people **change** the system without heroics. Kleppmann opens DDIA with those three concerns.
 
 <DdiaThreeConcernsDiagram />
 
 ### Reliability
 
-Reliability means the system keeps doing the right thing when something goes wrong: a machine dies, the network blips, a bad deploy ships, a disk fills, or a person deletes the wrong table.
+Suppose a disk fills up on Tuesday night while Jordan is saving a highlight. Reliability means the system keeps doing the right thing when something goes wrong: a machine dies, the network blips, a bad deploy ships, a disk fills, or a person deletes the wrong table.
 
-That is a trust and support problem. Users forgive a slow day more than silent data loss. Double charges, vanished progress, and dropped waitlist emails are reliability failures. They show up as tickets, chargebacks, and churn.
+Users forgive a slow day more readily than silent data loss. Double charges, vanished progress, and dropped waitlist emails are reliability failures, and they arrive as support tickets, chargebacks, and churn. The table below sorts faults by where they start and says what the product shows when each one hits.
 
-| Fault type | Everyday example | Product smell |
+| Fault type | Everyday example | What the product shows |
 |---|---|---|
-| Hardware / infra | Server dies | Sudden 500s; "is the site down?" |
-| Software bug | Bad null check; bad deploy | Wrong totals; missing rows |
-| Human | Wrong table deleted; bad config | Instant outage or corruption |
+| Hardware or infrastructure | A server dies | Sudden 500 errors and users asking whether the site is down |
+| Software bug | A bad null check or a bad deploy | Wrong totals or missing rows |
+| Human | Someone deletes the wrong table or ships a bad config | An instant outage or quiet corruption |
 
-A reliable design assumes disks fail, deploys go bad, and humans mistype a delete. It recovers or degrades on purpose. A design that only works in sunny weather turns every fault into an outage.
+A reliable design assumes disks fail, deploys go bad, and people mistype a delete, and it recovers or degrades on purpose. A design that only works in sunny weather turns every fault into an outage.
 
 <TechDepth>
 
-**Fault vs failure (DDIA).** A *fault* is one component misbehaving. A *failure* is when the whole service stops doing what the user needs. Good design contains faults so they do not become failures.
+DDIA separates a *fault* from a *failure*. A fault is one component misbehaving. A failure is the whole service no longer doing what the user needs. Good design contains faults so they do not grow into failures.
 
-Words you will hear: retries (careful with double side effects), **idempotent** writes (retrying pay must not charge twice), backups, redundancy, graceful degradation (read-only mode, cached homepage).
+You will hear four words in this territory. Retries need care because a repeated request can repeat a side effect. An **idempotent** write is safe to repeat: retrying a payment must not charge the card twice. Backups and redundancy give you something to recover from. Graceful degradation means a smaller product keeps running, for example a read-only mode or a cached homepage.
 
-if this path is down, what do we show, what do we log, and what money or trust is at risk?
+The question to ask about any path is what the user sees if it is down, what the team logs, and how much money or trust is at risk.
 
 </TechDepth>
 
 ### Scalability
 
-Scalability asks whether latency and cost stay acceptable as load grows, by adding resources in a planned way, or whether the design falls over.
+Scalability asks whether latency and cost stay acceptable as load grows, when the team adds resources in a planned way, or whether the design falls over.
 
-Engineers say "scale" and people hear "more users." That is the wrong unit. A million people who open one cached homepage are a different machine problem than ten thousand people who each write a comment, and a different problem again than fifty people who each export a million-row spreadsheet. **Load** is the mix of work the system has to do, described with numbers that match the product, not with a single headcount.
+Engineers say "scale" and listeners hear "more users." Headcount is the wrong unit. A million people opening one cached homepage are a different machine problem than ten thousand people who each write a comment, and both differ from fifty people who each export a million-row spreadsheet. **Load** is the mix of work the system has to do, and you describe it with numbers that match the product.
 
-Opening a lesson, loading a profile, and showing search results only look up data. Those are **reads**. Joining a waitlist, posting a comment, and recording a payment change stored data. Those are **writes**. Those two kinds of work stress different parts of the system. Reads can be served from copies. Writes have to land in one place that stays correct.
+Opening a lesson, loading a profile, and showing search results only look data up, so engineers call them **reads**. Joining a waitlist, posting a comment, and recording a payment change stored data, so they call those **writes**. The two stress different parts of the system. Copies of the data can serve reads, while a write has to land in one place that stays correct.
 
-Describe load with parameters that match the product in front of you:
+You describe load with five parameters, each tied to the product in front of you:
 
-- **Reads per second** on the hot path. For this Learn site, that is how many times a lesson page is opened each second. A popular lesson at 9am is a read problem. Adding a new waitlist row is not.
-- **Writes per second** on the path that changes data. For this site, that is how many people join the waitlist each second. Those writes are rarer than reads, and more expensive, because each one must be stored durably and must not double-count.
-- **Read/write ratio**, the number of reads for each write. A lesson catalog might see a hundred page opens for every waitlist join. A chat product might see one write for every read. The first shape can hide behind copies of the data. The second shape needs a write path that does not fall over when traffic spikes.
-- **Peak concurrent users**, how many people are using the product at the same moment, not how many visited this month. Launch day, a tweet, or a TV mention can put a week's traffic into ten minutes. Average daily users hide that spike, and the spike is what breaks the site.
-- **Size of the hot working set**, the slice of data being touched right now. Picture a library with a million books and fifty people browsing the new-releases shelf. Memory and cache need to fit the shelf, not the whole building. On this site, the working set is the live lessons and recent waitlist rows, not every draft ever written.
+- Reads per second on the hot path. For this Learn site, that is how many times a lesson page opens each second. A popular lesson at 9am is a read problem, and a new waitlist row is not.
+- Writes per second on the path that changes data. For this site, that is how many people join the waitlist each second. These writes are rarer than reads and more expensive, because each one must be stored durably and counted once.
+- The read/write ratio, meaning the number of reads for each write. A lesson catalog might see a hundred page opens for every waitlist join, and a chat product might see one write for every read. The first shape can hide behind copies of the data, and the second needs a write path that survives a traffic spike.
+- Peak concurrent users, meaning how many people use the product at the same moment, which differs from how many visited this month. Launch day, a tweet, or a TV mention can put a week of traffic into ten minutes. Average daily users hide that spike, and the spike is what breaks the site.
+- The size of the hot working set, meaning the slice of data being touched right now. Think of a library with a million books where fifty people browse the new-releases shelf. Memory and cache need to fit the shelf, not the building. On this site the working set is the live lessons and recent waitlist rows, not every draft ever written.
 
 A brief that says "we will have lots of users" cannot be designed against. A brief that says "p95 lesson load under 400ms at 200 reads per second, waitlist writes under 20 per second, hot catalog about 500 lessons" can.
 
-**Then describe performance with percentiles**, not only averages. The average can look fine while the worst 5% have a terrible day.
+That brief uses a percentile, so a word on performance numbers. An average can look fine while the slowest 5% of users have a terrible day, which is why engineers report percentiles. The table gives each one in plain language.
 
-| Term | Meaning | Why a PM cares |
+| Term | Plain meaning | Why a PM cares |
 |---|---|---|
-| p50 (median) | Half of requests faster than this | Typical feel |
-| p95 | 95% faster; 5% slower | Peak and power users live here |
-| p99 | Slowest 1% | Tickets and "app is broken" posts |
+| p50 (median) | Half of all requests finish faster than this number. | It describes the typical feel of the product. |
+| p95 | 95% of requests finish faster than this number and 5% are slower. | Power users and peak-hour users live in that slower 5%. |
+| p99 | Only the slowest 1% of requests take longer than this number. | These requests produce the support tickets and the "app is broken" posts. |
 
 <LatencyPercentilesDiagram />
 
-For instance, take Twitter's home feed. When someone posts, the system can push that post into every follower's timeline at write time, or pull from the people you follow at read time. Write cost, read latency, and celebrity accounts pull in different directions. The product question is whether the home feed feels instant, or whether posting melts the write path.
+For instance, take Twitter's home feed. After someone posts, the system can push that post into every follower's timeline at write time, or it can pull from the accounts you follow at read time. Write cost, read latency, and celebrity accounts pull in different directions, so the product question is whether the feed feels instant or whether posting melts the write path.
 
 <TechDepth>
 
-**Vertical vs horizontal.** Vertical = bigger machine (simple until the ceiling). Horizontal = more machines (needs the software to split work: sharding, partitioning).
+Vertical scaling means a bigger machine, which stays simple until you hit the ceiling. Horizontal scaling means more machines, which needs software that can split the work through sharding or partitioning.
 
-**Why averages lie.** Ninety-nine requests at 50ms and one at 10 seconds still averages "okay" while one user had a disaster.
+Averages hide pain. Ninety-nine requests at 50ms and one at 10 seconds still average out to "okay" while one user had a disaster.
 
-A brief that works sounds like: p95 lesson load under 400ms at 10× current daily starts; degrade to a cached list if ranking is down.
+A brief that works sounds like this: p95 lesson load under 400ms at 10 times today's daily starts, with a fallback to a cached list if ranking is down.
 
 </TechDepth>
 
 ### Maintainability
 
-Maintainability asks whether humans can operate and change this system without heroics.
+Maintainability asks whether people can operate and change the system without heroics. Kleppmann names three habits:
 
-Kleppmann's three habits:
+1. Operability means engineers can see health, debug, and recover, through logs, metrics, and alerts.
+2. Simplicity means a new engineer can understand the system, because accidental complexity burns roadmap.
+3. Evolvability means you can change the product later without a rewrite.
 
-1. **Operability:** can eng see health, debug, and recover? (logs, metrics, alerts)  
-2. **Simplicity:** can a new engineer understand it? Accidental complexity burns roadmap.  
-3. **Evolvability:** can you change the product later without a rewrite?  
-
-That is the cost of the next feature. A clever path only one engineer understands is schedule risk. "Ship naive this week; replace when `n` forces us" is right, if you name the kill criteria.
+Together they set the cost of the next feature. A clever path that only one engineer understands is schedule risk. "Ship naive this week and replace it when `n` forces us" is a good plan, provided you write down the criteria that trigger the replacement.
 
 <TechDepth>
 
-Accidental complexity is complexity the problem did not require. Essential complexity is real business rules (pricing, permissions, tax). PMs create accidental complexity when they demand five special cases with no default path.
+Accidental complexity is complexity the problem did not require. Essential complexity is the real business rules, such as pricing, permissions, and tax. PMs create accidental complexity when they demand five special cases with no default path.
 
-if the author of this path leaves, can someone else change the ranking rule in a week?
+A useful test for any path is whether someone other than its author could change the ranking rule within a week if the author left.
 
 </TechDepth>
 
 ## Sizing the system before you design it
 
-Most bad designs are not wrong about computers. They are wrong about how much work there is. A team argues for a distributed queue to handle a job that runs eleven times an hour, or puts a single database behind a write path that will see forty thousand inserts a second on launch day. Both mistakes come from skipping five minutes of arithmetic.
+A team argues for a distributed queue to handle a job that runs eleven times an hour. Another team puts a single database behind a write path that will see forty thousand inserts a second on launch day. Both mistakes come from skipping five minutes of arithmetic.
 
-Engineers call this **back-of-the-envelope estimation**, and it is the first thing a design interviewer looks for. Platform PMs need the same habit for a different reason: the estimate is what tells you whether a feature costs a week or a quarter, and whether it costs fifty dollars a month to run or fifty thousand.
+Engineers call that arithmetic **back-of-the-envelope estimation**, and design interviewers look for it first. Platform PMs need the same habit for a different reason: the estimate tells you whether a feature costs a week or a quarter, and whether it costs fifty dollars a month to run or fifty thousand.
 
 ### The numbers worth knowing by heart
 
-Two sets of numbers make estimation fast. The first is how long operations take, in orders of magnitude rather than precise figures. What matters is the size of the gaps between them.
+Two sets of numbers make estimation fast. The first set is how long operations take, in orders of magnitude rather than precise figures. The size of the gaps between them matters most.
 
 | Operation | Rough time | What it means in practice |
 |---|---|---|
-| Read from main memory | ~100 nanoseconds | Effectively free. Millions per second per core. |
-| Read randomly from an SSD | ~100 microseconds | About a thousand times slower than memory, still fast enough for most requests. |
-| Round trip across a data center network | ~0.5 milliseconds | Cheap once, expensive if a single request makes two hundred of them. |
-| Seek on a spinning disk | ~10 milliseconds | A hundred times slower than SSD. This is why databases fight to avoid random disk reads. |
-| Round trip between continents | ~150 milliseconds | Physics, not engineering. No amount of optimization removes it. That is why teams put copies of static files on machines near the user, and why they run servers in more than one region. |
+| Read from main memory | About 100 nanoseconds | Effectively free, at millions of reads per second per core. |
+| Read randomly from an SSD | About 100 microseconds | About a thousand times slower than memory, and still fast enough for most requests. |
+| Round trip across a data center network | About 0.5 milliseconds | Cheap once, and expensive when a single request makes two hundred of them. |
+| Seek on a spinning disk | About 10 milliseconds | A hundred times slower than an SSD, which is why databases work hard to avoid random disk reads. |
+| Round trip between continents | About 150 milliseconds | Set by physics, so no optimization removes it. Teams put copies of static files on machines near the user and run servers in more than one region for this reason. |
 
-The practical lesson sits in the last two rows. A feature that makes one cross-continent call feels fine. A feature that makes ten sequential cross-continent calls is a second and a half of waiting, and no database tuning will fix it. A page that feels slow while the queries look fast has too many round trips.
+The practical lesson sits in the last two rows. A feature that makes one cross-continent call feels fine. A feature that makes ten sequential cross-continent calls spends a second and a half waiting, and no database tuning fixes that. A page that feels slow while the queries look fast usually makes too many round trips.
 
-The second set is capacity. A single ordinary server handles thousands of simple requests per second. A single well-indexed relational database handles tens of thousands of simple reads per second when the working set fits in memory, and far fewer when that set spills to disk. An in-memory store like Redis handles hundreds of thousands of simple operations per second. These are rough ceilings, and the point of knowing them is to recognize when a proposal is nowhere near a limit, which is most of the time.
+The second set is capacity. A single ordinary server handles thousands of simple requests per second. A single well-indexed relational database handles tens of thousands of simple reads per second when the working set fits in memory, and far fewer when that set spills to disk. An in-memory store like Redis handles hundreds of thousands of simple operations per second. These are rough ceilings, and knowing them lets you see that most proposals sit nowhere near a limit.
 
 ### Running the estimate
 
-The method is four numbers, each derived from the one before it. Useful conversions: a day is about 86,400 seconds, which rounds to 100,000 for mental math, and a month is about 2.5 million seconds.
+The method is four numbers, each built from the one before. Two conversions help: a day is about 86,400 seconds, which rounds to 100,000 for mental math, and a month is about 2.5 million seconds.
 
-1. **Requests per second.** Divide the daily volume by 86,400 for the average, then multiply by three to five for the peak. Traffic is never flat; it clusters in working hours and around launches.
-2. **Storage growth.** Multiply the write volume by the size of one record, then by the retention window. Multiply again by the replica count, because three copies of the data cost three times the disk.
-3. **Bandwidth.** Multiply requests per second by the payload size. Images, video, and exports drive that number, and cloud providers charge for data leaving their network.
-4. **Working set.** Estimate how much of the data is hot, meaning read enough that it should live in memory. If the hot set fits in RAM, the design is easy. If it does not, you are choosing which misses are acceptable.
+1. For requests per second, divide the daily volume by 86,400 to get the average, then multiply by three to five to get the peak. Traffic is never flat, because it clusters in working hours and around launches.
+2. For storage growth, multiply the write volume by the size of one record, then by the retention window, then by the replica count, because three copies of the data cost three times the disk.
+3. For bandwidth, multiply requests per second by the payload size. Images, video, and exports drive this number, and cloud providers charge for data leaving their network.
+4. For the working set, estimate how much of the data is hot, meaning read often enough that it should live in memory. If the hot set fits in RAM, the design is easy. If it does not, you are choosing which misses are acceptable.
 
-For instance, take a product-analytics ingest service, the kind of pipeline the later sections of this lesson build on. Suppose customer applications send **20 million events per day**, each event about **1 kilobyte** of JSON, retained for **a year**, with **three copies** for durability.
+For instance, take a product-analytics ingest service, the kind of pipeline the later sections of this lesson build on. Suppose customer applications send 20 million events per day, each event is about 1 kilobyte of JSON, the events are kept for a year, and the service stores three copies for durability.
 
 ```text
 Average writes:  20,000,000 ÷ 86,400        ≈ 230 events/second
@@ -173,108 +173,125 @@ With 3 copies:   7.3 TB × 3                 ≈ 22 TB/year
 Ingest bandwidth: 230 × 1 KB                ≈ 230 KB/second
 ```
 
-Read those results before designing anything. Seven hundred writes per second is unremarkable; a single node can absorb it, so the ingest path does not need a distributed queue to survive. The bandwidth is a rounding error. **22 terabytes a year** is a storage and cost problem. Throughput is already fine.
+Read those results before you design anything. Seven hundred writes per second is unremarkable, and a single node can absorb it, so the ingest path does not need a distributed queue to survive. The bandwidth is a rounding error. The 22 terabytes a year is a storage and cost problem, and throughput is already fine.
 
-That reframes the whole design. The interesting questions become how long raw events must be kept, whether older data can be rolled up into summaries, and whether the query side can read compressed columns instead of whole rows. Now suppose five hundred people open dashboards and run twenty queries each per day. That is roughly 10,000 queries a day, well under one per second, but each one may scan billions of rows. The write path is high-frequency and cheap per operation; the read path is low-frequency and expensive per operation. A single database tuned for one will be bad at the other, which is the reason analytical stores exist at all.
+That changes the whole design. The interesting questions become how long raw events must be kept, whether older data can be rolled up into summaries, and whether the query side can read compressed columns instead of whole rows. Now suppose five hundred people open dashboards and run twenty queries each per day. That is roughly 10,000 queries a day, well under one per second, but each query may scan billions of rows. The write path is high-frequency and cheap per operation, and the read path is low-frequency and expensive per operation. One database tuned for the first will do badly at the second, which is the reason analytical stores exist.
 
 <Key>Estimate first, then argue.</Key> The estimate shows which number is the bill and which number is theater.
 
 <TechDepth>
 
-**Where the peak multiplier comes from.** Three to five times average is a working default for consumer and business products with human usage patterns. Products driven by scheduled jobs, batch integrations, or sports and sales events see far spikier shapes, sometimes twenty times average for a few minutes. Ask for the shape of the traffic, not the total.
+Three to five times the average is a working default for the peak multiplier in consumer and business products with human usage patterns. Products driven by scheduled jobs, batch integrations, or sports and sales events have far spikier shapes, sometimes twenty times the average for a few minutes. Ask for the shape of the traffic, not only the total.
 
-**Little's Law** relates three quantities in any queue: the number of requests in the system equals the arrival rate multiplied by the average time each request spends there. If 500 requests arrive per second and each takes 200 milliseconds, roughly 100 requests are in flight at any moment. That number tells you how many concurrent workers, threads, or connections you need, and it is why a slow dependency quietly exhausts a connection pool even though throughput looks unchanged.
+*Little's Law* relates three quantities in any queue: the number of requests in the system equals the arrival rate multiplied by the average time each request spends there. If 500 requests arrive per second and each takes 200 milliseconds, roughly 100 requests are in flight at any moment. That number tells you how many concurrent workers, threads, or connections you need. It also explains why a slow dependency quietly exhausts a connection pool even though throughput looks unchanged.
 
-**Utilization destroys tail latency before it destroys throughput.** As a server approaches full utilization, queueing theory says waiting time grows without bound. A system at 50% utilization has comfortable p99 latency. The same system at 90% utilization has the same average and a p99 several times worse, because requests now wait behind others. This is why capacity planning targets something like 60 to 70% utilization rather than 95%, and why "we have headroom on CPU" is not a defense when the tail is bad.
+Utilization hurts tail latency before it hurts throughput. As a server approaches full utilization, queueing theory says waiting time grows without bound. A system at 50% utilization has comfortable p99 latency. The same system at 90% utilization has the same average and a p99 several times worse, because requests now wait behind others. Capacity planning therefore targets something like 60 to 70% utilization rather than 95%, and "we have headroom on CPU" is a weak defense when the tail is bad.
 
-**Head-of-line blocking** is the related failure: one slow item at the front of a queue delays everything behind it, even when the rest would have been fast. It appears in single-threaded workers, in ordered message partitions, and in connection pools, and the fix is to separate slow work onto its own path rather than to add capacity.
+*Head-of-line blocking* is the related failure: one slow item at the front of a queue delays everything behind it, even when the rest would have been fast. It appears in single-threaded workers, in ordered message partitions, and in connection pools. The fix is to move slow work onto its own path instead of adding capacity.
 
 </TechDepth>
 
-Ask before you design: what is the daily volume, and what is the shape of the peak? What does one record cost in storage across the retention window? Which number grows with customers, and which grows with usage per customer? If this feature succeeds beyond plan, which of those four numbers breaks first?
+Before you design, write down the daily volume and the shape of the peak. Work out what one record costs in storage across the retention window. Separate the number that grows with customers from the number that grows with usage per customer. Then ask which of the four numbers breaks first if the feature succeeds beyond plan.
 
 ## Building blocks you will see on the whiteboard
 
-[CS fundamentals](/learn/engineering/cs-fundamentals) covered maps, queues, and trees inside one process. System design places those same ideas across machines. The table below names the boxes you will see on a whiteboard; the sections after it cover the product decisions behind each box.
+[CS fundamentals](/learn/engineering/cs-fundamentals) covered maps, queues, and trees inside one process. System design places those same ideas across machines. The table names the boxes you will see on a whiteboard, and the sections after it explain the ones a PM is expected to weigh in on. Search stores and edge networks get deeper pages elsewhere on this track. Replication, partitioning, and pipelines get their own sections after architecture, because those choices cut across several boxes at once.
 
-| Box | What it does | Product stake |
+| Box | What it does | What the product risks |
 |---|---|---|
-| **Load balancer** | Spreads incoming requests across several servers so one machine is not the whole product | One dead server should not take the site down; uneven spread shows up as random slowness |
-| **API / app servers** | Handle requests and run business rules | Latency, error rate, and release risk |
-| **Database** | Durable source of truth for most products | Correctness, query cost, and the pain of changing the schema later |
-| **Cache** | Fast copy of hot data | Speed versus staleness, plus stampede risk when the copy expires |
-| **Queue and workers** | Do slow work off the click path | Fairness, delay, and what the user sees while they wait |
-| **Object storage** | Holds files, images, video, and exports that do not belong in a database row | Cost of storing and sending large files; missing files break the job even when the database is healthy |
-| **Search / analytics store** | Specialized read models for finding or summarizing | Relevance, freshness, and a second bill |
-| **CDN / edge** | Copies static assets onto machines near the user | First paint and whether a global launch feels local |
+| Load balancer | It spreads incoming requests across several servers so no single machine is the whole product. | A dead server should not take the site down, and an uneven spread shows up as random slowness. |
+| API or app servers | They handle requests and run the business rules. | Latency, error rate, and release risk all land here. |
+| Database | It is the durable source of truth for most products. | Correctness, query cost, and the pain of changing the schema later. |
+| Cache | It keeps a fast copy of hot data. | Speed trades against staleness, and a stampede can follow when the copy expires. |
+| Queue and workers | They do slow work off the click path. | Fairness, delay, and what the user sees while they wait. |
+| Object storage | It holds files, images, video, and exports that do not belong in a database row. | Large files cost money to store and send, and a missing file breaks the job even when the database is healthy. |
+| Search or analytics store | It is a specialized read copy for finding or summarizing data. | Relevance, freshness, and a second bill. |
+| CDN or edge | It copies static assets onto machines near the user. | First paint, and whether a global launch feels local. |
 
-Search stores and edge networks get deeper pages elsewhere on this track. The boxes below are the ones a PM is expected to weigh in on during a design review. Replication, partitioning, and pipelines get their own sections after architecture, because those choices cut across several boxes at once.
+### Load balancer
 
-**CDN / edge.** Picture a reader in Tokyo opening a lesson whose images and fonts still live on a server in Virginia. Every image pays that ~150ms ocean crossing before the page even looks finished.
+Imagine a restaurant with one door and four kitchens. A host at the door sends each party to a kitchen that still has capacity. If the host disappears, every party piles onto kitchen one. If one kitchen burns down and the host does not notice, parties still get sent there. A **load balancer** plays the host for servers. In a review, ask what happens to a request when a server is sick, and whether sticky sessions (sending the same user back to the same server) are a product requirement or a leftover.
 
-A **content delivery network**, or **CDN**, is a fleet of machines near readers that keep copies of **public static files** (images, fonts, public catalog pages) so Tokyo often reads Tokyo instead of Virginia. Redis and the primary database stay on the write path for product state; the CDN sits in front for shared public bytes.
+### CDN and edge
 
-| Where | What it holds |
+Picture a reader in Tokyo opening a lesson whose images and fonts live on a server in Virginia. Every image pays the roughly 150ms ocean crossing before the page looks finished.
+
+A **content delivery network (CDN)** is a fleet of machines near readers that keep copies of public static files such as images, fonts, and public catalog pages, so a Tokyo reader often reads from Tokyo instead of Virginia. Redis and the primary database stay on the write path for product state, and the CDN sits in front for shared public bytes. Think of it as a newsstand near the reader, with the origin as the printing plant.
+
+Without a CDN, every Tokyo reader pays the ocean hop for the same logo. With a CDN, the first reader warms an edge copy and later readers reuse it. The risk runs the other way for private data. If someone put a personalized "your progress" JSON on the shared edge, Jordan would see Maya's progress. The table shows which layer holds which kind of data.
+
+| Layer | What it holds |
 |---|---|
-| CDN / edge | Public bytes many people can share |
-| Origin (your app) | Personalized pages, waitlist writes, cookie-scoped answers |
-| Redis or in-app cache | Product state the API must read on a write path (counts, session blobs) |
-| Browser cache | One person's laptop reusing a response |
-
-Without a CDN, every Tokyo reader pays the ocean hop for the same logo. With a CDN, the first reader warms an edge copy; later readers reuse it. A near miss is putting a personalized "your progress" JSON on the shared edge: person B would see person A's progress. Picture the CDN as a newsstand near the reader; the origin is the printing plant.
+| CDN or edge | Public bytes that many people can share |
+| Origin (your app) | Personalized pages, waitlist writes, and answers scoped to a cookie |
+| Redis or in-app cache | Product state the API reads on a write path, such as counts and session blobs |
+| Browser cache | A response one person's laptop reuses |
 
 The product stake is first paint and whether a global launch feels local. Ask what is safe to cache at the edge and what must stay on the origin.
 
-**Cache.** A **cache** is a temporary fast copy of data you already computed or fetched, so the next request skips the slow path. The database (or origin) remains the record of truth.
+### Cache
 
-Hot lesson pages, session blobs, and "popular this week" often live here. The copy can sit in three different places; mixing them up is how a team "adds Redis" when they needed a CDN, or the reverse:
+A **cache** is a temporary fast copy of data you already computed or fetched, so the next request skips the slow path. The database or origin remains the record of truth. Hot lesson pages, session blobs, and "popular this week" lists often live in one.
 
-| Layer | Job | Easy mix-up |
+The copy can sit in three different places, and mixing them up is how a team adds Redis when they needed a CDN, or the reverse.
+
+| Layer | Its job | The easy mix-up |
 |---|---|---|
-| Browser HTTP cache | Helps one visitor on reload | Does not help the other 9,999 visitors |
-| CDN / edge cache | Helps many visitors with the same public bytes | Must not hold cookie-scoped private JSON |
-| Redis / in-app cache | Holds hot copies the API needs (cached clap count, session blob) | Is not "HTTP for the continent" |
+| Browser HTTP cache | It speeds up one visitor who reloads the page. | It does nothing for the other 9,999 visitors. |
+| CDN or edge cache | It speeds up many visitors who request the same public bytes. | It must never hold private JSON scoped to a cookie. |
+| Redis or in-app cache | It holds the hot copies the API needs, such as a cached clap count or a session blob. | It does not serve as HTTP for a whole continent. |
 
-Before the cache, every page open hits the database. After it, a hit returns the copy; a miss pays the database cost and usually fills the copy. That win costs you **invalidation** (knowing when the copy went stale) and **stampede** (the copy expires and every request hits the database at once). The cache is a temporary copy; the database remains the source of truth.
+Before the cache, every page open hits the database. After it, a hit returns the copy, and a miss pays the database cost and usually fills the copy. The win has two costs. **Invalidation** is knowing when the copy has gone stale. A **stampede** happens when the copy expires and every request hits the database at once. Ask how stale an answer may be and what the page shows when the cache is empty. [APIs](/learn/engineering/apis) walks through the HTTP headers for this path.
 
-Ask how stale an answer is acceptable, and what the page shows when the cache is empty. [APIs](/learn/engineering/apis) walks the HTTP headers for this path.
+### Database and replicas
 
-**Database and replicas.** Durable progress, purchases, and waitlist rows belong in the primary database, which holds the truth. **Replicas** are covered in [Copying and splitting data](#copying-and-splitting-data): copies that serve reads so the primary is not crushed. Indexes from the DS&A lesson live here, and so does the risk of changing the schema later.
+Durable progress, purchases, and waitlist rows belong in the primary database, which holds the truth. **Replicas** are copies that serve reads so the primary is not crushed, and [Copying and splitting data](#copying-and-splitting-data) covers them in full. The indexes from the DS&A lesson live in this box too, and so does the risk of changing the schema later.
 
-**Queue and workers.** A **queue** is an ordered waiting line of jobs: the click puts one job at the back, and one **worker** takes the oldest job and does the slow work. An **event bus** is a different shape: many listeners can react to the same published fact.
+### Queue and workers
 
-Sending email, generating an export, and fanning out notifications do not belong on the click path. Without a queue, the user stares at a spinner while the mail vendor answers. With a queue, the click stores "send welcome email for Anadi" and returns "we're on it"; workers drain the line in the background.
+Sending the welcome email after a waitlist join takes a second or two because the mail vendor answers slowly. A **queue** is an ordered waiting line of jobs. The click puts one job at the back, and one **worker** takes the oldest job and does the slow work. An **event bus** has a different shape, in which many listeners can react to the same published fact.
+
+Without a queue, the user stares at a spinner while the mail vendor answers. With one, the click stores "send welcome email for Anadi" and returns "we're on it," and workers drain the line in the background. Sending email, generating an export, and fanning out notifications all belong off the click path.
 
 | Mechanism | Who consumes each message | Product shape |
 |---|---|---|
-| Queue + workers | Usually one worker claims each job | "Do this work once off the click" (send this email, build this export) |
-| Event bus / pub-sub | Many subscribers can each react to the same fact | "Something happened; several teams may care" (`waitlist_joined`) |
+| Queue and workers | One worker usually claims each job. | Do this work once, off the click, such as sending this email or building this export. |
+| Event bus (publish and subscribe) | Many subscribers can each react to the same fact. | Something happened and several teams may care, such as `waitlist_joined`. |
 
-A near miss is using a shared pub-sub channel when you need exactly one worker to send one invoice email: two subscribers can both send it. Picture a ticket printer at a deli counter (queue) versus a bulletin board anyone can read (bus).
+Using a shared publish-and-subscribe channel when exactly one worker should send one invoice email goes wrong, because two subscribers can both send it. A ticket printer at a deli counter is a queue, and a bulletin board anyone can read is a bus.
 
-Reliability on this path shows up as retries and idempotent workers so a double delivery does not send two invoices. Scalability shows up as adding more workers behind the same queue. Product craft is telling the user the job started instead of leaving them in silence. Event-driven architecture below is the bus-shaped cousin of this idea.
+Reliability on this path comes from retries and idempotent workers, so a double delivery does not send two invoices. Scalability comes from adding more workers behind the same queue. Product craft is telling the user the job started instead of leaving them in silence. Event-driven architecture, below, is the bus-shaped cousin of this idea.
 
-**API boundaries.** When mobile and web share one backend, or a partner integrates, the **API** is the contract between them. The common styles differ in who can read the message and how much ceremony each call carries. REST sends JSON over HTTP with nouns you can read in a log. GraphQL lets the client name the fields it wants. Webhooks reverse the call: your system POSTs when something happens. For two services under your control that exchange tiny messages thousands of times a second, a named function call with a compiled schema often fits better than pastable JSON. That style is **gRPC**, usually packed with **Protocol Buffers**, often called **protobuf**: a shared schema compiled into compact bytes. Versioning and backwards compatibility are maintainability questions. Rate limits are scalability and fairness questions. [APIs](/learn/engineering/apis) is how you pick a style. [Auth and identity](/learn/engineering/auth-identity) covers who is allowed to call what.
+### API boundaries
 
-**Load balancer.** Picture a restaurant with one door and four kitchens. A host at the door sends each party to a kitchen that still has capacity. If the host disappears, every party piles onto kitchen one. If one kitchen burns down and the host does not notice, parties still get sent there. Ask what happens to a request when a server is sick, and whether sticky sessions (sending the same user back to the same server) are a product requirement or a leftover.
+The **API** is the contract between mobile and web when they share one backend, and between you and a partner who integrates. The common styles differ in who can read the message and how much ceremony each call carries.
 
-**Object storage.** Lesson diagrams, user avatars, and CSV exports are blobs: large, infrequently queried as a whole, expensive to copy through a database. They live in object storage, and the database stores a pointer. The product failure is a page that loads with a broken image, or an export email whose link 404s. Ask how long files are kept, who may download them, and what the bill does at 10× uploads.
+- REST sends JSON over HTTP, with nouns you can read in a log.
+- GraphQL lets the client name the fields it wants.
+- Webhooks reverse the call, so your system POSTs to the partner when something happens.
+- gRPC suits two services you control that exchange tiny messages thousands of times a second. It calls a named function with a compiled schema instead of pastable JSON, and it usually packs messages with **Protocol Buffers**, often called protobuf, a shared schema compiled into compact bytes.
+
+Versioning and backwards compatibility are maintainability questions, and rate limits are scalability and fairness questions. [APIs](/learn/engineering/apis) shows how to pick a style, and [Auth and identity](/learn/engineering/auth-identity) covers who may call what.
+
+### Object storage
+
+Lesson diagrams, user avatars, and CSV exports are blobs: large, rarely queried as a whole, and expensive to copy through a database. They live in object storage, and the database stores a pointer to each one. The product failure is a page with a broken image, or an export email whose link returns a 404. Ask how long files are kept, who may download them, and what the bill does at ten times the uploads.
 
 ## Architecture styles
 
 The boxes can sit in one program or in many. That choice is the **architecture**: how you slice the work, who can deploy without waiting for whom, and how far a failure travels. You buy independence, and you pay for it in operational pain.
 
-Hold one product in your head while you read the five styles: a person lands, joins a waitlist, receives an email, and opens a first lesson. Every style below can ship that job. They differ in who has to coordinate, what dies together, and how expensive the next change is.
+Keep one product in your head through the five styles below. A person lands, joins a waitlist, receives an email, and opens a first lesson. Every style can ship that job. They differ in who has to coordinate, what dies together, and how expensive the next change is.
 
 <ArchitectureStylesDiagram />
 
 ### Monolith
 
-This Learn site ships as one app: Next.js serves the pages; the waitlist write goes to one store; there is no separate "email service" to page at 2am. That shape is a **monolith**: one deployable, one codebase, one release, one process (or a small cluster of identical copies) that handles the waitlist, the email, and the lesson page.
+This Learn site ships as one app. Next.js serves the pages, the waitlist write goes to one store, and no separate email service exists to page anyone at 2am. That shape is a **monolith**: one deployable, one codebase, one release, and one process (or a small cluster of identical copies) that handles the waitlist, the email, and the lesson page.
 
-The gain is honesty. A new engineer can find the path. A change that touches landing copy and the waitlist form ships together. The cost is that one bad deploy can take the whole product down, and that too many people contend for the same release.
+A new engineer can find the path through a monolith, and a change that touches landing copy and the waitlist form ships together. The cost is that one bad deploy can take the whole product down, and too many people end up contending for the same release.
 
-For instance, early Shopify ran as a Rails monolith for years while merchants checked out. The company later extracted pieces, but the monolith is why a small team could ship the whole merchant job without a fleet of services to keep in sync. Reported in Shopify engineering writing on the modular monolith they later named.
+For instance, early Shopify ran as a Rails monolith for years while merchants checked out. The company later extracted pieces, but the monolith is why a small team could ship the whole merchant job without a fleet of services to keep in sync. Shopify's engineering writing reports this, including the modular monolith they later named.
 
 <ProductDecisions>
 
@@ -282,18 +299,16 @@ For instance, early Shopify ran as a Rails monolith for years while merchants ch
 
 - **Used in:** early products, internal tools, and any surface where one team owns the whole job.
 - **Prefer a monolith when:** the team is small, the domain is one job, and `n` still fits on a few machines.
-- **Avoid a monolith when:** unrelated jobs must scale or fail independently, or when every release requires a meeting because too many teams share the binary.
+- **Avoid a monolith when:** unrelated jobs must scale or fail independently, or every release requires a meeting because too many teams share the binary.
 
 </ProductDecision>
 </ProductDecisions>
 
 ### Modular monolith
 
-Picture a house with rooms and doors versus a warehouse with tape on the floor. The rooms are modules. You can still hear a fire in the kitchen, because it is one building, but you stop tripping over each other's furniture.
+A modular monolith is still one deployable, with hard walls inside it. Waitlist code may not import lesson-ranking code, and email sending lives behind a module boundary. A house with rooms and doors is the picture. You can still hear a fire in the kitchen because it is one building, but people stop tripping over each other's furniture. You get the isolation of "this is not your folder" without paying the network tax of a second service.
 
-A **modular monolith** is still one deployable, with hard walls inside it. Waitlist code may not import lesson-ranking code. Email sending lives behind a module boundary. You get the isolation of "this is not your folder" without paying the network tax of a second service.
-
-Teams reach for this when a monolith has grown messy and microservices would be a fake solution: the same five people, now on-call for eight repos. The later [Docker](/learn/engineering/docker) and [Kubernetes](/learn/engineering/kubernetes-networking) lessons are how you *run* split services. They do not decide whether you should split.
+Teams reach for this when a monolith has grown messy and microservices would be a fake fix, such as the same five people suddenly on call for eight repos. The later [Docker](/learn/engineering/docker) and [Kubernetes](/learn/engineering/kubernetes-networking) lessons cover how to run split services, and they do not decide whether you should split.
 
 <ProductDecisions>
 
@@ -301,42 +316,40 @@ Teams reach for this when a monolith has grown messy and microservices would be 
 
 - **Used in:** growing products that still share one release train, and platforms that want boundaries before they have the staff to operate many services.
 - **Prefer a modular monolith when:** you need clearer ownership and test boundaries, and the network hop would dominate the user job.
-- **Avoid a modular monolith when:** the walls are only folders, and anyone can import anything. That is a monolith with extra adjectives.
+- **Avoid a modular monolith when:** the walls are only folders and anyone can import anything, because that is a monolith with extra adjectives.
 
 </ProductDecision>
 </ProductDecisions>
 
 ### Microservices
 
-For instance, take Uber. Matching a rider to a driver is one job: maps, latency, surge. Charging the card is another: money, retries, disputes. A matching experiment must not stop people paying for a ride that already happened. Those two slices earn separate services. Splitting the same ride flow into GetRide and GetRideV2 still leaves you with one job.
+For instance, take Uber. Matching a rider to a driver is one job, with maps, latency, and surge pricing. Charging the card is another job, with money, retries, and disputes. A matching experiment must not stop people paying for a ride that already happened, so those two slices earn separate services. Splitting the same ride flow into GetRide and GetRideV2 would still leave you with one job.
 
-A **microservice** is a small system that can be deployed on its own, talks to others over the network, and owns the data for its job. Each team ships on its own calendar. A bad deploy in one service does not have to take the rest of the product down.
+A **microservice** is a small system that deploys on its own, talks to others over the network, and owns the data for its job. Each team ships on its own calendar, and a bad deploy in one service does not have to take the rest of the product down. To find a candidate, name a job with a different failure cost, a different load shape, or a different release calendar from the rest of the product. That job can be a service.
 
-Name a job that has a different failure cost, a different load shape, or a different release calendar from the rest of the product. That job can be a service.
+Five slices usually pass that test:
 
-Slices that survive the same test look like this:
+- Payments and billing own checkout, refunds, invoices, and tax. The homepage can wobble for a minute, but a double charge cannot be tolerated.
+- Notifications cover email, push, and SMS, which spike on launch day. The lesson page should still load if the mail vendor is down.
+- Media covers upload, transcoding (turning a video into sizes that play on a phone), and thumbnails. This work is slow and CPU-heavy, so it belongs on a different machine than the one serving pages.
+- Search often reads a copy of the catalog built for finding things, and that copy may lag by seconds. Ranking experiments should not wait on a catalog release.
+- Identity covers login, session tokens (the proof you are logged in), and single sign-on across apps. Other teams call it, and one on-call owner covers Friday night.
 
-- **Payments and billing.** This path owns checkout, refunds, invoices, and tax. The homepage can wobble for a minute; a double charge cannot.
-- **Notifications.** Email, push, and SMS spike on launch day. The lesson page should still load if the mail vendor is down.
-- **Media.** Upload, transcode (turn a video into sizes that play on a phone), and thumbnails are slow and CPU-heavy, so they belong on a different machine than serving a page.
-- **Search.** Search often uses a copy of the catalog built for finding things, and that copy may lag by seconds. Ranking experiments should not wait on a catalog release.
-- **Identity.** Login, session tokens (the proof you are logged in), and single sign-on across apps are called by other teams. One on-call owns Friday night.
+On this Learn site, welcome email would earn a service first, because it has a different vendor, bursty load, and a failure (no mail) that should not take the lesson page down. Splitting "write the waitlist row" from "show the confirmation" would still leave one job, plus a network tax.
 
-On this Learn site, welcome email is the slice that would earn a service first: a different vendor, bursty load, and a failure (no mail) that should not take the lesson page down. Splitting "write the waitlist row" from "show the confirmation" still leaves you with one job, plus a network tax.
+A split buys blast-radius control and team throughput. It costs you partial failure: the waitlist can succeed while the email service is down, and the user sees "you're on the list" with no email. It also costs you **distributed transactions**, the problem of two services disagreeing about whether the join happened, because no single database row remains to look at.
 
-You buy blast-radius control and team throughput. You pay with partial failure: the waitlist can succeed, the email service can be down, and the user sees "you're on the list" with no email. You also pay with **distributed transactions**, the problem of two services disagreeing about whether the join happened. There is no longer one database row to look at.
+Amazon's two-pizza team lore is the organizational version of this choice: a service small enough that a handful of people can own it, including the on-call. The product mistake is copying the org chart onto the architecture before the org exists. A five-person company with twelve microservices has bought a distributed monolith, which has the same coupling plus network timeouts.
 
-Amazon's two-pizza team lore is the organizational version of this choice: a service small enough that a handful of people can own it, including the on-call. The product mistake is copying the org chart onto the architecture before the org exists. A five-person company with twelve microservices has not bought independence. It has bought a distributed monolith: the same coupling, plus network timeouts.
-
-[APIs](/learn/engineering/apis) is how those services talk (contracts, versioning, auth on the wire). This section is only the decision to split.
+[APIs](/learn/engineering/apis) covers how those services talk, including contracts, versioning, and auth on the wire. This section covers only the decision to split.
 
 <TechDepth>
 
-Each network hop adds latency, retries, and a new way to fail. A monolith function call either works or throws. A service call can succeed, fail, hang, or return a stale answer from a cache you did not know about.
+Each network hop adds latency, retries, and a new way to fail. A function call in a monolith either works or throws. A service call can succeed, fail, hang, or return a stale answer from a cache you did not know about.
 
-**Saga** is the usual substitute for a single transaction: a sequence of local writes with compensating steps if a later step fails (join waitlist, then send email, or mark the join as "email pending"). The PM has to name the user-visible state for each incomplete path.
+A *saga* is the usual substitute for a single transaction. It is a sequence of local writes with compensating steps if a later step fails, for example joining the waitlist and then sending the email, or marking the join as "email pending." The PM has to name the user-visible state for each incomplete path.
 
-**Distributed monolith** is the failure mode: services that cannot deploy without one another because they share a database, a lockstep release, or a chatty call graph. You paid the complexity price and kept the coupling.
+A *distributed monolith* is the failure mode in which services cannot deploy without one another, because they share a database, a lockstep release, or a chatty call graph. The team paid the complexity price and kept the coupling.
 
 </TechDepth>
 
@@ -344,7 +357,7 @@ Each network hop adds latency, retries, and a new way to fail. A monolith functi
 
 <ProductDecision title="Microservices">
 
-- **Used in:** products with several domains, several teams, and load that is not uniform: payments, notifications, media, search, identity.
+- **Used in:** products with several domains, several teams, and load that is not uniform, such as payments, notifications, media, search, and identity.
 - **Prefer microservices when:** two jobs must fail and scale independently, and you have the people to operate the extra machines, dashboards, and on-call rotations.
 - **Avoid microservices when:** the team is small, the job is one path, or you cannot name the owner of each service on a Friday night.
 
@@ -353,9 +366,9 @@ Each network hop adds latency, retries, and a new way to fail. A monolith functi
 
 ### Serverless functions
 
-**Serverless** means you ship a function, and a cloud platform starts it when an event arrives: a waitlist join, a file upload, a nightly job. You do not keep a server warm all day. You pay per run.
+With **serverless**, you ship a function and a cloud platform starts it when an event arrives, such as a waitlist join, a file upload, or a nightly job. You do not keep a server warm all day, and you pay per run.
 
-The gain is that bursty work (a launch-day spike of welcome emails) does not need a fleet sitting idle in between. The cost is cold starts (the first request waits while the function wakes), time and memory limits, and debugging that now spans a vendor's logs. A product that needs a long-lived connection, or a 30-minute video encode, will fight the model.
+Bursty work, like a launch-day spike of welcome emails, does not need a fleet sitting idle in between. The costs are cold starts (the first request waits while the function wakes), time and memory limits, and debugging that now spans a vendor's logs. A product that needs a long-lived connection, or a 30-minute video encode, will fight the model.
 
 <ProductDecisions>
 
@@ -370,23 +383,21 @@ The gain is that bursty work (a launch-day spike of welcome emails) does not nee
 
 ### Event-driven
 
-An **event-driven** design publishes facts ("waitlist_joined") and lets other parts react, instead of waiting on the phone for each downstream step to finish. The click path writes the waitlist row and emits the event. Email, analytics, and "welcome to lesson one" each subscribe.
+Suppose the waitlist handler calls email, then analytics, then the onboarding step, one after another. Jordan waits for the slowest of the three before the page says "you're on the list."
 
-This is the **bus** shape from the queue contrast above. A queue asks one worker to finish one job. An event bus posts a fact; several consumers may each do their own work when they are ready.
+An **event-driven** design publishes facts, such as `waitlist_joined`, and lets other parts react instead of waiting on the phone for each downstream step. The click path writes the waitlist row and emits the event. Email, analytics, and "welcome to lesson one" each subscribe. This is the bus shape from the queue comparison above: a queue asks one worker to finish one job, while an event bus posts a fact and several consumers each do their own work when they are ready.
 
-Picture a bulletin board. The front desk pins "Anadi joined." Mail, analytics, and the lesson team each read the board on their own time. The user is not standing at the desk while all three finish.
+Picture a bulletin board. The front desk pins "Anadi joined," and mail, analytics, and the lesson team each read the board on their own time. The user is not standing at the desk while all three finish.
 
-| Where it lives | Role |
+| Where it lives | Its role |
 |---|---|
-| Click path / API | Writes the source row and publishes the fact |
-| Event log or bus (for example Kafka later) | Stores or fans out the fact |
-| Subscribers | Email, analytics, onboarding each react on their own clock |
+| The click path (API) | It writes the source row and publishes the fact. |
+| The event log or bus (for example Kafka, covered in the data lesson) | It stores the fact or fans it out to consumers. |
+| The subscribers (email, analytics, onboarding) | Each one reacts on its own clock. |
 
-Without events, the join handler calls email, then analytics, and the user waits for the slowest one. With events, the join returns after the row and the publish succeed; consumers catch up. A near miss is promising "you will have the email before you close this tab" on an event path: that promise needs a synchronous call or a queue the UI polls, not a fire-and-forget board. Pin the fact once; let each team read the pin.
+With events, the join returns after the row and the publish succeed, and the consumers catch up. One promise breaks on this path. A message that says "you will have the email before you close this tab" needs a synchronous call, or a queue the UI polls, because a fire-and-forget board cannot guarantee timing.
 
-The gain is decoupling: email being slow does not block the join response. The cost is **eventual consistency**, a delay before every consumer has seen the fact, and a debugging story that now spans several logs.
-
-[Kafka](/learn/engineering/data-and-databases#kafka-the-event-bus) is one way to store and replay those events. This section is the decision to communicate by facts instead of by synchronous calls.
+The gain is decoupling, so a slow email service does not block the join response. The cost is **eventual consistency**, a delay before every consumer has seen the fact, plus a debugging story that now spans several logs. [Kafka](/learn/engineering/data-and-databases#kafka-the-event-bus) is one way to store and replay those events. This section covers the decision to communicate by facts instead of by synchronous calls.
 
 <ProductDecisions>
 
@@ -394,16 +405,16 @@ The gain is decoupling: email being slow does not block the join response. The c
 
 - **Used in:** notifications, analytics ingest, fan-out to several consumers, and workflows that can lag the click.
 - **Prefer events when:** several independent jobs must react to one fact, and the user can accept a short delay on the side paths.
-- **Avoid events when:** the user is waiting on the result of the downstream work in the same request (checkout confirmation, permission check).
+- **Avoid events when:** the user is waiting on the result of the downstream work in the same request, as with a checkout confirmation or a permission check.
 
 </ProductDecision>
 </ProductDecisions>
 
-which of the four forces is pushing us, load, latency, blast radius, or team throughput? If you cannot name it, stay with the simpler style.
+To choose among the five styles, name which of the four forces is pushing the team: load, latency, blast radius, or team throughput. If you cannot name one, stay with the simpler style.
 
 ## Copying and splitting data
 
-Once you have more than one machine, you either copy the data, split the data, or both. Copying is **replication**. Splitting is **partitioning** (also called **sharding** when each piece lives on its own server). They solve different problems. Mixing them up is how a team buys a sharded cluster to fix a read spike that replicas would have handled.
+Once a product runs on more than one machine, the team can copy the data, split the data, or do both. Copying is **replication**. Splitting is **partitioning**, also called **sharding** when each piece lives on its own server. The two solve different problems, and mixing them up is how a team buys a sharded cluster to fix a read spike that replicas would have handled.
 
 <Key>Replication keeps several copies of the same rows so more machines can serve reads. Partitioning (sharding) splits different rows onto different machines so one disk is not the whole dataset.</Key>
 
@@ -411,31 +422,23 @@ Once you have more than one machine, you either copy the data, split the data, o
 
 ### Replication
 
-**Replication** means keeping several copies of the same data. Sharding splits different rows onto different machines; replication photocopies the same rows so more machines can serve them (and so one dead disk need not end the product).
+Take a restaurant recipe card. The head chef writes a change on the master card, and the line cooks work from photocopies. If a photocopy is ten minutes behind, a cook might still plate the old garnish. That delay is **replication lag**. For a home feed, ten seconds late is fine. For "did my payment succeed?", it is not.
 
-The usual shape is a **primary** (also called a leader) that accepts writes, and **replicas** (followers) that copy those writes and serve reads.
+Replication keeps several copies of the same data. The usual shape is a **primary** (also called a leader) that accepts writes, and **replicas** (followers) that copy those writes and serve reads. The app or API decides whether a given read may go to a replica or must go to the primary.
 
-| Where | Role |
-|---|---|
-| Primary | Accepts writes; is the source of truth for new changes |
-| Replica | Copies those changes; usually serves reads |
-| App / API | Chooses whether a read may hit a replica or must hit the primary |
+Without replicas, every page open hits the only writable store. With replicas, read traffic spreads out, and a surviving copy can take over if the primary's disk dies. Replicas do not shrink a table that no longer fits on one disk, because each replica holds a full photocopy of the same recipe card.
 
-Picture a restaurant recipe card. The head chef writes a change on the master card. Line cooks work from photocopies. If a photocopy is ten minutes behind, a cook might still plate the old garnish. That delay is **replication lag**. For a home feed, ten seconds late is fine. For "did my payment succeed?", it is not.
+Teams copy data for three product reasons:
 
-Without replicas, every page open hits the only writable store. With replicas, read traffic spreads out, and a surviving copy can take over if the primary's disk dies. A near miss is adding replicas to fix "this table no longer fits on one disk": copies of a full dataset do not make the table smaller. Picture photocopies of one recipe card, not different chapters in different buildings.
-
-You copy data for three product reasons:
-
-- **Reads.** Many replicas absorb page-open traffic so the primary is not crushed.
-- **Survival.** If the disk under the primary dies, a replica can be promoted. That is reliability, not speed.
-- **Distance.** A replica in another region makes reads faster for people far from the primary, at the cost of lag and of a harder story when a write must be global.
+- Reads: many replicas absorb page-open traffic so the primary is not crushed.
+- Survival: if the disk under the primary dies, the team can promote a replica, which is a reliability gain and not a speed gain.
+- Distance: a replica in another region makes reads faster for people far from the primary, at the cost of lag and a harder story when a write must be global.
 
 <TechDepth>
 
-**Leader and follower** is the common setup: one writer, many readers. **Multi-leader** lets more than one place accept writes, and then you have to merge conflicts (two users edit the same lesson title on different replicas). **Quorum** writes wait until several copies have the data before calling the write a success, which trades latency for a stronger durability promise.
+Leader and follower is the common setup, with one writer and many readers. A multi-leader setup lets more than one place accept writes, and then the team has to merge conflicts, for example when two users edit the same lesson title on different replicas. Quorum writes wait until several copies hold the data before calling the write a success, which trades latency for a stronger durability promise.
 
-Failover is a product event. Promoting a replica takes time. During that time, writes may fail or queue. Name the user-visible behavior before you need it: read-only mode, "try again in a minute," or a cached homepage.
+Failover is a product event. Promoting a replica takes time, and during that time writes may fail or queue. Name the user-visible behavior before you need it, whether that is read-only mode, "try again in a minute," or a cached homepage.
 
 </TechDepth>
 
@@ -445,34 +448,28 @@ Failover is a product event. Promoting a replica takes time. During that time, w
 
 - **Used in:** read-heavy catalogs, regional reads, and any store you cannot afford to lose.
 - **Prefer replication when:** reads outnumber writes, or losing the only copy is unacceptable.
-- **Avoid adding replicas when:** the pain is write throughput or data size on one disk. Copies of a full dataset do not make a too-large table smaller.
+- **Avoid adding replicas when:** the pain is write throughput or data size on one disk, since copies of a full dataset do not make a too-large table smaller.
 
 </ProductDecision>
 </ProductDecisions>
 
 ### Partitioning
 
-**Partitioning** splits the dataset so each machine holds a slice. Users A-M on shard 1, users N-Z on shard 2. Or events from January on one partition, February on another. When each piece lives on its own server, teams often call that split **sharding**. Picture fiction in building A and non-fiction in building B; that is partitioning. Photocopying every book into a second building is replication.
+Take a library that outgrew one building. Fiction goes in building A and non-fiction in building B. A reader who wants one author walks to one building, and a reader who wants "every book mentioned this week" has to visit both. That split is **partitioning**: each machine holds a slice of the dataset, such as users A to M on shard 1 and users N to Z on shard 2, or January's events on one partition and February's on another. When each piece lives on its own server, teams call the split sharding. Photocopying every book into a second building is replication instead.
 
-| Where | Role |
-|---|---|
-| Shard / partition | Holds one slice of the rows (by user ID, tenant, or time) |
-| Router in the app or database | Looks at the key and sends the request to the right shard |
-| Primary inside a shard | Still accepts writes for that slice; a shard can also have its own replicas |
+A router in the app or the database looks at the key and sends each request to the right shard. The primary inside a shard still accepts the writes for that slice, and a shard can have its own replicas.
 
-Picture a library that outgrew one building. A reader who wants one author still goes to one building. A reader who wants "every book mentioned this week" has to visit both.
+Without partitioning, one machine holds every row until memory or write rate collapses. With it, each shard stays smaller and can fail or scale on its own. The risk shows up when a team shards to fix a read spike that replicas would have absorbed, because the split breaks every reporting query that needs data from all the shards.
 
-Without partitioning, one machine holds every row until memory or write rate collapses. With partitioning, each shard stays smaller and can fail or scale on its own. A near miss is sharding to fix a read spike that replicas would have absorbed: you split the data and break reporting queries that need every shard. Picture different wings of a library, keyed by where you look things up.
+The product cost is the **cross-partition query**. Anything other than "look up this user's row" gets harder. Leaderboards, "all unpaid invoices," and "search every lesson" need either a scatter-gather across shards or a separate read model. Hot partitions appear when one customer, one celebrity account, or one viral lesson lives on a single shard and takes all the traffic, which is the same problem Twitter has with celebrity fan-out.
 
-The product cost is the **cross-partition query**: anything that is not "look up this user's row" gets harder. Leaderboards, "all unpaid invoices," and "search every lesson" want either a scatter-gather across shards or a separate read model. Hot partitions appear when one customer, one celebrity account, or one viral lesson lives on a single shard and takes all the traffic. Twitter's celebrity fan-out is this problem with a product costume.
-
-[Data and databases](/learn/engineering/data-and-databases) goes into engines and schema. Here you only need the split: copies for reads and survival, slices for size and write throughput.
+[Data and databases](/learn/engineering/data-and-databases) goes into engines and schema. For this lesson you only need the split: copies for reads and survival, slices for size and write throughput.
 
 <TechDepth>
 
-The **partition key** is the field you split on (user ID, tenant ID, timestamp). Choose the key that matches how you look data up. A key that dumps 40% of writes onto one shard fails that test.
+The *partition key* is the field you split on, such as user ID, tenant ID, or timestamp. Choose the key that matches how you look data up. A key that dumps 40% of writes onto one shard fails that test.
 
-Rebalancing (moving a slice to a new machine) is a maintenance event that can starve customer traffic. Ask when it runs and what the user feels during it.
+Rebalancing, which moves a slice to a new machine, is a maintenance event that can starve customer traffic. Ask when it runs and what the user feels during it.
 
 </TechDepth>
 
@@ -489,34 +486,30 @@ Rebalancing (moving a slice to a new machine) is a maintenance event that can st
 
 ### Consistency and freshness
 
-**Consistency**, in this room, means whether two reads can disagree after a write: whether the confirmation page, the admin dashboard, and a replica in another region all see the same waitlist row yet. Brand "consistency" is a different word.
+Jordan joins the waitlist and lands on the confirmation page. The admin dashboard, and a replica in another region, may or may not show his row yet. **Consistency**, in this conversation, means whether two reads can disagree after a write. **Availability** means whether the system keeps answering requests when some machines or links are broken. Teams often trade a little freshness for more answers during a blip, serving a slightly old catalog instead of a blank page.
 
-**Availability**, in the same conversation, means whether the system keeps answering requests when some machines or links are broken. Teams often trade a little freshness for more answers during a blip: serve a slightly old catalog rather than a blank page.
+Each place that holds the data has its own idea of "fresh."
 
-| Where | What "fresh" means there |
+| Where the data sits | What "fresh" means there |
 |---|---|
-| Primary database | The write just landed |
-| Replica | May lag by milliseconds to seconds |
-| Cache / CDN | May lag until invalidation or TTL |
-| Downstream consumer (email, warehouse) | May lag until the pipeline catches up |
+| Primary database | The write just landed. |
+| Replica | The copy may lag by milliseconds to seconds. |
+| Cache or CDN | The copy may lag until invalidation or until its time-to-live (TTL) runs out. |
+| Downstream consumer such as email or the warehouse | The copy may lag until the pipeline catches up. |
 
-After you join the waitlist, does the confirmation page see your row? Does the admin dashboard? Does a replica in another region? Without a named rule, eng picks a default and support discovers the mismatch in tickets.
+Without a named rule, engineering picks a default and support discovers the mismatch in tickets. No universal right answer exists, so each path gets its own freshness rule:
 
-There is no universal right answer. There is a freshness rule per path:
+- Checkout, permissions, and "did I already pay?" need the write the user just made. That is **read-your-writes**: the screen that just wrote must read from a place that already has the write, often the primary.
+- A lesson catalog, a feed, or "how many people joined today?" can lag by seconds. That is eventual consistency, where copies catch up and the product is honest about the delay.
+- Analytics can lag by minutes or hours when the promise is a daily number and not a live ticker.
 
-- Checkout, permissions, and "did I already pay?" need the write they made. That is **read-your-writes**: the screen that just wrote must read from a place that already has the write (often the primary).
-- A lesson catalog, a feed, or "how many people joined today?" can lag by seconds. That is **eventual consistency**: copies catch up, and the product is honest about the delay.
-- Analytics can lag by minutes or hours if the promise is a daily number, not a live ticker.
+Applying feed-level lag to checkout makes the confirmation page and the charge disagree, and support cannot tell which one is true. So name the screens that must see the write before the user moves on, and the screens that may lag.
 
-A near miss is applying feed-level lag to checkout: the confirmation page and the charge disagree, and support cannot tell which is true. Name which screens must see the write before the user moves on, and which may lag.
-
-For instance, take a ride-hailing ping. The driver's location on the map can be a second behind. The charge at drop-off cannot. Same company, two freshness rules.
-
-after this write, which screens must see it, and how stale may the others be? If you cannot answer, you will fight lag in production and call it a database bug.
+For instance, take a ride-hailing ping. The driver's location on the map can be a second behind, and the charge at drop-off cannot. The same company runs two freshness rules. For any write, decide which screens must see it and how stale the others may be. Without that answer, the team fights lag in production and calls it a database bug.
 
 ## Moving data
 
-Not every useful answer lives in the database that took the click. Dashboards, emails, search indexes, and warehouses are **derived data**: copies shaped for a different job. The way you move facts from the source of truth to those copies is a pipeline. The 20 million events per day in the estimate above are this problem.
+Not every useful answer lives in the database that took the click. Dashboards, emails, search indexes, and warehouses hold **derived data**, which is copies shaped for a different job. A pipeline is the way you move facts from the source of truth to those copies. The 20 million events per day in the estimate above are this problem.
 
 Three shapes cover almost every design review. [Kafka](/learn/engineering/data-and-databases#kafka-the-event-bus) and [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store) are specific tools for two of them.
 
@@ -526,17 +519,17 @@ Three shapes cover almost every design review. [Kafka](/learn/engineering/data-a
 
 ### Batch pipelines
 
-Picture a mailroom that sorts the day's letters at 6pm. Everyone who arrived today is in tomorrow morning's bundle. Nobody who arrived at 6:01 is. Batch is the right shape when "as of last night" is an honest product promise, and the wrong shape when the user is staring at a live dashboard you billed as live.
+A mailroom sorts the day's letters at 6pm. Everyone who arrived today is in tomorrow morning's bundle, and nobody who arrived at 6:01 is. A **batch** pipeline works the same way: it wakes on a schedule, reads a chunk of source data, transforms it, and writes a result. Nightly revenue by country, a weekly lesson-completion email, and a warehouse table rebuilt every hour are all batch jobs.
 
-A **batch** pipeline wakes on a schedule, reads a chunk of source data, transforms it, and writes a result. Nightly revenue by country. Weekly lesson-completion email. A warehouse table rebuilt every hour.
+Batch fits when "as of last night" is an honest product promise. It fails when the user is staring at a dashboard you billed as live.
 
-Picture last night's revenue report. One team cleans and redacts the rows *before* they land in the warehouse, so analysts never see raw payment fields. That order is **ETL**: extract, transform, load. Another team dumps the raw events into the warehouse first and shapes them with queries later, so analysts can change the question without re-running the extract. That order is **ELT**: extract, load, transform. ELT is common when storage is cheap. ETL is common when you must redact, join, or enforce a schema before anything else may see the rows.
+Two orderings come up in batch work. Suppose one team cleans and redacts last night's revenue rows before they land in the warehouse, so analysts never see raw payment fields. That order is **ETL**: extract, transform, load. Another team dumps the raw events into the warehouse first and shapes them with queries later, so analysts can change the question without re-running the extract. That order is **ELT**: extract, load, transform. ELT is common when storage is cheap, and ETL is common when you must redact, join, or enforce a schema before anything else may see the rows.
 
 <ProductDecisions>
 
 <ProductDecision title="Batch">
 
-- **Used in:** finance closes, daily emails, warehouse reporting, search index rebuilds that can lag.
+- **Used in:** finance closes, daily emails, warehouse reporting, and search index rebuilds that can lag.
 - **Prefer batch when:** the consumer accepts a delay measured in minutes or hours, and running once on a chunk is cheaper than staying awake all day.
 - **Avoid batch when:** the user-facing number is supposed to move within seconds of the event.
 
@@ -545,17 +538,17 @@ Picture last night's revenue report. One team cleans and redacts the rows *befor
 
 ### Streaming
 
-Picture a conveyor belt that never stops. Each waitlist join, each lesson start, each payment attempt drops onto the belt as a small message. Workers pick items up within seconds to update a dashboard, trigger an email, or raise a fraud flag.
+Each waitlist join, each lesson start, and each payment attempt drops onto a belt that never stops, as a small message. Workers pick items up within seconds to update a dashboard, trigger an email, or raise a fraud flag. That continuous flow is a **stream**: events processed as they arrive instead of at 6pm.
 
-That continuous flow is a **stream**: events processed as they arrive rather than at 6pm. Streaming costs you always-on workers, a story for events that arrive twice or out of order, and backpressure when a consumer is slower than the producer. It buys you a product that can react while the user still cares.
+Streaming costs you always-on workers, a plan for events that arrive twice or out of order, and **backpressure**, the slowdown a producer must accept when a consumer cannot keep up. In return you get a product that can react while the user still cares.
 
-The same analytics ingest from the estimate is a good test. Seven hundred events per second is easy to stream. The hard part is the read side: five hundred people running heavy queries, which is why the stream lands in a store built for scans ([ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store)), not in the primary product database.
+The analytics ingest from the estimate makes a good test. Seven hundred events per second is easy to stream. The hard part is the read side, with five hundred people running heavy queries. That is why the stream lands in a store built for scans ([ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store)) and not in the primary product database.
 
 <TechDepth>
 
-**At-least-once** delivery means a consumer might see the same event twice; make the handler idempotent. **At-most-once** means you might drop one; rarely acceptable for money. **Exactly-once** is a property you pay for in complexity, and still need to define at the product layer (what is "once"? one click, one payment, one email?).
+At-least-once delivery means a consumer might see the same event twice, so the handler must be idempotent. At-most-once delivery means the system might drop an event, which is rarely acceptable for money. Exactly-once delivery costs extra complexity, and you still have to define it at the product layer, because "once" could mean one click, one payment, or one email.
 
-A **consumer group** splits a stream across workers. A poison event (a message that crashes the worker every time) can stall a partition. The product question is whether one bad payload may delay everyone else on that slice.
+A *consumer group* splits a stream across workers. A poison event, meaning a message that crashes the worker every time, can stall a partition. The product question is whether one bad payload may delay everyone else on that slice.
 
 </TechDepth>
 
@@ -572,20 +565,13 @@ A **consumer group** splits a stream across workers. A poison event (a message t
 
 ### Change data capture
 
-Picture a notary who photocopies every signed page as it is signed, instead of asking each clerk to send a memo. The application keeps writing to the primary store. Downstream search, warehouse, and cache invalidation follow the photocopies.
+Suppose Maya wants search to follow every waitlist row. She could add "also publish to search" to the Next.js handler, then do the same again for the warehouse and again for cache invalidation. Each new consumer means touching every write path.
 
-**Change data capture**, often shortened to **CDC**, is a pipeline that reads the database's own change log: every insert, update, and delete on waitlist rows becomes an event, without asking the Next.js handler to remember to emit one.
+**Change data capture**, often shortened to **CDC**, avoids that. It reads the database's own change log, where every insert, update, and delete on waitlist rows becomes an event, without asking the handler to remember to emit one. A notary who photocopies every signed page as it is signed works the same way, instead of asking each clerk to send a memo.
 
-| Where | Role |
-|---|---|
-| Primary database | Source of truth; writes land here first |
-| Database change log (WAL / binlog) | Ordered record of what changed |
-| CDC connector / stream | Turns those log entries into events consumers can read |
-| Search, warehouse, cache | Derived stores that follow the photocopies |
+The application keeps writing to the primary database, which holds the truth. The database records each change in an ordered log (called the WAL or binlog, depending on the database). A CDC connector turns those log entries into events, and the search index, the warehouse, and the cache invalidation each read them.
 
-Without CDC, every new consumer forces eng to touch every write path ("also publish to search"). With CDC, a new consumer plugs into the same change stream. A near miss is expecting CDC to carry meaning the row never stored: "user intended to invite a teammate" that never became a row will not appear in the log. Picture the notary's photocopier on the vault door, not a memo each clerk might forget to send.
-
-CDC is how you add a derived store without rewriting every write path. The cost is that you now depend on the database's change log, and a schema change can break consumers you forgot existed.
+With CDC, a new consumer plugs into the same change stream, so the team adds a derived store without rewriting every write path. CDC can only carry what the row stored, though. A "user intended to invite a teammate" that never became a row will not appear in the log. The cost is that the pipeline now depends on the database's change log, and a schema change can break consumers the team forgot existed.
 
 <ProductDecisions>
 
@@ -598,37 +584,35 @@ CDC is how you add a derived store without rewriting every write path. The cost 
 </ProductDecision>
 </ProductDecisions>
 
-who is allowed to be late, and by how much? If the answer is "nobody," you do not have a pipeline yet. You have a second write on the click path.
+Before you pick any of the three shapes, ask who is allowed to be late and by how much. If the answer is "nobody," you do not have a pipeline yet. You have a second write on the click path.
 
 ## Operating the promise
 
-A design that works on the whiteboard still has to be lived in. Operating is how you say what "working" means, how you shed load when it is not, and how you treat other engineers as customers when the product *is* the platform.
+A design that works on the whiteboard still has to be lived in. Operating means saying what "working" means, shedding load when the system cannot keep up, and treating other engineers as customers when the product is the platform.
 
 <SloErrorBudgetDiagram />
 
 ### SLI, SLO, and SLA
 
-Picture a Monday where support keeps hearing "the lesson page is slow," eng has charts that look fine on average, and nobody agrees what "slow" means or when the team must stop shipping features to fix it. You cannot operate a promise you have not named.
-
-These three letters are not interchangeable. They sit in different rooms:
+Take a Monday where support keeps hearing "the lesson page is slow." Engineering has charts that look fine on average, and nobody agrees what "slow" means or when the team must stop shipping features to fix it. You cannot operate a promise you have not named, and three terms do the naming. They sit in different rooms, so they are not interchangeable.
 
 | Term | What it is | Where it lives | What changes when you have it |
 |---|---|---|---|
-| **SLI** (service level indicator) | A measured ratio: of all lesson loads this month, what share finished under 400ms? | Dashboards, metrics, logs | You can argue from a number instead of a vibe |
-| **SLO** (service level objective) | An internal target you hold yourselves to: 99.9% of lesson loads under 400ms over 28 days | Team runbook and roadmap | You know when to freeze risky launches and fix reliability |
-| **SLA** (service level agreement) | The same kind of promise written into a customer contract with credits attached | Sales contract and legal | Misses cost money; most products should not sign one until an SLO has survived honest measurement |
+| SLI (service level indicator) | A measured ratio, for example the share of this month's lesson loads that finished under 400ms. | Dashboards, metrics, and logs | You can argue from a number instead of a vibe. |
+| SLO (service level objective) | An internal target the team holds itself to, for example 99.9% of lesson loads under 400ms over 28 days. | The team runbook and roadmap | You know when to freeze risky launches and fix reliability. |
+| SLA (service level agreement) | The same kind of promise written into a customer contract with credits attached. | The sales contract and legal | Misses cost money, so most products should not sign one until an SLO has survived honest measurement. |
 
-A near miss is copying a competitor's "99.99%" into a slide and calling it an SLA before anyone measures the SLI. Picture the speedometer (SLI), the speed limit you set for yourselves (SLO), and the ticket the customer can write if you break a signed promise (SLA).
+Suppose a team copies a competitor's "99.99%" into a slide and calls it an SLA before anyone measures the SLI. The promise then has no measurement behind it. The speedometer is the SLI, the speed limit you set for yourselves is the SLO, and the ticket a customer can write if you break a signed promise is the SLA.
 
-The leftover budget between 100% and the SLO is the **error budget**. If the SLO is 99.9%, you may spend 0.1% of requests on bad deploys, experiments, and ordinary faults. When the budget is gone, you freeze risky changes. Google's SRE books popularized this; the PM move is to treat the budget as a product constraint, not as a tax engineering invented.
+The leftover room between 100% and the SLO is the **error budget**. If the SLO is 99.9%, you may spend 0.1% of requests on bad deploys, experiments, and ordinary faults. Once the budget is gone, you freeze risky changes. Google's SRE books popularized this idea, and the PM move is to treat the budget as a product constraint instead of a tax engineering invented.
 
-A platform PM lives here. The product is the promise other teams consume: "auth will verify a token in under 50ms at p95." Miss it, and their onboarding pages fail, and they will build a workaround you cannot see.
+A platform PM lives here, because the product is the promise other teams consume, such as "auth will verify a token in under 50ms at p95." If the platform misses it, other teams' onboarding pages fail, and they build a workaround you cannot see.
 
 <ProductDecisions>
 
 <ProductDecision title="SLO">
 
-- **Used in:** any path a customer or a sibling team treats as a given (login, checkout, an internal API).
+- **Used in:** any path a customer or a sibling team treats as a given, such as login, checkout, or an internal API.
 - **Prefer an SLO when:** you can name the indicator, the window, and what you will stop doing when the budget burns.
 - **Avoid an SLA when:** you have never measured the SLI, or the number was picked because it looked like a competitor's marketing page.
 
@@ -637,21 +621,21 @@ A platform PM lives here. The product is the promise other teams consume: "auth 
 
 ### Rate limits, quotas, and backpressure
 
-Load that exceeds what you can serve well leaves three honest moves. **Rate limiting** caps how fast one client may call you (100 requests per minute per API key). A **quota** caps how much they may consume in a period (10,000 waitlist emails per day, 5GB of exports). **Backpressure** is the system saying "slower, please" to a producer when a queue is full, instead of eating memory until the process dies.
+Load beyond what the system can serve well leaves the team three honest moves. **Rate limiting** caps how fast one client may call you, for example 100 requests per minute per API key. A **quota** caps how much a client may consume in a period, for example 10,000 waitlist emails per day or 5GB of exports. Backpressure is the system telling a producer to slow down when a queue is full, instead of eating memory until the process dies.
 
-Rate limits, quotas, and backpressure are product decisions. Engineering implements them. A rate limit that trips during a customer's launch day is a support incident. A quota with no self-serve upgrade path is a sales conversation you did not staff. Silent drops are worse than a clear 429.
+Engineering implements these three, and the PM decides them. A rate limit that trips during a customer's launch day becomes a support incident. A quota with no self-serve upgrade path becomes a sales conversation nobody staffed. A clear 429 response is better than a silent drop.
 
-Ask: who gets throttled first, the abusive client or the launch-day customer we wanted? What does the error say? Who can raise the cap, and in what time?
+In review, ask which client gets throttled first, the abusive one or the launch-day customer you wanted. Ask what the error message says, and who can raise the cap and how fast.
 
 ### Platform products
 
-The customer of a platform is another engineer, so the architecture *is* the product. Multi-tenancy, deprecation, and paved roads are the roadmap.
+The customer of a platform is another engineer, so the architecture is the product, and multi-tenancy, deprecation, and paved roads make up the roadmap.
 
-**Multi-tenancy** means one running system serves many customers, with isolation so that tenant A's query does not read tenant B's rows, and tenant A's traffic spike does not take tenant B down. Isolation can be a `tenant_id` on every row (cheap, easy to get wrong), a schema per tenant, or a cluster per tenant (expensive, isolated). The scoreboard is time-to-first-successful-call, quota-related tickets, and whether a noisy neighbor caused a multi-tenant outage.
+**Multi-tenancy** means one running system serves many customers, with isolation so that tenant A's query cannot read tenant B's rows and tenant A's traffic spike cannot take tenant B down. Isolation can be a `tenant_id` on every row, which is cheap and easy to get wrong. It can be a schema per tenant. It can be a cluster per tenant, which is expensive and strongly isolated. The scoreboard is time-to-first-successful-call, quota-related tickets, and whether a noisy neighbor caused a multi-tenant outage.
 
-**Deprecation** is a product launch in reverse. You announce a date, run old and new side by side, measure remaining traffic, and only then turn the old path off. The cost you impose is engineering time at every consuming team. A platform PM who skips that sequence is taxing the company.
+**Deprecation** is a product launch in reverse. You announce a date, run the old and new paths side by side, measure the remaining traffic, and only then turn the old path off. Each step costs engineering time at every consuming team, so a platform PM who skips the sequence taxes the company.
 
-A **paved road** is the default way to do a job (deploy, log, authenticate) that is easier than inventing a special case. Exceptions exist; they should be expensive enough that people think twice. Feature factories for internal tools fail the same way as consumer ones: output without adoption.
+A **paved road** is the default way to do a job such as deploying, logging, or authenticating, made easier than inventing a special case. Exceptions exist and should be expensive enough that people think twice. A feature factory for internal tools fails the same way a consumer one does, by shipping output without adoption.
 
 <Key>A platform's customer is another team's roadmap.</Key> Every breaking change you ship is a feature they did not ask for.
 
@@ -666,56 +650,56 @@ A **paved road** is the default way to do a job (deploy, log, authenticate) that
 </ProductDecision>
 </ProductDecisions>
 
-who is the customer of this service, what do they do after a 500, and what would make them bypass us?
+For any platform service, name its customer, what that customer does after a 500, and what would make them bypass you.
 
 ## Running the design review
 
 Walk these eight questions in order. Answering them in sequence fills the whiteboard without jumping to fashion.
 
-1. What is the user job, and which metric proves it worked?
+1. Name the user job and the metric that proves it worked.
 2. What are the load parameters? "Lots of users" is not one.
 3. What is the latency bar, stated as p95, and how fresh must the data be?
 4. What fails, and what does the user see when it does?
-5. Who owns the data? Which store is the source of truth?
-6. Which architecture style are we buying, and which of the four forces (load, latency, blast radius, team throughput) is paying for it?
-7. What is the SLO on the critical path, and what do we freeze when the error budget is gone?
-8. What is the appetite, and what do we need to be able to change next quarter?
+5. Who owns the data, and which store is the source of truth?
+6. Which architecture style is the team buying, and which of the four forces (load, latency, blast radius, team throughput) is paying for it?
+7. What is the SLO on the critical path, and what does the team freeze when the error budget is gone?
+8. What is the appetite, and what must the team still be able to change next quarter?
 
-If the feature is a model, the quality bar is an evaluation suite the way a service's quality bar is an SLO. That craft lives with [product sense and AI](/learn/product/product-sense-and-ai), not on this whiteboard.
+If the feature is a model, the quality bar is an evaluation suite, the way a service's quality bar is an SLO. That craft lives with [product sense and AI](/learn/product/product-sense-and-ai), and this whiteboard leaves it out.
 
 ## Specimen: this Learn site (early scale)
 
 | Concern | Honest v1 shape |
 |---|---|
-| Reliability | Static/MDX lessons; waitlist writes need a durable store and dedupe |
-| Scalability | Low traffic; naive paths are fine until `n` forces indexes or a cache |
-| Maintainability | One Next.js app; extra services wait until a hypothesis needs them |
-| Architecture | Monolith. Microservices would buy a paging rotation this product cannot staff |
-| Data | One store; no replicas or partitions until the estimate says the working set or write rate is the problem |
-| Pipelines | No warehouse stream. Lesson analytics can start as events in the product database or a nightly batch |
-| SLO | None published. When traffic is real, start by measuring lesson load and waitlist write success as SLIs, set an internal SLO you will freeze features for, and only later put a customer-facing SLA with credits in a contract |
+| Reliability | Lessons are static MDX files, and waitlist writes need a durable store and dedupe. |
+| Scalability | Traffic is low, so naive paths are fine until `n` forces indexes or a cache. |
+| Maintainability | One Next.js app runs everything, and extra services wait until a hypothesis needs them. |
+| Architecture | The site is a monolith, because microservices would buy a paging rotation this product cannot staff. |
+| Data | One store holds everything, with no replicas or partitions until the estimate says the working set or write rate is the problem. |
+| Pipelines | No warehouse stream exists yet. Lesson analytics can start as events in the product database or a nightly batch. |
+| SLO | None is published. When traffic is real, start by measuring lesson load and waitlist write success as SLIs, set an internal SLO you will freeze features for, and only later put a customer-facing SLA with credits in a contract. |
 
-Early traffic rewards simplicity. Literacy is knowing which Kleppmann concern, and which of the four forces, would fire first if this site had to become a platform other teams depend on.
+Early traffic rewards simplicity. The skill to build is knowing which Kleppmann concern, and which of the four forces, would fire first if this site had to become a platform other teams depend on.
 
 ## Common mistakes
 
-| Mistake | What is going wrong |
+| Mistake | What is going wrong underneath |
 |---|---|
-| Microservices for a five-person team | You bought a distributed monolith: same coupling, extra network failures |
-| Streaming because Kafka is on the resume | A nightly batch already met the promise; you are now on-call for a pipeline |
-| "Lots of users" as the load brief | No reads/second, writes/second, peak, or working set, so eng cannot choose a box |
-| SLO with no SLI | A number on a slide that nobody measures, so it cannot stop a risky launch |
-| Partitioning to fix a read spike | Replicas would have absorbed reads; you split the data and broke every reporting query |
-| Platform work with no adoption metric | Internal customers never migrated; you shipped a cluster they bypass |
-| Average latency as the bar | p50 looks fine while p95 users file tickets |
-| Eventual consistency on checkout | The confirmation page and the charge disagree, and support cannot tell which is true |
+| Microservices for a five-person team | The team bought a distributed monolith with the same coupling and extra network failures. |
+| Streaming because Kafka is on the resume | A nightly batch already met the promise, and now the team is on call for a pipeline. |
+| "Lots of users" as the load brief | The brief has no reads per second, writes per second, peak, or working set, so engineering cannot choose a box. |
+| An SLO with no SLI | The number sits on a slide that nobody measures, so it cannot stop a risky launch. |
+| Partitioning to fix a read spike | Replicas would have absorbed the reads, and the split data now breaks every reporting query. |
+| Platform work with no adoption metric | Internal customers never migrated, and the team shipped a cluster they bypass. |
+| Average latency as the bar | The p50 looks fine while p95 users file tickets. |
+| Eventual consistency on checkout | The confirmation page and the charge disagree, and support cannot tell which is true. |
 
 ## Exercise
 
-Pick a product feature that spans more than one box (for example, "signup → email → first lesson"):
+Pick a product feature that spans more than one box, for example "signup, email, first lesson," and work through these steps in your own notes:
 
 1. Draw the boxes, even as a list.
-2. Name load parameters (reads/second, writes/second, peak, working set) and a p95 bar.
+2. Name the load parameters (reads per second, writes per second, peak, working set) and a p95 bar.
 3. Say what fails if the queue or database is down, and what the user sees.
 4. Pick an architecture style and name the force that justifies it (load, latency, blast radius, or team throughput).
 5. Write one SLO for the critical path, including the SLI and what you freeze when the budget is gone.

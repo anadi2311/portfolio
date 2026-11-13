@@ -6,106 +6,113 @@ status: published
 order: 1
 ---
 
-Engineers who measure themselves only by how fast they type syntax feel behind. That feeling is accurate about the **workflow**, not about the **job**.
+Andrej Karpathy (OpenAI co-founder, former Tesla AI director) said he had never felt more behind as a programmer, and he said it after coding agents got good enough to take on **macro** work: implement a feature, refactor a subsystem, write and fix tests. The unit of work moved from a line of code to a whole task. An engineer who still ships by hand-typing every line is working against the new default, and the feeling of being behind is an accurate read of the workflow. The job itself, deciding what to build and whether it is correct, has not moved.
 
-Andrej Karpathy (OpenAI co-founder, former Tesla AI director) said he had never felt more behind as a programmer after agents got good enough to take **macro** work: implement a feature, refactor a subsystem, write and fix tests. The unit of work moved. The person who still only ships by hand-typing every line fights the new default.
+The craft now is engineering **with** AI tools such as Claude Code, Cursor, and Codex, and keeping your judgment while you do it. An **agent** here is a coding assistant that reads your repo, edits files, and runs commands under your direction, which goes well beyond answering in a chat window. PMs need the same map, because you will brief agents the way you brief engineers.
 
-The craft now is engineering **with** AI tools (Claude Code, Cursor, Codex, and peers) without abandoning judgment. An **agent** here is a coding assistant that can read your repo, edit files, and run commands under your direction, not only chat answers. PMs need the same map: you will brief agents the way you brief engineers.
+## Jordan and Maya
 
-## Vibe coding vs agentic engineering
+The scenes on this engineering track reuse two people, so you always know whose desk a problem lands on.
 
-Karpathy popularized **vibe coding**: prompt loosely, accept output, paste errors back, move fast. Fine for throwaway prototypes and learning. Dangerous as a production habit.
+Jordan is a PM learning on this live site. He opens lessons, saves highlights, taps Clap, and is the person who sees a **401** error or a hung spinner. If a product path breaks, the ticket starts with him.
 
-Addy Osmani draws the same line ([Vibe coding is not the same as AI-assisted engineering](https://addyo.substack.com/p/vibe-coding-is-not-the-same-as-ai)): production work needs specs, review, and ownership. He later uses **agentic engineering** for the disciplined end of the spectrum ([Agentic Engineering](https://addyosmani.com/blog/agentic-engineering/)): agents implement under human direction; humans own architecture, security, and correctness.
+Maya is the engineer who ships this Portfolio specimen. She builds or loads the image, tends the Pods, opens Terraform plans, and confirms a fix on the practice URL before the same change reaches readers.
 
-| | Vibe coding | Agentic engineering |
+Support joins when someone pastes a request id and asks which desk owns the failure. You still own the product call: the scoreboard, what to refuse, and acceptance on a URL. Later engineering lessons keep these same desks, and company stories such as Stripe and Spotify stay separate.
+
+## Vibe coding and agentic engineering
+
+Karpathy popularized **vibe coding**: you prompt with a vague wish, accept whatever comes back, paste errors into the next prompt, and move fast. That works for throwaway prototypes and for learning, and it becomes dangerous as a production habit.
+
+Addy Osmani draws the same line in [Vibe coding is not the same as AI-assisted engineering](https://addyo.substack.com/p/vibe-coding-is-not-the-same-as-ai). Production work needs specs, review, and an owner. He later uses **agentic engineering** for the disciplined end of the spectrum ([Agentic Engineering](https://addyosmani.com/blog/agentic-engineering/)), where agents implement under human direction and humans own the architecture, the security, and the correctness.
+
+The two modes differ at every step of a change:
+
+| Step in the change | Vibe coding | Agentic engineering |
 |---|---|---|
-| Prompt | Vague wish | Spec: invariants, edge cases, security bounds |
-| Review | Skip the diff | Read the diff; hold the system model |
-| Stop rule | "Looks done" | Tests, build, linter, or screenshot check |
-| Owner | Nobody | You. Always. |
-| Good for | Spikes, demos, learning | Anything that ships to users |
+| The prompt | A vague wish such as "make login work". | A spec that lists invariants, edge cases, and security bounds. |
+| Review | Nobody reads the diff, so the change merges on trust. | You read the diff and keep the model of the whole system in your head. |
+| Deciding it is done | The output looks finished. | Tests, the build, the linter, or a screenshot check say it is finished. |
+| Owner | Nobody in particular. | You, every time. |
+| Good for | Spikes, demos, and learning. | Anything that ships to users. |
 
-<Key>Agents can draft the code; you still own whether the change is correct, safe, and fit for the product.</Key> Karpathy’s line from Sequoia Ascent 2026: agents are fallible and stochastic. Speed without a quality bar ships vulnerabilities at agent speed.
+<Key>Agents can draft the code, and you still own whether the change is correct, safe, and fit for the product.</Key> Karpathy said at Sequoia Ascent 2026 that agents are fallible and stochastic, meaning their output varies from run to run. Speed without a quality bar ships vulnerabilities at agent speed.
 
 ## Where your value moves
 
-Models now write most of the boilerplate. Relevance moves up the stack:
+Models now write most of the boilerplate, so your value moves up the stack. Seven jobs sit there:
 
-1. **Problem framing:** what to build, what to refuse (same muscle as the PM spine)
-2. **Spec design:** requirements, invariants, failure modes, non-goals
-3. **Architecture:** boundaries, data ownership, where state lives
-4. **Diff review:** correctness, security, fit with the rest of the system
-5. **Evals and verification:** An **eval** is a check that scores whether the model (or the agent-written change) did the right thing: a test suite, a rubric against golden output, or a benchmark number. It lives in your repo or CI pipeline, not inside the chat transcript. With a real eval, the agent can retry until the check passes without you staring at every line. "Looks good" in the chat is not an eval. Picture a grading key the student can run alone. On a shipping team that key is tests, the build, and the linter.
-6. **Taste:** API shape, UX, performance, maintainability
-7. **Security oversight:** agents with broad repo access can introduce bugs at scale
+1. Problem framing: what to build and what to refuse, which is the same muscle as the PM spine.
+2. Spec design: requirements, invariants, failure modes, and non-goals.
+3. Architecture: boundaries, data ownership, and where state lives.
+4. Diff review: correctness, security, and fit with the rest of the system.
+5. Evals and verification, described below.
+6. Taste: API shape, UX, performance, and maintainability.
+7. Security oversight, because an agent with broad repo access can introduce bugs at scale.
 
-Syntax fluency still helps you **read** and **redirect**. It is no longer the scoreboard by itself.
+An **eval** is a check that scores whether the model, or the change an agent wrote, did the right thing. It can be a test suite, a rubric compared against golden output, or a benchmark number. It lives in your repo or your continuous integration (CI) pipeline, outside the chat transcript. With a real eval the agent can retry until the check passes, and you do not have to stare at every line. A reply of "looks good" in the chat does not count as an eval. Picture a grading key the student can run alone: on a shipping team that key is the tests, the build, and the linter.
 
-Junior engineers who only autocomplete without learning concepts dig a hole. Use the agent as a tutor: ask why, change one line by hand, break the test on purpose. Seniors who refuse agents dig a different hole: they lose the speed agents buy while still owning the same accountability.
+Syntax fluency still helps you read code and redirect an agent. It no longer carries the scoreboard by itself.
 
-Day to day, the difference between the two holes looks like this:
+Two engineers can each dig a hole. A junior who only autocompletes and never learns the concepts has nothing to fall back on when the agent is wrong, so the junior should use the agent as a tutor: ask it why, change one line by hand, and break a test on purpose. A senior who refuses agents loses the speed they buy and still carries the same accountability.
 
-| Do | Avoid |
-|---|---|
-| Write specs and acceptance checks before prompting | Prompt-and-pray into `main` |
-| Read every production diff | Merge because the agent sounded confident |
-| Invest in tests and a continuous integration pipeline the agent can run (`CI`: every pull request runs the same checks) | “We’ll add tests later” while agents multiply code |
-| Learn one agent tool deeply (Claude Code, Cursor, Codex, …) | Collecting five tools and mastering none |
-| Use AI to explain and challenge your design | Using AI only to skip learning |
-| Keep system understanding (data flow, failure modes) | Becoming a prompt paste operator |
+On a normal day, the habits that keep you out of either hole look like this:
 
-The scarce skill is **judgment under acceleration**. Agents multiply both good bets and bad ones.
+- Write the spec and the acceptance checks before you prompt, so the agent has a target and you are not prompting and hoping into `main`.
+- Read every production diff, because an agent that sounds confident can still be wrong.
+- Invest in tests and a CI pipeline the agent can run, where CI means every pull request runs the same checks. Skipping tests "until later" while agents multiply code leaves nothing to catch the mistakes.
+- Learn one agent tool well, whether that is Claude Code, Cursor, or Codex, since sampling five tools leaves you with none you can drive well.
+- Use AI to explain and challenge your design, so it adds to your learning.
+- Keep your own picture of the data flow and the failure modes, because an engineer who only pastes prompts cannot review what comes back.
+
+The scarce skill is **judgment under acceleration**, since agents multiply good bets and bad bets at the same rate.
 
 ## Three generations of software
 
-Karpathy's sequence names how the *program* gets written:
+Karpathy's sequence describes how the *program* gets written.
 
-**Software 1.0** is classic code. Humans type the rules in a language. The program lives in source files in the repo. Change a line, redeploy, and behavior changes.
+**Software 1.0** is classic code. Humans type the rules in a programming language, and the program lives in source files in the repo. Change a line, redeploy, and the behavior changes.
 
-**Software 2.0** is learned models. Humans shape data and objectives. Training adjusts **weights** (numbers inside the model file). The "program" is those weights, not an `if` you wrote by hand. Change behavior by changing data or fine-tuning, not by editing every branch.
+**Software 2.0** is learned models. Humans shape the data and the objectives, and training adjusts the **weights**, which are the numbers inside the model file. The "program" is those weights, so no `if` statement written by hand holds the behavior. You change behavior by changing the data or fine-tuning the model, and you leave the individual branches alone.
 
-In **Software 3.0**, you steer a large language model through context: prompts, files, tools, examples, and project instructions. A **large language model (LLM)** is a model trained to predict and generate text (and, in coding tools, to edit files and call commands). It lives in the vendor's API or a local runtime. Your repo holds the instructions and files you feed it. For each feature you fill the model's working memory for this session; you leave the trained weights alone unless you choose to fine-tune. Product data still lives in your database; the model only sees what you put in context.
+In **Software 3.0**, you steer a large language model through context: prompts, files, tools, examples, and project instructions. A **large language model (LLM)** is a model trained to predict and generate text. In coding tools it also edits files and calls commands. It lives in the vendor's API or a local runtime, and your repo holds the instructions and files you feed it. For each feature you fill the model's working memory for the session, and you leave the trained weights alone unless you choose to fine-tune. Your product data still lives in your database, and the model sees only what you put into context.
 
-**Context window and tokens.** The **context window** is the model's short-term working memory for one session: how much text it can see at once (your prompt, attached files, tool output, and prior turns). It lives inside each model call, with a hard size limit. A full window drops older content out of view or fails the call. Your repo on disk and Postgres stay outside that window until you pull pieces into the prompt.
+The **context window** is the model's short-term working memory for one session: how much text it can see at once, counting your prompt, attached files, tool output, and earlier turns. It lives inside each model call and has a hard size limit. A full window drops older content out of view or fails the call. Your repo on disk and your Postgres database stay outside the window until you pull pieces into the prompt.
 
-That budget is counted in **tokens**: chunks of text the model measures and bills (pieces of words, not always whole words). Fill the window with the right repo map, rules, and checks, and the agent stays on house style. Flood it with noise and the agent degrades. Anthropic's Claude Code docs say the same: context fills fast; performance drops as it fills.
+That budget is counted in **tokens**, which are chunks of text the model measures and bills. A token is often a piece of a word, so it does not always match a whole word. Fill the window with the right repo map, rules, and checks, and the agent stays in house style. Flood it with noise and the agent gets worse. Anthropic's Claude Code docs say the same thing: context fills fast, and performance drops as it fills.
 
-A huge repo on disk can stay invisible to the agent until you point at the right files. Picture a desk that holds one stack of papers; the filing cabinet downstairs is the repo.
+A huge repo on disk stays invisible to the agent until you point it at the right files. Picture a desk that holds one stack of papers, with the filing cabinet downstairs standing in for the repo.
 
-Writing a short `CLAUDE.md` / `AGENTS.md` / Cursor rules file is part of engineering now, not documentation theater.
+Writing a short `CLAUDE.md`, `AGENTS.md`, or Cursor rules file is part of engineering now, because that file is the first thing the agent reads in every session.
 
 ## How strong teams run agents
 
-Six habits separate teams who get clean speed from agents from teams who get mess. They come from [Claude Code best practices](https://code.claude.com/docs/en/best-practices), Karpathy’s agentic framing, and Osmani’s production bar. Claude Code, Cursor, and Codex look different on the surface; the working loop below still applies.
+Six habits separate the teams that get clean speed from agents from the teams that get a mess. They come from [Claude Code best practices](https://code.claude.com/docs/en/best-practices), Karpathy's agentic framing, and Osmani's production bar. Claude Code, Cursor, and Codex look different on the surface, and the working loop below applies to all of them.
 
-1. **Explore, then plan, then code.** Do not let the agent invent the problem. Read the relevant modules first, or force plan mode. Ask for a plan with the files it intends to touch, approve that plan, and only then let it implement.
-2. **Put standing rules in the repo.** Keep a root instruction file the agent loads every session: how to build, test, and lint, the map of packages in the repo, "never commit secrets," and house style. Keep it short and always true. Long procedures belong in skills or linked docs so they do not crowd the context window.
-3. **Give a verification loop.** Tests, the TypeScript compiler (`tsc`), lint, a script, a screenshot compare. Those are the evals from earlier: checks outside the chat that the agent can run. "Looks good" is not a signal the agent can act on. Give it a check it can run itself, or you become the only feedback loop in the system.
-4. **Review the diff like a tech lead.** You are merging a fast junior’s pull request. Check security, edge cases, and whether the change matches the spec. Reject clever mismatches: wrong ID matching, silently swallowed errors, dependencies you never asked for.
-5. **Scope the blast radius.** Permissions, hooks, and small pull requests beat “fix the codebase.” Parallel agents on independent tasks work fine. One agent with unbounded write access is how silent damage happens.
-6. **Prefer verifiable work for agents.** Models improve fastest where success is checkable: tests pass, build goes green, a benchmark moves. Ambiguous product taste stays with you longer, so pair agent speed with automated checks.
+1. Explore, then plan, then code. Read the relevant modules first, or force plan mode, so the agent does not invent the problem. Ask for a plan that lists the files it intends to touch, approve that plan, and only then let it implement.
+2. Put standing rules in the repo. Keep a short, always-true root instruction file that the agent loads every session, with how to build, test, and lint, a map of the packages, "never commit secrets," and the house style. Long procedures belong in skills or linked docs so they do not crowd the context window.
+3. Give the agent a verification loop. Tests, the TypeScript compiler (`tsc`), lint, a script, or a screenshot comparison are the evals from earlier, checks outside the chat that the agent can run itself. "Looks good" gives the agent nothing to act on, and without a runnable check you become the only feedback loop in the system.
+4. Review the diff like a tech lead. You are merging a fast junior's pull request, so check security, edge cases, and whether the change matches the spec. Reject clever mismatches such as wrong ID matching, swallowed errors, and dependencies you never asked for.
+5. Scope the blast radius. Permissions, hooks, and small pull requests work better than "fix the codebase." Parallel agents on independent tasks work fine, and one agent with unbounded write access is how hidden damage happens.
+6. Prefer verifiable work for agents. Models improve fastest where success is checkable: tests pass, the build goes green, a benchmark moves. Ambiguous product taste stays with you longer, so pair agent speed with automated checks.
 
 ## Briefing agents the way you brief engineers
 
-You will not replace engineering. You will **brief** it (human or agent) with the same nouns from [Lesson 11](/learn/product/design-vision-branding): job, constraints, flow, acceptance checks.
+You will not replace engineering, and you will brief it, whether the engineer is a person or an agent, with the same nouns from [Lesson 11](/learn/product/design-vision-branding): job, constraints, flow, and acceptance checks.
 
-Bad: “Make auth work.”  
-Good: “Magic-link login for paid tier only; free lessons stay public; success = email received and session created; kill if support tickets about lockout spike.”
-
-The better your spec and kill rule, the less the agent (or the sprint) invents product for you.
+Suppose Jordan asks Maya for "make auth work." Maya has to guess the tier, the flow, and the finish line, and an agent given the same sentence guesses the same way. Compare that with this brief: "Magic-link login for paid tier only; free lessons stay public; success = email received and session created; kill if support tickets about lockout spike." That version names the job, the boundary, the acceptance check, and the kill rule, so nothing is left for the agent (or the sprint) to invent on your behalf.
 
 ## Specimen: this site
 
-This Portfolio Learn app is built with Cursor-style agents under human direction: Next.js, Fumadocs, TypeScript, lessons in git. Standing rules live in local Cursor skills and repo conventions. Diagrams export to PNG; quizzes and MDX are reviewed before ship. [The stack for the app](/learn/engineering/why-this-stack) covers what those choices bought. Here the topic is the **workflow** that produces them.
+This Portfolio Learn app is built with Cursor-style agents under human direction. The stack is Next.js, Fumadocs, and TypeScript, with the lessons kept in git. Standing rules live in local Cursor skills and repo conventions. Diagrams export to PNG, and quizzes and MDX get reviewed before they ship. [The stack for the app](/learn/engineering/why-this-stack) covers what those choices bought, and this lesson covers the workflow that produced them.
 
 ## Exercise
 
-Pick a small change in a real repo (or this one in your head):
+Pick a small change in a real repo, or in this one if you want to work it through in your head.
 
-1. Write a half-page **spec** (goal, non-goals, files likely touched, security notes, how you will know it works).
-2. Write the **verification** command(s) the agent must run.
-3. Run an agent (or simulate the prompt). Review the diff against the spec.
+1. Write a half-page **spec** with the goal, the non-goals, the files likely touched, the security notes, and how you will know it works.
+2. Write the **verification** command or commands the agent must run.
+3. Run an agent, or simulate the prompt, and review the diff against the spec.
 4. Note one mistake the agent made that only a human with system context would catch.
 
 ## Check

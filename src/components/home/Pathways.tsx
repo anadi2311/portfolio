@@ -18,7 +18,7 @@ export function Pathways({ overlay = false }: { overlay?: boolean }) {
             ? "rounded-[2px] border border-[#cfc9b8]/22 px-5 py-5 shadow-[0_-16px_48px_rgb(3_8_14/0.45)] backdrop-blur-2xl backdrop-saturate-150 sm:px-7 sm:py-7"
             : undefined
         }
-        style={overlay ? { backgroundColor: "rgb(8 18 32 / 0.84)" } : undefined}
+        style={overlay ? { backgroundColor: "rgb(8 18 32 / 0.92)" } : undefined}
       >
         <div className={overlay ? "max-w-[46rem]" : "grid gap-8 lg:grid-cols-12 lg:items-end"}>
           <div className={overlay ? undefined : "lg:col-span-8"}>

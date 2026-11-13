@@ -93,8 +93,21 @@ export function LottieThemeSwitch({ className, mode = "light-dark" }: Props) {
 
   const handleThemeChange = (next: "light" | "dark") => {
     const apply = () => setTheme(next);
-    if (typeof document !== "undefined" && document.startViewTransition) {
-      document.startViewTransition(() => flushSync(apply));
+    // Chrome aborts view transitions when the tab is hidden
+    // (InvalidStateError: Document hidden). Fall back to a plain theme flip.
+    if (
+      typeof document !== "undefined" &&
+      document.startViewTransition &&
+      !document.hidden
+    ) {
+      try {
+        const transition = document.startViewTransition(() => flushSync(apply));
+        transition.finished.catch(() => {
+          // Aborted transitions (tab switch mid-toggle) are expected.
+        });
+      } catch {
+        apply();
+      }
     } else {
       apply();
     }

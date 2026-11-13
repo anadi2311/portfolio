@@ -6,62 +6,61 @@ status: published
 order: 11
 ---
 
-For instance, take Jordan Spec after [Docker](/learn/engineering/docker). He can build one **image** (a frozen package of Portfolio and the command that starts it) and run it as a **container** on his laptop. He opens `localhost`, reads a lesson, claps. The app works.
+For instance, take Jordan after [Docker](/learn/engineering/docker). He can build one **image** (a frozen package of Portfolio and the command that starts it) and run it as a **container** on his laptop. He opens `localhost`, reads a lesson, and claps. The app works.
 
-That laptop is not the product. When strangers open a real URL, someone has to keep that process alive, restart it when it dies, run more than one copy if traffic grows, and keep the database off the public internet. A **cluster** is a pool of machines with a **control plane** that watches what you asked for and keeps trying to make it true. **Kubernetes** is the usual name for that control plane and the API you talk to. You still ship the same Docker image. Kubernetes runs it and keeps it running.
+A laptop cannot serve strangers, though. Once people open a real URL, someone has to keep that process alive, restart it when it dies, run a second copy if traffic grows, and keep the database off the public internet. A **cluster** is a pool of machines with a **control plane**, a set of programs that records what you asked for and keeps trying to make it true. **Kubernetes** is the usual name for that control plane and the API you talk to. You ship the same Docker image as before, and Kubernetes runs it and keeps it running.
 
 <Key>You ship the same Docker image. The cluster keeps the copy count true, puts a public front door in front of the website, and keeps the path to the database private.</Key>
 
 ## Why a cluster exists
 
-Maya on-calls the week Portfolio leaves the laptop. A single `docker run` on one rented computer does not give her a watched description of “Portfolio should be running.”
+Maya is on call the week Portfolio leaves the laptop. One `docker run` on one rented computer gives her a running process, but nothing records that Portfolio *should* be running, so nothing notices when it stops.
 
-She first meets Kubernetes on a laptop with **kind** or **k3s**: a practice cluster that fits on one computer. Production uses the same object names on bigger machines:
+She meets Kubernetes first on her laptop through **kind** or **k3s**, practice clusters that fit on one computer. Production uses the same object names on bigger machines:
 
-- **GKE** (Google Kubernetes Engine): Google manages the control plane; your app Pods land on **nodes** (usually cloud **virtual machines**, full rented computers).
-- **On-prem / company servers:** same labels, machines in a data center.
+- **GKE** (Google Kubernetes Engine) means Google manages the control plane, and your app Pods land on **nodes**, usually cloud **virtual machines** (full rented computers).
+- **On-prem** (company servers) uses the same object names, with machines in a data center.
 
-The pool of nodes and the **replica** count (how many copies you ask for) are what grow. You do not invent a second Portfolio app for “GKE format.”
+The pool of nodes and the **replica** count (how many copies you ask for) are what grow. Maya never builds a second Portfolio app for "GKE format."
 
 <KindVsGkeKitchenDiagram />
 
-kind is practice on one laptop. GKE or on-prem runs the same object names on machines that face real traffic. The labels stay the same; the blast radius does not.
+kind is practice on one laptop, and GKE or on-prem runs the same object names on machines that face real traffic. The labels stay the same, and the damage from a mistake gets bigger.
 
 ## From the browser to the app
 
-On a laptop with Docker, the browser hits `localhost:3000` (published into the container), Next runs, then the database or Redis answers. One computer; the port mapping is the door.
+On a laptop with Docker, the browser hits `localhost:3000`, which Docker publishes into the container. Next.js runs there, and then the database or Redis (a fast in-memory store) answers. One computer is involved, and the port mapping is the door.
 
-On a cluster the same app image sits behind a public hostname: **Ingress** (on GKE, often a cloud **load balancer**) → **Service** (stable name inside the cluster) → **Pod** (wraps the image; two replicas means two Pods) → database / Redis off the public internet.
+On a cluster, the same image sits behind a public hostname. A request passes through four stops. **Ingress** comes first (on GKE, usually a cloud **load balancer**). Next is a **Service**, a stable name inside the cluster. Then comes a **Pod**, the wrapper around your container image (two replicas means two Pods). The database and Redis sit behind all of these, off the public internet.
 
 ```text
 Laptop:   Browser -> localhost:3000 -> Container (Next) -> database
 Cluster:  Browser -> Ingress (LB) -> Service -> Pod(s) -> database
 ```
 
-On kind or k3s the hop names stay the same; the load balancer may be a lightweight stand-in. On GKE, Ingress sits in front of larger nodes.
+On kind or k3s the stop names stay the same, and the load balancer may be a lightweight stand-in. On GKE, Ingress sits in front of larger nodes.
+
 ## When the site waits for Maya
 
-Maya rents one cloud VM, runs the Portfolio image, opens port 3000, and pastes the public address into Slack. Readers can load Learn. She goes to dinner.
+Maya rents one cloud VM, runs the Portfolio image, opens port 3000, and pastes the public address into Slack. Readers can load Learn, and she goes to dinner.
 
-At 2 a.m. the Node process exits. Readers hit a dead connection until she SSHs in and types `docker run` again. The image is fine. The website stayed up only while one human and one machine cooperated.
+At 2 a.m. the Node process exits. Readers get a dead connection until she logs in over SSH (a remote terminal session) and types `docker run` again. The image was fine. The site stayed up only while one person and one machine cooperated.
 
-Her first fix is a Docker **restart policy** on that same VM, plus a runbook: “If the site is down, SSH in and check `docker ps`.” That helps when only the process dies. It fails when the VM reboots, the zone has a bad afternoon, traffic needs a second copy, or a second engineer stands up “dev” from memory with the wrong image tag and the same database URL. The restart policy never said what should be running, on how many machines, for which environment.
+Her first fix is a Docker **restart policy** on that VM, plus a runbook that says "If the site is down, SSH in and check `docker ps`." That helps when only the process dies. It fails when the VM reboots, when the zone has a bad afternoon, or when traffic needs a second copy. It also fails when a second engineer stands up "dev" from memory with the wrong image tag and the same database URL. The restart policy never recorded what should be running, on how many machines, or for which environment.
 
 ## Deployment and Pods
 
-Maya joins a cluster and files a **Deployment**: keep this many copies of this image running, and replace them if they die. The image is the one from Docker. Replica count might be `1` on a toy cluster and `2` or more when readers matter.
+On the cluster, Maya files a **Deployment**, which tells Kubernetes to keep this many copies of this image running and to replace any that die. The image is the one from Docker. The replica count might be `1` on a toy cluster and `2` or more once readers matter.
 
-You declare image tag, replica count, and env wiring in a manifest (YAML or Helm values). Kubernetes compares that to what is running. The work appears as **Pods**. The Deployment owns those Pods: if one dies, another starts on a healthy **node**. Roll forward by changing the image tag; roll back by pointing at the previous tag.
+She writes the image tag, replica count, and environment wiring in a **manifest**, a text file in YAML (a plain format for config) or in Helm values (Helm is a tool that fills in YAML templates). Kubernetes compares the manifest to what is running. The running work appears as **Pods**, and the Deployment owns them. If one Pod dies, another starts on a healthy **node**. To roll forward, Maya changes the image tag. To roll back, she points the tag at the previous build.
 
-A restart policy kept one container alive on one host. A Deployment keeps a *count* of Pods across the cluster.
-
-You declare two Portfolio Pods on this image. The control plane keeps that count true.
+A restart policy kept one container alive on one host, while a Deployment keeps a count of Pods across the whole cluster. Maya declares two Portfolio Pods on this image, and the control plane keeps that count true.
 
 <DeploymentWatchDiagram />
 
 <TechDepth>
 
-A trimmed Deployment shape (names illustrative; real charts will live in the infra repo):
+A trimmed Deployment looks like this (names are illustrative, and the real charts will live in the infra repo):
 
 ```yaml
 apiVersion: apps/v1
@@ -89,30 +88,30 @@ spec:
                 name: portfolio-runtime
 ```
 
-`replicas` is the desired count. `image` is the Docker tag (prefer a git SHA). `envFrom.secretRef` mounts runtime secrets under the same names the app already reads. Values do not belong in the image ([Docker](/learn/engineering/docker)).
+`replicas` is the desired count. `image` is the Docker tag, and a git SHA (the commit's fingerprint) makes a good tag. `envFrom.secretRef` mounts runtime secrets under the same names the app already reads. The values stay out of the image ([Docker](/learn/engineering/docker)).
 
 </TechDepth>
 
 ## Addresses, Ingress, and the private neighborhood
 
-Pods stay on the board. Readers still need a path in, and the database still needs to stay private.
+Pods are now on the board, but readers still need a path in, and the database still needs to stay private. The next three parts cover the addresses involved, the front door, and the private network behind it.
 
 ### IP addresses
 
-Maya’s first Portfolio Pod restarts. A cluster listing shows something like `10.4.2.17`. After the restart the number is different. Support asks “which IP is the website?” and she almost pastes the old one into a runbook.
+Maya's first Portfolio Pod restarts. A cluster listing showed it at something like `10.4.2.17`, and after the restart the number is different. Support asks which IP is the website, and Maya almost pastes the old number into a runbook.
 
-An **IP address** (Internet Protocol address) is a network address so other machines can send packets. **IPv4** is the common four-number form (`203.0.113.10`, `10.4.2.17`). This specimen speaks IPv4 first.
+An **IP address** (Internet Protocol address) is the network address other machines use to send packets to a machine. **IPv4** is the common form with four numbers, such as `203.0.113.10` or `10.4.2.17`, and this lesson sticks to IPv4. The table separates the two kinds you meet most.
 
-| Kind of IPv4 address | Who can reach it | Example role |
+| Kind of IPv4 address | Who can reach it | Example in this lesson |
 |---|---|---|
-| **Public** | Hosts on the internet (when routing and firewalls allow) | Load balancer in front of Learn |
-| **Private** | Hosts inside a private network | A Pod’s address; a database that should not be a casual public port |
+| Public | Hosts anywhere on the internet, as long as routing and firewalls allow it | The load balancer in front of Learn |
+| Private | Only hosts inside the same private network | A Pod's address, or a database that should never sit on a casual public port |
 
-A Pod’s private IP usually changes when the Pod is replaced. The **Service** keeps a stable virtual IP (**ClusterIP**) and a DNS name inside the cluster. Aim Ingress and runbooks at the Service (or the public hostname), not at yesterday’s Pod IP. Your laptop’s `localhost` is a local name, not a public IP.
+A Pod's private IP usually changes when the Pod is replaced. The **Service** keeps a stable virtual IP, called the **ClusterIP**, and a DNS name inside the cluster. **DNS** (Domain Name System) is the lookup that turns a name into an IP address. Maya aims Ingress and her runbooks at the Service or the public hostname, never at yesterday's Pod IP. Your laptop's `localhost` is a local name, not a public IP.
 
-A hostname such as `dev.portfolio.app` is what people remember; DNS maps it at the edge ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)). Inside the cluster, the Service name plays that role for Pods.
+People remember a hostname such as `dev.portfolio.app`, and DNS maps it to an address at the edge ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)). Inside the cluster, the Service name plays that role for Pods.
 
-**IPv6** is a newer, longer form; some networks run it beside IPv4 (**dual-stack**). Many products stay IPv4-first. IPv6 math is not required to review a Learn Deployment. Enabling IPv6 on a load balancer or VPC is covered in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
+**IPv6** is a newer, longer address form, and some networks run it beside IPv4 (**dual-stack**). You do not need IPv6 math to review a Learn Deployment. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers turning IPv6 on for a load balancer or VPC.
 
 ```text
 Public IP on load balancer
@@ -122,21 +121,21 @@ Public IP on load balancer
 
 <TechDepth>
 
-`kubectl get svc` shows the Service ClusterIP. `kubectl get pods -o wide` shows each Pod IP. Traffic to the Service is load-balanced to ready Pods.
+`kubectl get svc` shows the Service ClusterIP, and `kubectl get pods -o wide` shows each Pod IP. Traffic sent to the Service is balanced across ready Pods.
 
-`10.4.2.17:3000` means that address and that process port. The public LB may show `:443` while the container still listens on `3000`.
+`10.4.2.17:3000` means that address plus the port the process listens on. The public load balancer may show `:443` while the container still listens on `3000`.
 
-Engineers group private addresses into ranges (for example `10.0.0.0/8`). How GCP carves VPC subnets and firewalls is covered in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
+Engineers group private addresses into ranges, for example `10.0.0.0/8`. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers how GCP carves VPC subnets and firewalls.
 
 </TechDepth>
 
 ### Ingress, the controller, and the load balancer
 
-Jordan Spec opens a Learn lesson in the browser. The page is HTML. He taps Clap; the browser sends `POST /api/reactions` as JSON. Both requests use the same hostname. Both should land on a ready Portfolio Pod. That path is where three different words get mixed up: load balancer, Ingress, and ingress controller.
+Jordan opens a Learn lesson, and the page arrives as HTML. He taps Clap, and the browser sends `POST /api/reactions` with JSON in the body. Both requests use the same hostname, and both should land on a ready Portfolio Pod. Three words get mixed up along that path: load balancer, Ingress, and ingress controller.
 
-Start with the **load balancer**. It is a network front door that accepts traffic from many clients and forwards each request to a healthy backend. In product terms, strangers dial a public IP (or a hostname that DNS maps to that IP) on port **443** for HTTPS or **80** for HTTP. The load balancer’s job is “take the internet’s knock and pass the request inward.” On Google Kubernetes Engine (**GKE**), creating the right Ingress often causes Google to **provision** a Cloud HTTP(S) Load Balancer for you. That cloud object is the public hop. On Maya’s laptop with **kind**, there is usually no Google bill and no real public cloud LB. She may use a port on the kind node, `kubectl port-forward`, or a local ingress controller as a stand-in. The *role* of a front door still exists; the cloud appliance may not.
+The **load balancer** is the network front door. It accepts traffic from many clients and forwards each request to a healthy backend. Strangers dial a public IP, or a hostname that DNS maps to that IP, on port **443** for HTTPS or **80** for HTTP. On GKE, creating the right Ingress usually makes Google **provision** (create on demand) a Cloud HTTP(S) Load Balancer, and that cloud object is the public hop. On Maya's laptop with kind, no Google bill and no real cloud load balancer exist. She uses a port on the kind node, `kubectl port-forward`, or a local ingress controller as a stand-in. The front-door role is still filled, even though the cloud appliance is missing.
 
-Next is the **Ingress** object. Ingress is a Kubernetes API document (YAML or Helm values) that states a wish: for this host and this path, send traffic to this Service. Example shape (names illustrative):
+The **Ingress** object is a Kubernetes API document, written in YAML, that records a wish: for this host and this path, send traffic to this Service. The shape looks like this (names are illustrative):
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -157,73 +156,71 @@ spec:
                   number: 80
 ```
 
-That file does not open port 443 by itself. It does not run nginx. It declares the rule: host `learn.local`, path `/`, backend Service `portfolio`. For Portfolio, the Service selects Pods with a label such as `app: portfolio` and forwards to container port `3000`. The Ingress points at the Service; the Service points at Pods.
+That file cannot open port 443 and cannot run nginx. It only declares the rule: host `learn.local`, path `/`, backend Service `portfolio`. For Portfolio, the Service selects Pods labeled `app: portfolio` and forwards to container port `3000`. So the Ingress points at the Service, and the Service points at Pods.
 
-The **ingress controller** is the program that reads Ingress objects and makes the routing real. It watches the Kubernetes API. When Maya applies or edits an Ingress, the controller updates rules so traffic that hits the front door reaches the right Service. Common controllers include GKE’s built-in controller (wired to Google’s load balancer), **Traefik**, and the **nginx** Ingress Controller. On this specimen, nginx (or Traefik, or GKE’s controller) *is* that controller: same host-and-path job for Learn HTML and `/api/...`, different software you operate.
+The **ingress controller** is the program that reads Ingress objects and makes the routing real. It watches the Kubernetes API, and when Maya applies or edits an Ingress, the controller updates its rules so traffic that reaches the front door lands on the right Service. Common controllers include GKE's built-in controller (wired to Google's load balancer), **Traefik**, and the **nginx** Ingress Controller. On this specimen, whichever of those Maya runs does the same host-and-path job for Learn HTML and `/api/...`.
 
-Jordan’s browser hits a public address on 80/443. Something has to accept that traffic, match host and path, and forward to the right Service. Three pieces share that job:
+Jordan's browser hits a public address on 80 or 443, and something has to accept that traffic, match the host and path, and forward to the right Service. Three pieces share that job:
 
-| Piece | What it is | Where it lives | What fails without it |
-|---|---|---|---|
-| **Load balancer** | Public (or practice) front door that accepts 80/443 and spreads load | Cloud LB on GKE; kind node port / port-forward / local proxy on a laptop | Readers have no stable place to knock from the internet |
-| **Ingress object** | Declared rules: host + path → Service | YAML / Helm in the infra repo; stored in the cluster API | The controller has no routing rules for your app |
-| **Ingress controller** | Software that enforces those rules and often programs or sits with the LB | GKE-managed; or Traefik / nginx Pods you install | Ingress YAML sits unused; traffic never matches your host/path |
+- The load balancer is the public front door that accepts 80 and 443 and spreads the load. On GKE it is a cloud load balancer, and on a laptop it is a kind node port, a port-forward, or a local proxy. Without it, readers have no stable place to knock from the internet.
+- The Ingress object holds the routing rules from host and path to Service. It lives as YAML or Helm values in the infra repo and is stored in the cluster API. Without it, the controller has no routes for your app.
+- The ingress controller enforces those rules and often programs, or sits beside, the load balancer. GKE manages one for you, or you install Traefik or nginx Pods. Without it, your Ingress YAML sits unused and traffic never matches your host and path.
 
-Without a controller, applied Ingress objects do nothing. Without Ingress rules, the front door has no host/path map to your Service.
+Three near misses cause most of the confusion in reviews.
 
-Three near misses that confuse reviews:
+1. Someone says "We need nginx for APIs and a different load balancer for the website." On this specimen, Next.js serves Learn HTML and `/api/...` from one process. Jordan's page load and his clap share one hostname, one Ingress rule (a prefix of `/`), one Service, and the same Pods. A separate API gateway or an `api.` hostname makes sense when a team runs many services or has a dedicated gateway team, and one Learn Deployment has neither.
 
-1. **“We need nginx for APIs and a different LB for the website.”** On this specimen, Next.js serves Learn HTML and `/api/...` in one process. Jordan’s page load and his clap share one hostname, one Ingress rule (or one prefix `/`), one Service, and the same Pods. A separate API gateway or `api.` hostname is a deliberate product split when you have many services or a dedicated gateway team. It is not the default for one Learn Deployment.
+2. Someone says "Ingress is the load balancer." Ingress is the configuration, and the load balancer is the door. On GKE they show up together because the controller asks Google to create the door when you apply Ingress. On kind you can have a controller and still lack a public cloud load balancer.
 
-2. **“Ingress is the load balancer.”** Ingress is the config. The load balancer is the door. On GKE they appear together because the controller asks Google to create the door when you apply Ingress. On kind you can have a controller and still lack a public cloud LB.
+3. Someone says "Istio replaces Ingress." A **service mesh** such as Istio adds traffic features between many services inside the cluster, which engineers call east-west traffic. A stranger opening the Learn website is north-south traffic, a different job, and a mesh does not serve as the front door for a single website.
 
-3. **“Istio replaces Ingress.”** A **service mesh** such as Istio adds traffic smarts *between* many services inside the cluster (east-west). That is a different job from “stranger on the internet opens the Learn website” (north-south). Mesh features are for many services talking to each other. They are not the first front door for a single website.
+A **hop** is one stop on the request's path. After a reader opens Learn, the request lands on the load balancer, passes through the rules the ingress controller applied, reaches the Service, and then reaches a Pod and the Node process inside the container. The port can change at each stop. Jordan's browser reaches the load balancer on 443 (HTTPS) or 80 (HTTP), while Portfolio's Node process still listens on 3000, the same port it used on a laptop. Only the front-door hop should be reachable from the public internet, and the Pod and the database stay on private addresses.
 
-A **hop** is one stop on that path. When a reader opens Learn, the packet can land on the load balancer, then pass through rules the ingress controller applied, then hit the Service, then a Pod, then the Node process inside the container. The port can change at each stop. Jordan’s browser reaches the load balancer on **443** (HTTPS) or **80** (HTTP), while Portfolio’s Node process inside the cluster still listens on **3000**, the same port it used on a laptop. That port change between hops is normal. Only the front-door hop should be reachable from the public internet; the Pod and the database stay on private addresses.
+Your choice of front door depends on where you run and how much you want to operate yourself:
 
-| Choice | What you get | Prefer when |
-|---|---|---|
-| **GKE Ingress** (or Gateway API) | Google’s controller + a Cloud HTTP(S) Load Balancer as the public door | One public website on GKE; you want the managed default |
-| **Traefik** or **nginx Ingress Controller** | A controller **you** install and operate; same host+path → Service idea | Portability across clusters, or kind practice before GKE |
-| **Istio** (service mesh) | Policies and routing between many services | Many east-west services; not a substitute for one Learn front door |
+- GKE Ingress (or the Gateway API) gives you Google's controller and a Cloud HTTP(S) Load Balancer as the public door. Prefer it for one public website on GKE when you want the managed default.
+- Traefik or the nginx Ingress Controller is a controller you install and operate, with the same host-and-path-to-Service idea. Prefer it when you want portability across clusters, or when you practice on kind before GKE.
+- Istio gives policies and routing between many services. Prefer it only when many east-west services exist, because it does not substitute for the front door of one Learn website.
 
-Internet → load balancer (programmed with Ingress rules via a controller) → Service → website Pods. DNS and CDN in front of that origin are in [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Which GCP checkbox creates which load balancer IP, and when to turn on IPv6 on that LB, are in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
+Put together, the path is Internet, then a load balancer programmed with Ingress rules through a controller, then the Service, then the website Pods. [CDN, DNS, and the edge](/learn/engineering/cdn-edge) covers DNS and the CDN (content delivery network) in front of that origin. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers which GCP checkbox creates which load balancer IP, and when to turn on IPv6 on it.
 
 ### Private neighborhood
 
-A **VPC** (virtual private cloud) is the private neighborhood for cloud resources. Readers reach Learn through the load balancer’s public address. Pods and the path to the database stay inside that neighborhood so a stranger who can open the website cannot open Postgres the same way. Publishing the database on a casual public port on a pet VM breaks that rule.
+A **VPC** (virtual private cloud) is the private neighborhood for cloud resources. Readers reach Learn through the load balancer's public address. Pods and the path to the database stay inside the neighborhood, so a stranger who can open the website cannot open Postgres the same way. A database published on a casual public port on a pet VM (a single hand-maintained server) breaks that rule.
 
-This specimen keeps **managed** Postgres and Redis (today: Neon and Upstash) so Learn stays cheap to run. Many production apps later run Postgres in the same private network (Cloud SQL, or a Postgres operator on the cluster). The app still reads `DATABASE_URL`. Who operates the database can change; the private-network rule stays the same. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers when to leave managed stores.
+This specimen keeps **managed** Postgres and Redis (today Neon and Upstash), which means someone else operates them and Learn stays cheap to run. Many production apps later run Postgres inside the same private network, as Cloud SQL or as a Postgres operator on the cluster. The app still reads `DATABASE_URL` either way. The operator of the database can change, and the private-network rule stays the same. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers when to leave managed stores.
 
 <VpcPublicPrivateDiagram />
 
 ## Manifests, namespaces, and secrets
 
-The image is frozen in Docker. How to run it lives in a **manifest** (or Helm values): Deployment, Service, Ingress. Those files belong in an **infra** repo (or `deploy/`), not in every Learn MDX pull request. App PRs change the image. Deploy PRs change replicas, hostnames, and env mounts.
+Docker froze the image. The manifest (or Helm values) says how to run it, through a Deployment, a Service, and an Ingress. Those files belong in an infra repo, or a `deploy/` folder, and stay out of Learn MDX pull requests. App pull requests change the image, and deploy pull requests change replicas, hostnames, and environment mounts.
 
-Locally Maya used `.env.local`. On the cluster a Kubernetes **Secret** (or a sync from Google Secret Manager later) mounts the same names (`DATABASE_URL`, `AUTH_SECRET`). [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) cover the Secret Manager path. Here: names match the app; values come at run time.
+Locally, Maya used `.env.local`. On the cluster, a Kubernetes **Secret** (or a sync from Google Secret Manager later) mounts the same names, such as `DATABASE_URL` and `AUTH_SECRET`. The names match what the app reads, and the values arrive at run time. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) cover the Secret Manager path.
 
-A **namespace** is a named slice inside one cluster. Use `dev` and `prod` (or two clusters) so secrets and blast radius do not share a drawer. Same image tag can roll to `dev` first; promote to `prod` after acceptance. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) covers the promote path.
+A **namespace** is a named slice inside one cluster. Maya creates `dev` and `prod` (or runs two clusters) so secrets and the damage from a mistake do not share a drawer. The same image tag can roll to `dev` first and move to `prod` after acceptance, and [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) covers that promote path.
 
 <DevProdNamespaceDiagram />
 
-She tries the same shapes on kind first, then on GKE. The files do not become a different language; the API server they talk to changes.
+She tries the same files on kind first and on GKE second. The files stay in the same language, and only the API server they talk to changes.
 
-This Learn site does not yet expose a public GKE URL. The Docker image is still the production artifact. For practice, this repo ships kind manifests under [`deploy/kind/`](https://github.com/anadi2311/portfolio/tree/main/deploy/kind). Production on GKE or on-prem still waits on platform and CD.
+This Learn site does not yet expose a public GKE URL. The Docker image is still the production artifact. For practice, the repo ships kind manifests under [`deploy/kind/`](https://github.com/anadi2311/portfolio/tree/main/deploy/kind). Production on GKE or on-prem still waits on platform work and CD (continuous delivery, the automated path from merge to running site).
 
 ## Practice on kind
 
-Create a practice cluster, load the Portfolio image, run a Deployment and Service, **prove** desired replicas (delete a Pod; watch a replacement), **roll forward** a new image tag (watch Pod names and IPs change while the Service stays put), then reach the app two ways (**port-forward**, then **Ingress**). Each step shows the command and an example result from a real classroom run so you can compare. Your Pod names and IPs will differ; the pattern should match. Paths assume the Portfolio app repo root (the folder that contains `Dockerfile` and [`deploy/kind/`](https://github.com/anadi2311/portfolio/tree/main/deploy/kind)). Open the YAML on GitHub when you want to read the full file; use the same relative paths in `kubectl` from a local clone. Copy the command blocks, paste them, and compare line by line.
+In this lab you create a practice cluster, load the Portfolio image, and run a Deployment and a Service. You then delete a Pod and watch a replacement appear, roll forward to a new image tag (the Pod names and IPs change while the Service stays put), and reach the app two ways, first with port-forward and then with Ingress. Each step shows the command and an example result from a real classroom run. Your Pod names and IPs will differ, and the pattern should match.
+
+Paths assume the Portfolio app repo root, the folder that contains `Dockerfile` and [`deploy/kind/`](https://github.com/anadi2311/portfolio/tree/main/deploy/kind). Open the YAML on GitHub when you want to read a full file, and use the same relative paths in `kubectl` from a local clone. Copy the command blocks, paste them, and compare your output line by line.
 
 You need three programs on the Mac:
 
 | Program | What it is | Why this lab needs it |
 |---|---|---|
-| **Docker Desktop** | Runs containers on your laptop | kind’s “nodes” are Docker containers; you also `docker build` the app image |
-| **kind** | Kubernetes **IN** Docker: creates a practice cluster inside Docker | Same object names as GKE without a cloud bill |
-| **kubectl** | The command-line remote control for any Kubernetes cluster | You create Secrets, apply YAML, list Pods, and port-forward |
+| Docker Desktop | Runs containers on your laptop | kind's "nodes" are Docker containers, and you also run `docker build` for the app image |
+| kind | Short for Kubernetes IN Docker, it creates a practice cluster inside Docker | It uses the same object names as GKE without a cloud bill |
+| kubectl | The command-line remote control for any Kubernetes cluster | You use it to create Secrets, apply YAML, list Pods, and port-forward |
 
-Install docs: [kind](https://kind.sigs.k8s.io/), [kubectl](https://kubernetes.io/docs/tasks/tools/). Confirm before you start:
+Install docs: [kind](https://kind.sigs.k8s.io/), [kubectl](https://kubernetes.io/docs/tasks/tools/). Confirm all three before you start:
 
 ```bash
 docker info >/dev/null && echo "Docker OK"
@@ -231,7 +228,7 @@ kind version
 kubectl version --client
 ```
 
-Example shape of a healthy check (versions will differ):
+A healthy check looks like this (your versions will differ):
 
 ```text
 Docker OK
@@ -241,40 +238,38 @@ Client Version: v1.29.0
 
 ### kubectl basics
 
-**kubectl** talks to the cluster’s **API server** (the control plane’s front desk). You do not SSH into each Pod to “start Portfolio.” You tell the API what you want; the control plane tries to make it true.
+`kubectl` talks to the cluster's **API server**, the front desk of the control plane. Maya never SSHes into a Pod to start Portfolio. She tells the API what she wants, and the control plane tries to make it true. These are the commands you will use in the lab:
 
-| Command | Plain job |
+| Command | What it does |
 |---|---|
-| `kubectl get nodes` | List the machines (on kind, usually one control-plane node) |
-| `kubectl get pods` | List Pods in the current namespace (default is `default`) |
-| `kubectl get pods -A` | List Pods in **all** namespaces (`-A` = all) |
-| `kubectl get deploy,svc,ingress` | List Deployments, Services, and Ingress objects together |
-| `kubectl get pods -l app=portfolio -o wide` | Pods with label `app=portfolio`, including each Pod’s **private IP** |
-| `kubectl describe pod <name>` | Long story for one Pod: events, why it might be crashing |
-| `kubectl logs <pod-name>` | Print what the app process wrote to stdout |
-| `kubectl apply -f <file>` | Create or update objects from a YAML file |
-| `kubectl delete pod <name>` | Remove one Pod (a Deployment will usually start a replacement) |
-| `kubectl port-forward svc/portfolio 3000:80` | Temporary hose: Mac port 3000 → Service port 80 |
+| `kubectl get nodes` | Lists the machines in the cluster, which on kind is usually one control-plane node. |
+| `kubectl get pods` | Lists the Pods in the current namespace, which is `default` unless you changed it. |
+| `kubectl get pods -A` | Lists the Pods in all namespaces, because `-A` means all. |
+| `kubectl get deploy,svc,ingress` | Lists Deployments, Services, and Ingress objects together. |
+| `kubectl get pods -l app=portfolio -o wide` | Lists the Pods labeled `app=portfolio` and adds each Pod's private IP. |
+| `kubectl describe pod <name>` | Prints the long story for one Pod, including events that explain why it might be crashing. |
+| `kubectl logs <pod-name>` | Prints what the app process wrote to stdout. |
+| `kubectl apply -f <file>` | Creates or updates objects from a YAML file. |
+| `kubectl delete pod <name>` | Removes one Pod, and the Deployment usually starts a replacement. |
+| `kubectl port-forward svc/portfolio 3000:80` | Opens a temporary tunnel from Mac port 3000 to Service port 80. |
 
-`kubectl` always aims at a **context** (which cluster). After kind creates `portfolio-learn`, the context is usually `kind-portfolio-learn`. Check with `kubectl config current-context`.
+`kubectl` always aims at a **context**, which is the cluster it talks to. After kind creates `portfolio-learn`, the context is usually `kind-portfolio-learn`. Check it with `kubectl config current-context`.
 
 ### Create a cluster that can host Ingress
 
-Classroom manifests live under [`deploy/kind/`](https://github.com/anadi2311/portfolio/tree/main/deploy/kind) (deploy work, not Learn MDX PRs):
+The classroom manifests live under [`deploy/kind/`](https://github.com/anadi2311/portfolio/tree/main/deploy/kind). They are deploy work and stay out of Learn MDX pull requests.
 
-| File | Job |
+| File | What it does |
 |---|---|
-| [`cluster-config.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/cluster-config.yaml) | How to create the kind cluster (including Mac port 80/443 into the node) |
-| [`deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml) | Desired image, replica count, Secret mount |
-| [`service.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/service.yaml) | Stable name and port inside the cluster |
-| [`ingress.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/ingress.yaml) | Host rule: `learn.local` → Service `portfolio` |
-| [`configmap-classroom.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/configmap-classroom.yaml) | Practice ConfigMap with fake public strings (Deployment does not mount it) |
+| [`cluster-config.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/cluster-config.yaml) | Tells kind how to create the cluster, including a map from Mac ports 80 and 443 into the node. |
+| [`deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml) | Sets the desired image, the replica count, and the Secret mount. |
+| [`service.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/service.yaml) | Gives the Pods a stable name and port inside the cluster. |
+| [`ingress.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/ingress.yaml) | Sends the host `learn.local` to the Service `portfolio`. |
+| [`configmap-classroom.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/configmap-classroom.yaml) | Holds a practice ConfigMap with fake public strings, which the Deployment does not mount. |
 
-Create a Kubernetes **Secret** named `portfolio-runtime` from your laptop `.env.local`. That Secret is **not** committed to git. Real `DATABASE_URL` and `AUTH_SECRET` stay out of YAML in the repo.
+You will also create a Kubernetes **Secret** named `portfolio-runtime` from your laptop `.env.local`. Git never receives that Secret, so the real `DATABASE_URL` and `AUTH_SECRET` stay out of the repo's YAML.
 
-Docker runs the kind node as a container. Your browser runs on the **host** (the Mac). For Ingress later, something must connect “Mac port 80” to “port 80 inside the kind node.”
-
-Here **host** means your Mac, and **container** means the kind node container. Port **80** is the usual door for HTTP; port **443** is the usual door for HTTPS. The kind config maps those doors:
+Docker runs the kind node as a container, and your browser runs on the **host**, which is your Mac. For Ingress later, something has to connect Mac port 80 to port 80 inside the kind node. Port 80 is the usual door for HTTP, and port 443 is the usual door for HTTPS. The kind config maps those doors:
 
 ```text
 Browser on Mac knocks on 127.0.0.1:80
@@ -282,9 +277,9 @@ Browser on Mac knocks on 127.0.0.1:80
 Port 80 inside the kind node (where the ingress controller will listen)
 ```
 
-If you already created a cluster with `kind create cluster --name portfolio-learn` and **no** config file, that cluster does not have the port map. Ingress tests against `http://127.0.0.1/` will fail or never reach the controller. **Delete and recreate** with the config. You lose Pods and Secrets on that cluster; you do not lose your Docker image on the Mac, but you must `kind load` again after recreate.
+Suppose you already ran `kind create cluster --name portfolio-learn` with no config file. That cluster has no port map, so Ingress tests against `http://127.0.0.1/` fail or never reach the controller. Delete the cluster and recreate it with the config. You lose the Pods and Secrets on that cluster, and you keep your Docker image on the Mac, but you must run `kind load` again after the recreate.
 
-Read the important lines in [`deploy/kind/cluster-config.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/cluster-config.yaml):
+These are the important lines in [`deploy/kind/cluster-config.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/cluster-config.yaml):
 
 ```yaml
 kind: Cluster
@@ -306,8 +301,8 @@ nodes:
         protocol: TCP
 ```
 
-- `node-labels: "ingress-ready=true"`: the kind nginx example expects this label so the controller can schedule correctly.
-- `extraPortMappings`: Mac **hostPort** 80/443 forward into the node’s **containerPort** 80/443.
+- `node-labels: "ingress-ready=true"` is a label the kind nginx example expects, so the controller can schedule onto this node.
+- `extraPortMappings` forwards Mac `hostPort` 80 and 443 into the node's `containerPort` 80 and 443.
 
 Create the cluster:
 
@@ -320,47 +315,47 @@ kubectl cluster-info --context kind-portfolio-learn
 kubectl get nodes
 ```
 
-Example result after the node becomes Ready (first seconds may show `NotReady` while the control plane starts):
+After the node becomes Ready you should see this (the first seconds may show `NotReady` while the control plane starts):
 
 ```text
 NAME                            STATUS   ROLES           AGE   VERSION
 portfolio-learn-control-plane   Ready    control-plane   35s   v1.32.2
 ```
 
-**How to read it:** one node, role `control-plane`, status `Ready`. That node is a Docker container pretending to be a GKE worker. There are still **zero** Portfolio Pods.
+You have one node with the role `control-plane` and the status `Ready`. That node is a Docker container standing in for a GKE worker, and the cluster holds zero Portfolio Pods so far.
 
-If create fails with “port 80 already in use,” something on the Mac already bound port 80 (on macOS, check AirPlay Receiver). Free the port and recreate.
+If creation fails with "port 80 already in use," something on the Mac has already bound port 80. On macOS, check AirPlay Receiver first. Free the port and recreate the cluster.
 
 ### Build the image and load it into kind
 
-On GKE a node would **pull** an image from a registry such as GHCR. On kind, the cheap classroom move is: build on the Mac, then **copy** the image into the kind node so Pods can use `portfolio:local` without a registry.
+On GKE, a node would **pull** the image from a registry such as GHCR (GitHub's container registry). On kind, the cheap classroom move is to build on the Mac and then **copy** the image into the kind node, so Pods can use `portfolio:local` without a registry.
 
-`docker build` does **not** need `.env.local` or Neon. Build freezes app bits. Secrets enter when the process starts ([Docker](/learn/engineering/docker)).
+`docker build` does not need `.env.local` or Neon. The build freezes the app files, and secrets enter when the process starts ([Docker](/learn/engineering/docker)).
 
 ```bash
 docker build -t portfolio:local .
 kind load docker-image portfolio:local --name portfolio-learn
 ```
 
-Example build ending:
+The build ends with a line like this:
 
 ```text
 => naming to docker.io/library/portfolio:local
 ```
 
-Example load:
+The load prints this:
 
 ```text
 Image: "portfolio:local" with ID "sha256:…" not yet present on node "portfolio-learn-control-plane", loading...
 ```
 
-Docker may warn about `ENV AUTH_SECRET` in the **builder** stage of the Dockerfile. Those lines are throwaway placeholders so `next build` can import auth code. They are not your Neon password. The runner stage still expects real values at start.
+Docker may warn about `ENV AUTH_SECRET` in the builder stage of the Dockerfile. Those lines are throwaway placeholders so `next build` can import the auth code, and they are not your Neon password. The runner stage still expects real values at start.
 
-**How to read it:** the image exists on the Mac **and** inside the kind node. `kubectl get pods -A` still shows mostly `kube-system`. Image loaded is not the same as app running.
+The image now exists on the Mac and inside the kind node. `kubectl get pods -A` still shows mostly `kube-system`, because a loaded image is not a running app.
 
 ### Secret, Deployment, and Service
 
-Create the Secret from your laptop env file (names the app already reads; values never go into `deployment.yaml`):
+Create the Secret from your laptop env file. It holds the names the app already reads, and the values never go into `deployment.yaml`:
 
 ```bash
 kubectl create secret generic portfolio-runtime \
@@ -368,9 +363,9 @@ kubectl create secret generic portfolio-runtime \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-`--dry-run=client -o yaml | kubectl apply` means “print the Secret YAML, then apply it,” which is safe to re-run when `.env.local` changes.
+The `--dry-run=client -o yaml | kubectl apply` part prints the Secret YAML and then applies it, so you can safely re-run the command when `.env.local` changes.
 
-Now the Deployment. Important fields in [`deploy/kind/deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml):
+Next comes the Deployment. These are the important fields in [`deploy/kind/deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml):
 
 ```yaml
 spec:
@@ -388,13 +383,13 @@ spec:
                 name: portfolio-runtime
 ```
 
-- `replicas: 2`: keep two Pods.
-- `image: portfolio:local`: the image you loaded.
-- `imagePullPolicy: Never`: use the copy on the kind node; do not ask Docker Hub for `portfolio:local` (that pull would fail).
-- `containerPort: 3000`: Node listens here inside the container.
-- `envFrom.secretRef`: mount every key from `portfolio-runtime` as process env.
+- `replicas: 2` asks Kubernetes to keep two Pods.
+- `image: portfolio:local` names the image you loaded.
+- `imagePullPolicy: Never` tells the node to use its own copy. Without it, the node would ask Docker Hub for `portfolio:local`, and that pull would fail.
+- `containerPort: 3000` is the port Node listens on inside the container.
+- `envFrom.secretRef` mounts every key from `portfolio-runtime` as an environment variable for the process.
 
-The Service ([`deploy/kind/service.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/service.yaml)):
+The Service lives in [`deploy/kind/service.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/service.yaml):
 
 ```yaml
 spec:
@@ -407,12 +402,12 @@ spec:
   type: ClusterIP
 ```
 
-- `selector: app: portfolio`: send traffic to Pods with that label (same label as the Deployment template).
-- `port: 80`: port on the **Service** (what Ingress and port-forward aim at).
-- `targetPort: 3000`: port on the **container**.
-- `ClusterIP`: stable virtual IP **inside** the cluster only. `EXTERNAL-IP` stays `<none>`. This is not a public internet door.
+- `selector: app: portfolio` sends traffic to Pods with that label, the same label the Deployment template sets.
+- `port: 80` is the port on the Service, which Ingress and port-forward aim at.
+- `targetPort: 3000` is the port on the container.
+- `ClusterIP` gives a stable virtual IP that works inside the cluster only. `EXTERNAL-IP` stays `<none>`, so this is not a door to the public internet.
 
-Apply:
+Apply both files:
 
 ```bash
 kubectl apply -f deploy/kind/deployment.yaml
@@ -436,18 +431,18 @@ portfolio-65b5c75b67-p8cc2   1/1     Running   0          22s   10.244.0.6   por
 portfolio-65b5c75b67-rkfrk   1/1     Running   0          22s   10.244.0.5   portfolio-learn-control-plane
 ```
 
-**How to read it:**
+Reading the output, four lines matter:
 
-- `2/2` Available: desired replica count is met.
-- Two Pod **IPs** (`10.244.0.x`): private; they change if Pods are replaced.
-- Service **ClusterIP** (`10.96.x.x`): stable aim point inside the cluster.
-- `EXTERNAL-IP <none>`: strangers on the internet cannot use this address. You still need a path from the Mac.
+- `2/2` under Available means the desired replica count is met.
+- The two Pod IPs (`10.244.0.x`) are private, and they change when Pods are replaced.
+- The Service ClusterIP (`10.96.x.x`) is the stable aim point inside the cluster.
+- `EXTERNAL-IP <none>` means strangers on the internet cannot use this address, so you still need a path in from the Mac.
 
 ### Prove desired replicas: delete a Pod
 
-Maya does not SSH in to restart Node. She deletes one Pod and watches the Deployment start another so `replicas: 2` stays true.
+Maya does not SSH in to restart Node. She deletes one Pod and watches the Deployment start another, which keeps `replicas: 2` true.
 
-Copy one Pod name from your `kubectl get pods` list (below, `…-n5z68`), then:
+Copy one Pod name from your `kubectl get pods` list (below, `…-n5z68`), and then run:
 
 ```bash
 kubectl get pods -l app=portfolio -o wide
@@ -457,7 +452,7 @@ kubectl get deploy portfolio
 kubectl get svc portfolio
 ```
 
-Example **before** delete:
+Before the delete, the Pod list looks like this:
 
 ```text
 NAME                         READY   STATUS    RESTARTS   AGE   IP           NODE
@@ -465,7 +460,7 @@ portfolio-65b5c75b67-n5z68   1/1     Running   0          17m   10.244.0.6   por
 portfolio-65b5c75b67-nltj6   1/1     Running   0          17m   10.244.0.5   portfolio-learn-control-plane
 ```
 
-Example **right after** delete (classroom run):
+Right after the delete (from a classroom run), it looks like this:
 
 ```text
 pod "portfolio-65b5c75b67-n5z68" deleted
@@ -483,29 +478,29 @@ NAME        TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
 portfolio   ClusterIP   10.96.19.157   <none>        80/TCP    17m
 ```
 
-**How to read the proof:**
+Four things in that output prove the point:
 
-- The deleted name (`…-n5z68`) is gone. A **new** name (`…-xpgw5`) appears within about a second.
-- The survivor keeps IP `10.244.0.5`. The replacement gets a **new** private IP (`10.244.0.10`). That is why runbooks must not bookmark a Pod IP.
-- Deployment stays `2/2` Available. The control plane, not Maya’s SSH session, restored the count.
-- Service ClusterIP (`10.96.19.157` here) **did not change**. Aim traffic at the Service (or Ingress hostname), not at yesterday’s Pod.
+- The deleted name (`…-n5z68`) is gone, and a new name (`…-xpgw5`) appears within about a second.
+- The surviving Pod keeps IP `10.244.0.5`, and the replacement gets a new private IP (`10.244.0.10`). That is why a runbook must never bookmark a Pod IP.
+- The Deployment stays `2/2` Available. The control plane restored the count, and Maya's SSH session had nothing to do with it.
+- The Service ClusterIP (`10.96.19.157` here) did not change, so you aim traffic at the Service or the Ingress hostname and never at yesterday's Pod.
 
 ### Roll forward: new image tag
 
-Rollback and roll forward change the **image** field on the Deployment. On kind you still avoid a public registry: build or tag a new name, `kind load` it, then point the Deployment at that tag. The control plane starts new Pods and retires old ones (**rolling update**).
+Rollback and roll forward both change the image field on the Deployment. On kind you still avoid a public registry. You build or tag a new name, run `kind load` on it, and point the Deployment at that tag. The control plane starts new Pods and retires the old ones, which Kubernetes calls a **rolling update**.
 
-Newcomers start from [`deploy/kind/deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml) with `image: portfolio:local`. They build, load, apply, and open Learn. That is version “local.” Later they change app code or this lesson’s MDX, build a new tag such as `portfolio:v2`, load it, and roll the Deployment to `v2`. The browser at `http://learn.local/…` shows **whichever image tag the Deployment wants right now**, after that tag was built and loaded. Editing files on the Mac does not change running Pods by itself. To test an older build, point the Deployment back at that older tag (for example `portfolio:local`) the same way. Tags are labels you choose; in production teams often use a git SHA instead of `v2`.
+A newcomer starts from [`deploy/kind/deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml) with `image: portfolio:local`. They build, load, apply, and open Learn, and that is version "local." Later they change app code or this lesson's MDX, build a new tag such as `portfolio:v2`, load it, and roll the Deployment to `v2`. The browser at `http://learn.local/…` shows whichever image tag the Deployment wants right now, as long as that tag was built and loaded. Editing files on the Mac does not change running Pods. To test an older build, point the Deployment back at the older tag (for example `portfolio:local`) the same way. Tags are labels you choose, and production teams often use a git SHA instead of `v2`.
 
-**File vs live cluster.** The YAML file is the recipe on disk. The Deployment object in the cluster is what Kubernetes is running. They can disagree:
+The YAML file is the recipe on disk, and the Deployment object in the cluster is what Kubernetes is running. The two can disagree:
 
-| Place | Example | Role |
+| Place | Example | What it means |
 |---|---|---|
-| [`deploy/kind/deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml) | `image: portfolio:local` | Starting recipe for a fresh lab; what you commit for newcomers |
-| Live Deployment (`kubectl get deploy`) | `image=portfolio:v2` after a roll | What Pods are supposed to run **now** |
+| [`deploy/kind/deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml) | `image: portfolio:local` | The starting recipe for a fresh lab, and the version you commit for newcomers. |
+| The live Deployment (`kubectl get deploy`) | `image=portfolio:v2` after a roll | The image the Pods are supposed to run right now. |
 
-`kubectl set image deployment/portfolio web=portfolio:v2` changes **only the live** Deployment. It does not edit the file. `kubectl apply -f deploy/kind/deployment.yaml` makes the live object match the **file** on disk ([`deployment.yaml` on GitHub](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml)). If the file still says `local` and the cluster is on `v2`, apply rolls you **back** to `local` (after that image is on the node).
+`kubectl set image deployment/portfolio web=portfolio:v2` changes only the live Deployment and leaves the file alone. `kubectl apply -f deploy/kind/deployment.yaml` makes the live object match the file on disk ([`deployment.yaml` on GitHub](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml)). If the file still says `local` and the cluster is on `v2`, apply rolls you back to `local`, provided that image is on the node.
 
-**Seeing lesson or code edits on kind.** Editing MDX or React on the Mac does nothing inside running Pods until you bake a new image and roll:
+Editing MDX or React on the Mac does nothing inside running Pods until you bake a new image and roll:
 
 ```bash
 docker build -t portfolio:local .
@@ -516,9 +511,9 @@ kubectl rollout restart deployment/portfolio
 kubectl rollout status deployment/portfolio
 ```
 
-Then hard-refresh the browser. Soft refresh can show a cached page; the important part is new Pods from the new image layers.
+Then hard-refresh the browser, because a soft refresh can show a cached page. The thing that matters is new Pods built from the new image layers.
 
-Classroom shortcut when you already have `portfolio:local` and only want to **watch** a roll (same bits, new tag). For a real content or code change, prefer `docker build -t portfolio:v2 .` so the `v2` layers include your edits:
+If you already have `portfolio:local` and only want to watch a roll (same bits, new tag), use this classroom shortcut. For a real content or code change, run `docker build -t portfolio:v2 .` instead, so the `v2` layers include your edits:
 
 ```bash
 docker tag portfolio:local portfolio:v2
@@ -537,9 +532,9 @@ kubectl get svc portfolio
 curl -sS -o /dev/null -w "%{http_code}\n" -H "Host: learn.local" http://127.0.0.1/
 ```
 
-Two ways to change the desired tag: `kubectl set image … web=portfolio:v2` (live only), or edit `image:` in [`deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml) and `kubectl apply -f deploy/kind/deployment.yaml` (file and live match). Same product idea: change the image field, watch new Pods replace old ones.
+You have two ways to change the desired tag. You can run `kubectl set image … web=portfolio:v2`, which changes the live Deployment only. Or you can edit `image:` in [`deployment.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml) and run `kubectl apply -f deploy/kind/deployment.yaml`, which keeps the file and the live object matched. Both change the image field and let you watch new Pods replace old ones.
 
-Example **before** roll (still on `portfolio:local`):
+Before the roll, the Deployment is still on `portfolio:local`:
 
 ```text
 NAME                         READY   STATUS    RESTARTS   AGE   IP            NODE
@@ -548,7 +543,7 @@ portfolio-65b5c75b67-xpgw5   1/1     Running   0          10s   10.244.0.10   po
 image=portfolio:local
 ```
 
-Example **during** `kubectl rollout status`:
+During `kubectl rollout status`, you see:
 
 ```text
 deployment.apps/portfolio image updated
@@ -557,7 +552,7 @@ Waiting for deployment "portfolio" rollout to finish: 1 old replicas are pending
 deployment "portfolio" successfully rolled out
 ```
 
-Example **after** roll:
+After the roll:
 
 ```text
 NAME                         READY   STATUS        RESTARTS   AGE   IP            NODE
@@ -578,15 +573,15 @@ portfolio   ClusterIP   10.96.19.157   <none>        80/TCP    17m
 200
 ```
 
-**How to read the proof:**
+Five things in that output prove the roll worked:
 
-- Pod template hash in the name changes (`65b5c75b67` → `68cf54ffc8`). That is a new **ReplicaSet** (a versioned set of Pods the Deployment owns). Old ReplicaSet desired count goes to `0`; new one goes to `2`.
-- New Pods get new private IPs (`10.244.0.11`, `10.244.0.12`). Old Pods show `Terminating`, then disappear.
-- Desired image is now `portfolio:v2`. That is the roll-forward lever.
-- Service ClusterIP **stayed** `10.96.19.157`. Ingress still aims at the Service; readers do not need new Pod IPs in a runbook.
-- `curl` with `Host: learn.local` still returns **200**. The site stayed reachable across the roll (you may need Ingress already installed for this curl; if you are still on port-forward only, use `http://localhost:3000` instead).
+- The Pod template hash in the name changes (`65b5c75b67` → `68cf54ffc8`), which means a new **ReplicaSet**, a versioned set of Pods the Deployment owns. The old ReplicaSet's desired count goes to `0` and the new one's goes to `2`.
+- The new Pods get new private IPs (`10.244.0.11` and `10.244.0.12`), and the old Pods show `Terminating` before they disappear.
+- The desired image is now `portfolio:v2`, and that field is the roll-forward lever.
+- The Service ClusterIP stayed `10.96.19.157`. Ingress still aims at the Service, so readers never need new Pod IPs in a runbook.
+- `curl` with `Host: learn.local` still returns 200, so the site stayed reachable across the roll. That curl needs Ingress already installed, and if you are still on port-forward only, use `http://localhost:3000` instead.
 
-**Switch tags to test.** After you have both images loaded on the node, you can bounce the Deployment between them:
+Once both images are loaded on the node, you can bounce the Deployment between them to test:
 
 ```bash
 # Read what the cluster wants right now
@@ -601,19 +596,19 @@ kubectl set image deployment/portfolio web=portfolio:local
 kubectl rollout status deployment/portfolio
 ```
 
-Whatever tag wins last is what `http://learn.local/` serves. If you expected new lesson text and still see the old page, you rebuilt the wrong tag, forgot `kind load`, or did not roll Pods after load.
+Whichever tag wins last is what `http://learn.local/` serves. If you expected new lesson text and still see the old page, you rebuilt the wrong tag, forgot `kind load`, or did not roll the Pods after loading.
 
-`imagePullPolicy: Never` still applies: if you forget `kind load docker-image portfolio:v2`, new Pods can sit stuck because the node has no copy of `portfolio:v2`.
+`imagePullPolicy: Never` still applies here. If you forget `kind load docker-image portfolio:v2`, the new Pods can sit stuck, because the node has no copy of `portfolio:v2`.
 
 ### Path without Ingress: port-forward
 
-**port-forward** is a temporary hose kubectl opens from your Mac to something in the cluster. It is excellent to prove “the app runs.” It skips the Ingress object and the ingress controller.
+`kubectl port-forward` opens a temporary tunnel from your Mac to something in the cluster. It proves the app runs, and it skips both the Ingress object and the ingress controller.
 
 ```bash
 kubectl port-forward svc/portfolio 3000:80
 ```
 
-Leave that terminal running. Example:
+Leave that terminal running. You should see:
 
 ```text
 Forwarding from 127.0.0.1:3000 -> 3000
@@ -622,21 +617,21 @@ Forwarding from [::1]:3000 -> 3000
 
 Open `http://localhost:3000` in the browser.
 
-**How to read the numbers:** you asked for Mac port **3000** → Service port **80**. The Service then sends to container **3000**. The log line `3000 -> 3000` is the last hop into the container after Service translation. Path:
+You asked for Mac port 3000 to reach Service port 80, and the Service then sends the request to container port 3000. The log line `3000 -> 3000` is the last hop into the container after the Service translates the port. The full path is:
 
 ```text
-Browser → Mac localhost:3000 → kubectl hose → Service portfolio:80 → Pod:3000 → Next.js
+Browser → Mac localhost:3000 → kubectl tunnel → Service portfolio:80 → Pod:3000 → Next.js
 ```
 
-Stop port-forward with Ctrl+C when you move to Ingress. If you leave it running, you can confuse yourself about which door you are testing. Port-forward never creates an Ingress object and never starts nginx. It only proves Pods, the Service, and your Secret wiring before you practice the front desk.
+Stop port-forward with Ctrl+C before you move on to Ingress. If you leave it running, you can lose track of which door you are testing. Port-forward never creates an Ingress object and never starts nginx. It proves the Pods, the Service, and the Secret wiring before you practice the front desk.
 
 ### Path with Ingress: controller and rules, no port-forward
 
-Now you practice the front-door story from the lesson: **load balancer stand-in** (kind port map) → **ingress controller** → **Ingress object** → Service → Pod.
+Now you practice the front-door story from earlier in the lesson. The path runs from a load balancer stand-in (the kind port map) to the ingress controller, which applies the Ingress object's rules, and then to the Service and the Pod.
 
-**nginx** is popular open-source software that can accept HTTP and forward it to other programs (a reverse proxy). **ingress-nginx** is a Kubernetes packaging of that idea: Pods that run nginx and also **watch** the cluster for Ingress objects. When you apply or edit an Ingress, the controller updates nginx’s routing rules from that object.
+**nginx** is popular open-source software that accepts HTTP and forwards it to other programs, which makes it a reverse proxy. **ingress-nginx** packages that idea for Kubernetes. It runs nginx in Pods that also watch the cluster for Ingress objects, and when you apply or edit an Ingress, the controller rewrites nginx's routing rules from that object.
 
-Install the controller (recipe from the kind docs):
+Install the controller with the recipe from the kind docs:
 
 ```bash
 kubectl apply -f https://kind.sigs.k8s.io/examples/ingress/deploy-ingress-nginx.yaml
@@ -649,7 +644,7 @@ kubectl wait --namespace ingress-nginx \
 kubectl get pods -n ingress-nginx
 ```
 
-Example: a controller Pod `Running` in namespace `ingress-nginx`. Job Pods named `admission-create` / `admission-patch` may show `Completed`. That is normal install bookkeeping.
+You should see a controller Pod `Running` in the namespace `ingress-nginx`. Job Pods named `admission-create` and `admission-patch` may show `Completed`, which is normal install bookkeeping.
 
 Apply the Ingress rules in [`deploy/kind/ingress.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/ingress.yaml):
 
@@ -669,10 +664,10 @@ spec:
                   number: 80
 ```
 
-- `ingressClassName: nginx`: this chart is for the ingress-nginx controller (not Istio, not a random other class).
-- `host: learn.local`: only requests that claim this hostname match.
-- `path: /` Prefix: lesson pages and `/api/...` share this door on one Next Deployment.
-- backend Service `portfolio` port `80`: same Service you already applied.
+- `ingressClassName: nginx` marks this Ingress for the ingress-nginx controller, and no other controller picks it up.
+- `host: learn.local` matches only requests that claim this hostname.
+- `path: /` with `Prefix` lets lesson pages and `/api/...` share this door on one Next Deployment.
+- The backend is Service `portfolio` on port `80`, the same Service you already applied.
 
 ```bash
 kubectl apply -f deploy/kind/ingress.yaml
@@ -680,7 +675,7 @@ kubectl get ingress portfolio
 kubectl describe ingress portfolio
 ```
 
-Example `describe` rules (Pod IPs will differ):
+The `describe` output shows the rules like this (your Pod IPs will differ):
 
 ```text
 Rules:
@@ -692,9 +687,9 @@ Events:
   Normal  Sync  nginx-ingress-controller  Scheduled for sync
 ```
 
-**How to read it:** the controller synced the chart. Backends are your two Pods on port 3000. If you curl in the first seconds after apply, you may still see **404** until Sync finishes. Wait and retry.
+The controller has synced the rules, and the backends are your two Pods on port 3000. If you curl in the first seconds after the apply, you may still get a 404 until the sync finishes, so wait and retry.
 
-Test **through the controller**, with port-forward to `svc/portfolio` **stopped**:
+Now test through the controller, with the port-forward to `svc/portfolio` stopped:
 
 ```bash
 # No Host match → nginx answers, but no Ingress host rule → 404
@@ -704,24 +699,24 @@ curl -sS -o /dev/null -w "%{http_code}\n" http://127.0.0.1/
 curl -sS -o /dev/null -w "%{http_code}\n" -H "Host: learn.local" http://127.0.0.1/
 ```
 
-Example:
+You should see:
 
 ```text
 404
 200
 ```
 
-**How to read it:** something is listening on Mac port 80 (kind map → node → controller). The **Host** header selects the Ingress rule. Without `learn.local`, you get nginx’s default 404 even while Portfolio Pods are Running.
+Something is listening on Mac port 80, through the kind map to the node and then the controller. The Host header selects the Ingress rule, so without `learn.local` you get nginx's default 404 even while the Portfolio Pods are Running.
 
-For the browser, the Host header comes from the URL. `http://127.0.0.1/` sends Host `127.0.0.1` and will 404. Map a name on the Mac once:
+In a browser, the Host header comes from the URL. `http://127.0.0.1/` sends Host `127.0.0.1` and returns a 404. Map a name on the Mac once:
 
 ```bash
 grep learn.local /etc/hosts || echo '127.0.0.1 learn.local' | sudo tee -a /etc/hosts
 ```
 
-Open `http://learn.local/`. You should see Learn.
+Open `http://learn.local/` and you should see Learn.
 
-Full Ingress path:
+The full Ingress path looks like this:
 
 ```text
 Browser → 127.0.0.1:80 (kind port map into the node)
@@ -731,28 +726,35 @@ Browser → 127.0.0.1:80 (kind port map into the node)
        → Pod (Next on :3000)
 ```
 
-Compare the two paths you practiced:
+The two paths you practiced prove different things:
 
 | | port-forward | Ingress on kind |
 |---|---|---|
-| Command / setup | `kubectl port-forward svc/portfolio 3000:80` | controller install + `ingress.yaml` + hosts file |
+| Setup | You run `kubectl port-forward svc/portfolio 3000:80` and nothing else. | You install the controller, apply `ingress.yaml`, and add a hosts-file line. |
 | Mac URL | `http://localhost:3000` | `http://learn.local/` |
-| Proves | App Pods run and Secret/env work | Ingress object + controller + host rule work |
-| First hop on Mac | Skipped (direct to Service) | ingress-nginx, then Service |
+| What it proves | The app Pods run and the Secret and env wiring work. | The Ingress object, the controller, and the host rule all work. |
+| First hop on the Mac | None, because the tunnel goes straight to the Service. | ingress-nginx answers first and then passes the request to the Service. |
 
-This lab ends with Learn on kind behind ingress-nginx, using `portfolio:local` loaded with `kind load`. Public Cloud HTTP(S) Load Balancer on GKE, Cloudflare DNS and TLS ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)), Secret Manager → External Secrets ([Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud)), and a push to GHCR belong in those later classrooms. When you finish the first lab, you may delete the practice cluster: `kind delete cluster --name portfolio-learn`. Keep it up if you are about to run the deeper lab below.
+The lab now ends with Learn on kind behind ingress-nginx, using `portfolio:local` loaded with `kind load`. Four later topics each have their own lesson:
+
+- The public Cloud HTTP(S) Load Balancer on GKE.
+- Cloudflare DNS and TLS (the encryption layer behind HTTPS), covered in [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
+- Secret Manager feeding External Secrets, covered in [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud).
+- A push of the image to GHCR.
+
+After the first lab, you may delete the practice cluster with `kind delete cluster --name portfolio-learn`. Keep it up if you are about to run the deeper lab below.
 
 ## etcd, ConfigMaps, and RBAC
 
-The first lab got Learn running. Optional next: on the same kind cluster, see where the API stores desire, compare ConfigMap versus Secret with real `kubectl` output, decode a **placeholder** Secret, and run a first **RBAC** (role-based access control) check. You do not need the Portfolio image or Ingress for these steps. You do need a cluster (`kind create …` from Practice on kind is enough; port maps optional).
+The first lab got Learn running. The optional next lab uses the same kind cluster to show where the API stores your requests. You compare a ConfigMap and a Secret with real `kubectl` output, decode a placeholder Secret, and run a first **RBAC** (role-based access control) check. You do not need the Portfolio image or Ingress for these steps. You do need a cluster, and the `kind create …` command from Practice on kind is enough (the port maps are optional).
 
-**Horizontal Pod Autoscaler (HPA)** raises or lowers `replicas` from metrics when a fixed `2` is no longer honest. **PersistentVolume** claims are disks for Pods; Learn’s database and cache today are managed Neon/Upstash, so the private-network rule matters more than a PVC in this specimen. You do not apply HPA or PVC here; remember the names for later reviews.
+Two more names are worth remembering for later reviews, and you will not apply either one here. The **Horizontal Pod Autoscaler (HPA)** raises or lowers `replicas` from metrics when a fixed `2` stops being honest. A **PersistentVolume** claim gives a Pod a disk. Learn's database and cache are managed Neon and Upstash today, so the private-network rule matters more than a disk in this specimen.
 
 ### Where desire is stored (etcd)
 
-`kubectl apply` on a Deployment or Secret sends the request to the **API server**. On most clusters the control plane persists that object in **etcd**, a key-value store for desired and reported state. On GKE you do not operate etcd yourself; the provider (or kind’s node) does. **Apply persists** beyond any single Pod: delete a Pod and the Deployment object is still there, so a replacement starts. Delete the Deployment object and nothing restores those replicas.
+`kubectl apply` on a Deployment or Secret sends the request to the **API server**. On most clusters the control plane saves that object in **etcd**, a key-value store that holds the desired and reported state. On GKE you do not operate etcd yourself, because the provider does. On kind, the node does. The saved object outlives any single Pod. If you delete a Pod, the Deployment object is still there, so a replacement starts. If you delete the Deployment object, nothing restores those replicas.
 
-You cannot usefully `kubectl get etcd` as a daily habit on kind. You prove the store by listing objects that survived after create:
+You cannot usefully run `kubectl get etcd` as a daily habit on kind. Instead, you prove the store by listing objects that survived after you created them:
 
 ```bash
 kubectl apply -f deploy/kind/configmap-classroom.yaml
@@ -760,7 +762,7 @@ kubectl get configmap portfolio-classroom
 kubectl get secret portfolio-runtime
 ```
 
-Example (classroom run; ages will differ):
+Example output from a classroom run (ages will differ):
 
 ```text
 configmap/portfolio-classroom created
@@ -772,13 +774,13 @@ NAME                TYPE     DATA   AGE
 portfolio-runtime   Opaque   2      1s
 ```
 
-**How to read it:** those objects live in the control plane store (etcd behind the API). Restarting a workload Pod leaves them in place. Wiping the kind cluster deletes them with the cluster.
+Those objects live in the control plane's store, which sits behind the API. Restarting a workload Pod leaves them in place, and wiping the kind cluster deletes them along with it.
 
 ### ConfigMap versus Secret (from files)
 
-A **ConfigMap** holds non-secret settings as keys and plain values. A **Secret** holds sensitive settings (database URL, auth secret). Both can be mounted into a Pod as env vars. The product rule: never put Neon or `AUTH_SECRET` in a ConfigMap or in the image.
+A **ConfigMap** holds non-secret settings as keys and plain values. A **Secret** holds sensitive settings such as a database URL or an auth secret. You can mount either one into a Pod as environment variables. The product rule is to keep Neon credentials and `AUTH_SECRET` out of every ConfigMap and out of the image.
 
-Maya has two objects on the cluster after this step. `portfolio-runtime` is the Secret the Deployment mounts, so Next can read `DATABASE_URL` and `AUTH_SECRET`. `portfolio-classroom` is a ConfigMap from [`deploy/kind/configmap-classroom.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/configmap-classroom.yaml) that holds only fake public strings (`lesson_env: kind`, site name). The Deployment never mounts `portfolio-classroom`, so the running app never reads those keys. You apply that file so `kubectl describe configmap` can print the values on purpose. That print is safe because the file has classroom strings, not Neon.
+After this step Maya has two objects on the cluster. `portfolio-runtime` is the Secret the Deployment mounts, so Next can read `DATABASE_URL` and `AUTH_SECRET`. `portfolio-classroom` is a ConfigMap from [`deploy/kind/configmap-classroom.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/configmap-classroom.yaml) that holds only fake public strings (`lesson_env: kind` and a site name). The Deployment never mounts `portfolio-classroom`, so the running app never reads those keys. You apply the file so `kubectl describe configmap` can print the values on purpose, and the print is safe because the file contains classroom strings and no Neon credentials.
 
 ```yaml
 apiVersion: v1
@@ -792,7 +794,7 @@ data:
   public_site_name: Portfolio Learn (classroom)
 ```
 
-If you do not still have `portfolio-runtime` from the main lab, create a **placeholder** Secret (not your real `.env.local`):
+If you no longer have `portfolio-runtime` from the main lab, create a placeholder Secret with fake values (not your real `.env.local`):
 
 ```bash
 kubectl create secret generic portfolio-runtime \
@@ -803,7 +805,7 @@ kubectl create secret generic portfolio-runtime \
 kubectl apply -f deploy/kind/configmap-classroom.yaml
 ```
 
-Compare how kubectl shows them:
+Compare how kubectl shows the two objects:
 
 ```bash
 kubectl get secret portfolio-runtime
@@ -813,7 +815,7 @@ kubectl get configmap portfolio-classroom
 kubectl describe configmap portfolio-classroom
 ```
 
-Example **Secret** (keys and sizes only; values hidden):
+The Secret shows keys and sizes only, with the values hidden:
 
 ```text
 NAME                TYPE     DATA   AGE
@@ -829,7 +831,7 @@ AUTH_SECRET:   30 bytes
 DATABASE_URL:  57 bytes
 ```
 
-Example **ConfigMap** (values visible on purpose):
+The ConfigMap shows its values on purpose:
 
 ```text
 NAME                  DATA   AGE
@@ -845,9 +847,9 @@ public_site_name:
 Portfolio Learn (classroom)
 ```
 
-**How to read it:** `describe secret` lists **key names and byte lengths**, not the password. `describe configmap` prints the strings. That is the product difference you decide in review: secrets stay out of ConfigMaps and out of git.
+`describe secret` lists key names and byte lengths and keeps the password out of the output, while `describe configmap` prints the strings. That difference is the product decision you make in review: secrets stay out of ConfigMaps and out of git.
 
-The main lab Deployment mounts only the Secret. It has no `configMapRef` for `portfolio-classroom`:
+The main lab's Deployment mounts only the Secret. It has no `configMapRef` for `portfolio-classroom`:
 
 ```yaml
 # https://github.com/anadi2311/portfolio/blob/main/deploy/kind/deployment.yaml
@@ -856,40 +858,40 @@ envFrom:
       name: portfolio-runtime
 ```
 
-Kubernetes stores Secret values as **Base64** in the API object. Base64 is encoding (reversible packing), not a lock. Anyone who can read the Secret object can decode it.
+Kubernetes stores Secret values as **Base64** in the API object. Base64 is an encoding, a reversible way of packing text, and it offers no protection. Anyone who can read the Secret object can decode it.
 
-Decode only the placeholder value from the create command above (**never** paste real `.env.local` into notes or a PR):
+Decode only the placeholder value from the create command above, and never paste a real `.env.local` into notes or a pull request:
 
 ```bash
 kubectl get secret portfolio-runtime -o jsonpath='{.data.AUTH_SECRET}' | base64 --decode
 echo
 ```
 
-Example:
+You should see:
 
 ```text
 classroom-placeholder-not-real
 ```
 
-**How to read it:** if Maya’s laptop kubeconfig can `get` Secrets, she can read production URLs. Least privilege and Secret Manager sync belong in the platform classroom. On kind, treat every Secret as readable by cluster admins. Do **not** commit `kubectl get secret portfolio-runtime -o yaml` from a cluster that used real `.env.local`.
+If Maya's laptop kubeconfig (the file holding her cluster login) can `get` Secrets, she can read production URLs. Least privilege and Secret Manager sync belong to the platform lesson. On kind, treat every Secret as readable by cluster admins. Never commit the output of `kubectl get secret portfolio-runtime -o yaml` from a cluster that used your real `.env.local`.
 
 ### Who may read Secrets (RBAC)
 
-**RBAC** is the cluster’s answer to “which identity may do which verb on which resource.” On kind, your user is usually an admin, so many checks say `yes`. The habit still matters for GKE: service accounts and humans should not all be cluster-admin.
+**RBAC** is the cluster's answer to the question of which identity may perform which action on which resource. On kind your user is usually an admin, so many checks say `yes`. The habit still matters on GKE, where service accounts and humans should not all be cluster-admin.
 
 ```bash
 kubectl auth can-i get secrets
 kubectl auth can-i delete nodes
 ```
 
-Example on a kind admin kubeconfig:
+On a kind admin kubeconfig, the answers look like this:
 
 ```text
 yes
 no
 ```
 
-**How to read it:** this identity may read Secret objects and may not delete nodes. When a contractor’s kubeconfig can `get secrets` in `prod`, that is a product incident waiting to happen. Platform owns IAM and tighter bindings; here you learn the question to ask.
+This identity may read Secret objects and may not delete nodes. If a contractor's kubeconfig can `get secrets` in `prod`, an incident is waiting to happen. The platform team owns IAM (identity and access management) and the tighter bindings, and the question to ask in review is who can read which Secret.
 
 ## What the PM owns
 
@@ -897,77 +899,77 @@ no
 
 <ProductDecision title="Kubernetes (kind → GKE)">
 
-- **Used in:** running the same Portfolio Docker image with a watched replica count, restarts when a Pod dies, and a hostname strangers can open. Practice on kind or k3s; production on GKE or company nodes with the same object names.
-- **Prefer when:** Maya cannot stay on one rented VM with a restart policy. She needs two copies of Learn, a replacement Pod after a crash, and a clear public door in front of a private path to the database. kind is the laptop classroom with the same object names; GKE is the managed control plane when readers pay the bill.
-- **Avoid when:** one laptop or one Compose network already covers the job (local QA, analytics lab). Cluster cost and YAML ownership are wasted until more than one machine must keep the image alive.
+- **Used in:** running the same Portfolio Docker image with a watched replica count, restarts when a Pod dies, and a hostname strangers can open. Practice on kind or k3s, and run production on GKE or company nodes with the same object names.
+- **Prefer when:** Maya cannot stay on one rented VM with a restart policy. She needs two copies of Learn, a replacement Pod after a crash, and a clear public door in front of a private path to the database. kind is the laptop classroom with the same object names, and GKE is the managed control plane for when readers pay the bill.
+- **Avoid when:** one laptop or one Compose network already covers the job (local QA, an analytics lab). Cluster cost and YAML ownership are wasted until more than one machine must keep the image alive.
 
 </ProductDecision>
 <ProductDecision title="Deployment image tag (git SHA)">
 
-- **Used in:** roll forward and rollback on the Deployment’s `image` field. Classroom tags look like `portfolio:local` and `portfolio:v2`; production usually pins a git SHA from the registry.
-- **Prefer when:** support needs “put yesterday’s build back” without SSH archaeology on a VM. Changing the tag and waiting for the rolling update is the product rollback. You prove it in the lab by rolling `v2` then pointing back at `local`.
-- **Avoid when:** the team still edits files live on a server and has no registry tag. Image tags only help after the bits live in an image you can name and re-apply.
+- **Used in:** roll forward and rollback on the Deployment's `image` field. Classroom tags look like `portfolio:local` and `portfolio:v2`, and production usually pins a git SHA from the registry.
+- **Prefer when:** support needs yesterday's build put back without SSH archaeology on a VM. Changing the tag and waiting for the rolling update is the product rollback. You prove it in the lab by rolling to `v2` and then pointing back at `local`.
+- **Avoid when:** the team still edits files live on a server and has no registry tag. Image tags only help after the code lives in an image you can name and re-apply.
 
 </ProductDecision>
 <ProductDecision title="Separate namespaces (or clusters) for dev and prod">
 
-- **Used in:** slicing one cluster into named spaces (`dev`, `prod`) or running two clusters so secrets, Ingress hosts, and blast radius do not share one drawer.
-- **Prefer when:** a bad migration or a leaked `DATABASE_URL` in `dev` must not touch readers on `prod`. Same image tag can land in `dev` first; promote after acceptance ([Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)).
-- **Avoid when:** you only have a kind classroom with one practice app and no real reader traffic. Split environments when the second environment has a secret or a hostname that must stay isolated.
+- **Used in:** slicing one cluster into named spaces (`dev`, `prod`) or running two clusters, so secrets, Ingress hosts, and the damage from a mistake do not share one drawer.
+- **Prefer when:** a bad migration or a leaked `DATABASE_URL` in `dev` must not touch readers on `prod`. The same image tag can land in `dev` first and get promoted after acceptance ([Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)).
+- **Avoid when:** you only have a kind classroom with one practice app and no real reader traffic. Split environments once the second environment has a secret or a hostname that must stay isolated.
 
 </ProductDecision>
 <ProductDecision title="GKE Ingress for one Learn website">
 
-- **Used in:** one public Learn hostname on GKE. Google’s Ingress (or Gateway) controller plus a Cloud HTTP(S) Load Balancer as the public door; your Ingress object holds host and path rules to the Service.
-- **Prefer when:** you want the managed default for one website: apply Ingress, get a controller that programs a cloud load balancer, keep Pods private behind the Service.
-- **Avoid when:** you are still on kind without a cloud project. On kind, ingress-nginx plus `learn.local` teaches the same object names; it is not a public Cloud LB. DNS, TLS, and CDN in front of the origin are in [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
+- **Used in:** one public Learn hostname on GKE. Google's Ingress (or Gateway) controller plus a Cloud HTTP(S) Load Balancer is the public door, and your Ingress object holds the host and path rules that point to the Service.
+- **Prefer when:** you want the managed default for one website. You apply Ingress, get a controller that programs a cloud load balancer, and keep Pods private behind the Service.
+- **Avoid when:** you are still on kind without a cloud project. On kind, ingress-nginx plus `learn.local` teaches the same object names, and it is not a public Cloud load balancer. [CDN, DNS, and the edge](/learn/engineering/cdn-edge) covers DNS, TLS, and CDN in front of the origin.
 
 </ProductDecision>
 <ProductDecision title="One Ingress and one Service for Learn HTML and /api">
 
-- **Used in:** this specimen. Next.js serves lesson HTML and routes such as `/api/.../reactions` in one process, one Deployment, one hostname.
-- **Prefer when:** Jordan’s page load and his clap share the same Pods. One Ingress rule (or prefix `/`), one Service, and one set of replicas is the honest door. A separate `api.` hostname is a deliberate split when you have many services or a dedicated gateway team.
-- **Avoid when:** you invent a second nginx “API LB” for one Next app. That doubles ops without a second workload.
+- **Used in:** this specimen. Next.js serves lesson HTML and routes such as `/api/.../reactions` in one process, one Deployment, and one hostname.
+- **Prefer when:** Jordan's page load and his clap share the same Pods. One Ingress rule (or the prefix `/`), one Service, and one set of replicas is the honest door. A separate `api.` hostname makes sense when you have many services or a dedicated gateway team.
+- **Avoid when:** you are tempted to invent a second nginx "API load balancer" for one Next app. That doubles the operations work without adding a second workload.
 
 </ProductDecision>
 <ProductDecision title="Service mesh (for example Istio)">
 
-- **Used in:** many services talking to each other inside the cluster (**east-west**): retries, mutual TLS between services, fine-grained routing between microservices.
+- **Used in:** many services talking to each other inside the cluster (east-west traffic), with retries, mutual TLS between services, and fine-grained routing between microservices.
 - **Prefer when:** you already run that many east-west services and need mesh features. Platform owns the mesh install and the on-call for it.
-- **Avoid when:** you have one Learn Deployment and strangers only need the public website (**north-south**). Mesh cost and complexity do not replace Ingress plus a load balancer as the front door.
+- **Avoid when:** you have one Learn Deployment and strangers only need the public website (north-south traffic). A mesh adds cost and complexity and does not replace Ingress plus a load balancer as the front door.
 
 </ProductDecision>
 <ProductDecision title="Ingress YAML versus the public load balancer">
 
-- **Used in:** every review where someone says “we applied Ingress, so we have a load balancer.”
-- **Prefer clarity when:** the ticket names three pieces: the **load balancer** (public door), the **Ingress object** (host/path rules in the API), and the **ingress controller** (software that enforces the rules and often programs the door). On GKE they often appear together; on kind you can have a controller and still lack a public cloud LB.
-- **Avoid when:** the team treats an Ingress file alone as proof readers can reach the site. Without a controller (and on GKE, without a provisioned LB), applied YAML sits unused.
+- **Used in:** every review where someone says "we applied Ingress, so we have a load balancer."
+- **Prefer clarity when:** the ticket names three pieces. The load balancer is the public door, the Ingress object holds the host and path rules in the API, and the ingress controller is the software that enforces the rules and often programs the door. On GKE they usually appear together, and on kind you can have a controller and still lack a public cloud load balancer.
+- **Avoid when:** the team treats an Ingress file alone as proof that readers can reach the site. Without a controller (and on GKE, without a provisioned load balancer), applied YAML sits unused.
 
 </ProductDecision>
 <ProductDecision title="Database on the private path">
 
-- **Used in:** Neon, Upstash, Cloud SQL, or in-cluster Postgres reached from Pods. Strangers open the website; they must not open the database the same way.
-- **Prefer when:** the VPC or managed store keeps the data path private, and only the load balancer (or practice Ingress) has a public face. Managed Neon/Upstash today; private-network Postgres later still follows the same rule ([Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud)).
-- **Avoid when:** someone publishes Postgres on a casual public port on a pet VM “so the app can connect from anywhere.” Readers only need the website hostname.
+- **Used in:** Neon, Upstash, Cloud SQL, or in-cluster Postgres reached from Pods. Strangers open the website, and they must not open the database the same way.
+- **Prefer when:** the VPC or the managed store keeps the data path private, and only the load balancer (or the practice Ingress) has a public face. Managed Neon and Upstash serve today, and private-network Postgres later follows the same rule ([Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud)).
+- **Avoid when:** someone publishes Postgres on a casual public port on a pet VM "so the app can connect from anywhere." Readers only need the website hostname.
 
 </ProductDecision>
 <ProductDecision title="ConfigMap versus Secret for runtime values">
 
-- **Used in:** mounting env into Pods. Non-secret labels can live in a ConfigMap; `DATABASE_URL` and `AUTH_SECRET` belong in a Secret (later synced from Secret Manager).
-- **Prefer when:** `kubectl describe configmap` may print values on purpose (classroom ConfigMap), and `describe secret` shows only key names and byte lengths. The Deployment mounts `portfolio-runtime`, not the classroom ConfigMap.
-- **Avoid when:** eng parks Neon or `AUTH_SECRET` in a ConfigMap for convenience. ConfigMaps are meant to be readable; those values must stay in a Secret and out of git.
+- **Used in:** mounting environment values into Pods. Non-secret labels can live in a ConfigMap, while `DATABASE_URL` and `AUTH_SECRET` belong in a Secret (later synced from Secret Manager).
+- **Prefer when:** `kubectl describe configmap` may print values on purpose (the classroom ConfigMap), and `describe secret` shows only key names and byte lengths. The Deployment mounts `portfolio-runtime`, and the classroom ConfigMap stays unmounted.
+- **Avoid when:** an engineer parks Neon credentials or `AUTH_SECRET` in a ConfigMap for convenience. ConfigMaps are meant to be readable, so those values must stay in a Secret and out of git.
 
 </ProductDecision>
 <ProductDecision title="Base64 on a Secret">
 
-- **Used in:** how Kubernetes stores Secret data in the API object. Base64 is encoding (reversible packing), not a lock.
-- **Prefer when:** the review asks who can `kubectl get secret` and decode. Least privilege and Secret Manager sync are the real controls ([Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud)).
-- **Avoid when:** someone claims “it is Base64, so it is encrypted.” Anyone with `get` on that Secret can decode the placeholder in the lab and a real URL in prod.
+- **Used in:** how Kubernetes stores Secret data in the API object. Base64 is an encoding (reversible packing) and gives no protection.
+- **Prefer when:** the review asks who can run `kubectl get secret` and decode the value. Least privilege and Secret Manager sync are the real controls ([Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud)).
+- **Avoid when:** someone claims "it is Base64, so it is encrypted." Anyone with `get` on that Secret can decode the placeholder in the lab and a real URL in prod.
 
 </ProductDecision>
 </ProductDecisions>
 
-**Handoff**
+Three lessons pick up from here:
 
 | Next job | Lesson |
 |---|---|
@@ -979,35 +981,35 @@ no
 
 | Mistake | What goes wrong |
 |---|---|
-| Treating Compose as the production cluster | You tested locally; nobody is watching replica count across nodes |
-| Equating Docker restart policy with a Deployment | One host restart is not “keep N copies across the pool” |
-| Bookmarking a Pod IP (Ingress or runbook) | The next Pod gets a new private IP |
-| Calling the Ingress object “the load balancer” | YAML declares host/path rules; the LB is the public door; the controller enforces the rules |
-| Adding a second nginx “API LB” for one Next app | HTML and `/api` already share the same Pods on this specimen |
-| Treating IPv6 homework as a gate for this lesson | IPv4 + public vs private + Service vs Pod IP is enough here |
-| Installing Istio for one website | Mesh cost with no east-west job; mesh is not the public door |
-| Baking `.env` into the image for “K8s convenience” | Same secret leak as in Docker; mount Secrets at run time |
-| Sharing one database URL across dev and prod | A bad migration in dev can harm readers |
-| Calling the ticket done when the image built | Built is not deployed; acceptance still needs a URL |
-| Curling `http://127.0.0.1/` without Host `learn.local` | nginx has no matching Ingress rule; 404 while Pods are fine |
-| Leaving port-forward up while testing Ingress | You may be hitting the Service hose, not the controller path |
-| Expecting Ingress on a kind cluster created without `extraPortMappings` | Mac port 80 never reaches the node; recreate with `cluster-config.yaml` |
-| Treating Secret Base64 as encryption | Encoding is reversible; RBAC and Secret Manager still matter |
-| Storing `DATABASE_URL` in a ConfigMap for “convenience” | ConfigMaps are meant to be readable; use a Secret |
+| Treating Compose as the production cluster | You tested locally, and nobody is watching the replica count across nodes. |
+| Equating a Docker restart policy with a Deployment | A restart policy brings one host's container back, and a Deployment keeps N copies running across the pool. |
+| Bookmarking a Pod IP in Ingress or a runbook | The next Pod gets a new private IP, so the bookmark points at nothing. |
+| Calling the Ingress object "the load balancer" | The YAML declares host and path rules, the load balancer is the public door, and the controller enforces the rules. |
+| Adding a second nginx "API load balancer" for one Next app | HTML and `/api` already share the same Pods on this specimen. |
+| Treating IPv6 homework as a gate for this lesson | IPv4, public versus private, and Service versus Pod IP are enough here. |
+| Installing Istio for one website | You pay for a mesh with no east-west job, and a mesh is not the public door. |
+| Baking `.env` into the image for "Kubernetes convenience" | The secret leaks the same way it does in Docker, so mount Secrets at run time. |
+| Sharing one database URL across dev and prod | A bad migration in dev can harm readers. |
+| Calling the ticket done when the image built | A built image is not a deployed one, and acceptance still needs a URL. |
+| Curling `http://127.0.0.1/` without Host `learn.local` | nginx has no matching Ingress rule, so you get a 404 while the Pods are fine. |
+| Leaving port-forward up while testing Ingress | You may be hitting the port-forward tunnel and never reach the controller path. |
+| Expecting Ingress on a kind cluster created without `extraPortMappings` | Mac port 80 never reaches the node, so recreate the cluster with `cluster-config.yaml`. |
+| Treating Secret Base64 as encryption | Encoding is reversible, so RBAC and Secret Manager still matter. |
+| Storing `DATABASE_URL` in a ConfigMap for convenience | ConfigMaps are meant to be readable, so use a Secret. |
 
 ## Exercise
 
-1. Run **Practice on kind** through both paths: port-forward to `svc/portfolio`, then Ingress on `http://learn.local/` with port-forward stopped. Paste into your notes one `kubectl get pods -o wide` result and one pair of curl status codes (without Host vs with `Host: learn.local`).
-2. Delete one Portfolio Pod and paste before/after `kubectl get pods -o wide`. Circle what stayed the same (Deployment ready count, Service ClusterIP) and what changed (Pod name, Pod IP).
-3. Tag or build `portfolio:v2`, `kind load` it, set the Deployment image, and paste `kubectl rollout status` plus after-roll Pod list and `image=…`. Note whether the Service ClusterIP moved. Then switch back to `portfolio:local` and confirm `kubectl get deploy` shows `image=portfolio:local`. In one sentence, say what the browser shows when the live tag and the YAML file disagree.
-4. In your own words, explain why the lab recreates the kind cluster with `cluster-config.yaml` instead of keeping a cluster created with bare `kind create cluster`.
-5. Retell kind/k3s versus GKE in two sentences: what stays the same, what gets bigger.
-6. Draw the cluster hops for the Ingress path and label kind port map, ingress controller, Ingress object, Service, and Pod.
-7. Explain public IP vs private IP in one sentence each, then say why Maya must not paste a Pod IP into the runbook.
-8. Write the Deployment desire in plain words: which two fields change for roll forward and for “run two copies.” Name what `imagePullPolicy: Never` prevents on kind.
-9. Retell why Jordan’s lesson page and his clap can share one Ingress on this specimen, and when a team would split `api.` onto another door.
-10. Write the PM rollback one-liner: what field moves, to what kind of value (use `portfolio:v2` → `portfolio:local` as the example if you ran the roll-forward lab).
-11. Optional deeper lab: apply [`configmap-classroom.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/configmap-classroom.yaml), `describe` Secret vs ConfigMap, decode only a **placeholder** `AUTH_SECRET`, and run `kubectl auth can-i get secrets`. Paste the describe outputs (not a real `-o yaml` from `.env.local`).
+1. Run Practice on kind through both paths: port-forward to `svc/portfolio`, then Ingress on `http://learn.local/` with port-forward stopped. Paste into your notes one `kubectl get pods -o wide` result and one pair of curl status codes (without Host and with `Host: learn.local`).
+2. Delete one Portfolio Pod and paste the before and after `kubectl get pods -o wide`. Circle what stayed the same (the Deployment ready count and the Service ClusterIP) and what changed (the Pod name and the Pod IP).
+3. Tag or build `portfolio:v2`, run `kind load` on it, set the Deployment image, and paste `kubectl rollout status` plus the after-roll Pod list and `image=…`. Note whether the Service ClusterIP moved. Then switch back to `portfolio:local` and confirm `kubectl get deploy` shows `image=portfolio:local`. In one sentence, say what the browser shows when the live tag and the YAML file disagree.
+4. In your own words, explain why the lab recreates the kind cluster with `cluster-config.yaml` instead of keeping a cluster created with a bare `kind create cluster`.
+5. Retell kind/k3s versus GKE in two sentences, covering what stays the same and what gets bigger.
+6. Draw the cluster hops for the Ingress path and label the kind port map, the ingress controller, the Ingress object, the Service, and the Pod.
+7. Explain public IP and private IP in one sentence each, and then say why Maya must not paste a Pod IP into the runbook.
+8. Write the Deployment desire in plain words, naming the field that changes for a roll forward and the field that changes for "run two copies." Say what `imagePullPolicy: Never` prevents on kind.
+9. Retell why Jordan's lesson page and his clap can share one Ingress on this specimen, and when a team would split `api.` onto another door.
+10. Write the PM rollback one-liner, naming which field moves and what kind of value it moves to. Use `portfolio:v2` → `portfolio:local` as the example if you ran the roll-forward lab.
+11. Optional deeper lab: apply [`configmap-classroom.yaml`](https://github.com/anadi2311/portfolio/blob/main/deploy/kind/configmap-classroom.yaml), `describe` the Secret and the ConfigMap, decode only a placeholder `AUTH_SECRET`, and run `kubectl auth can-i get secrets`. Paste the describe outputs and keep any real `-o yaml` from `.env.local` out of your notes.
 
 ## Check
 

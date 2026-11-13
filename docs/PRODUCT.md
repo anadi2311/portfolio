@@ -134,8 +134,8 @@ PM spine totals ~10+ hours (planned). Lessons live under `content/lessons/produc
 | 10 | `engineering/docker` | Docker and containers |
 | 11 | `engineering/kubernetes-networking` | Kubernetes and VPC networking |
 | 12 | `engineering/platform-cloud` | Cloud accounts, Terraform, and secrets (Terraform + GCP; accounts, cost, secrets, path to a hostname) |
-| 13 | `engineering/cdn-edge` | CDN, DNS, and the edge (Cloudflare specimen; Hostinger/DNS → site) |
-| 14 | `engineering/helm-git-cicd` | Helm, Git, and CI/CD |
+| 13 | `engineering/helm-git-cicd` | Helm, Git, and CI/CD (soft-wall promote; chart stubs; app Actions specimen) |
+| 14 | `engineering/cdn-edge` | CDN, DNS, and the edge (Cloudflare specimen; Hostinger/DNS → site) |
 | 15 | `engineering/observability` | Monitoring and observability (Grafana, Prometheus, Loki, Sentry, alerts) |
 
 **MVP curriculum boundary:** The tech rail builds enough technical judgment to make product decisions and work with engineers. The data structures and algorithms lesson teaches readers to recognize problem shapes, understand engineering choices, and connect those choices to product outcomes. Optional panels use language-neutral pseudocode and hand-worked traces to explain each mechanism without blocking the product narrative. A dedicated coding course would teach language-specific syntax, production implementation, coding-problem strategies, and repeated practice. Demand must earn that later expansion.

@@ -732,22 +732,22 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "gsm-slots",
-    successMessage: "Great. Next: public DNS, TLS, and the edge in front of the origin.",
-    nextLessonHref: "/learn/engineering/cdn-edge",
-    nextLessonLabel: "Eng 13 · CDN, DNS, and the edge",
+    successMessage: "Great. Next: Helm, Git, and soft-wall promote.",
+    nextLessonHref: "/learn/engineering/helm-git-cicd",
+    nextLessonLabel: "Eng 13 · Helm, Git, and CI/CD",
     readAgainHref: "/learn/engineering/platform-cloud#lesson-top",
     readAgainHint:
       "Re-read the Terraform beginner section (HCL, file flow, state/plan/apply, import) and the infrastructure-as-code practice lab (stages 1–5) until plan shows no changes.",
   },
   "engineering/helm-git-cicd": {
-    lessonHeading: "Eng 14 · Helm, Git, and CI/CD",
+    lessonHeading: "Eng 13 · Helm, Git, and CI/CD",
     question:
       "A PR turns the GitHub Actions check green (lint + TypeScript). What has the team proved, and what should the PM still do?",
     options: [
       {
         id: "lint-accept",
         label:
-          "Proved lint and types pass on that branch; PM (or designee) still verifies acceptance on a preview or prod URL before calling the ticket done",
+          "Proved lint and types pass on that branch; PM (or designee) still verifies acceptance on a preview or practice URL before calling the ticket done",
       },
       {
         id: "done",
@@ -763,15 +763,15 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "lint-accept",
-    successMessage: "Great. Next is monitoring and observability.",
-    nextLessonHref: "/learn/engineering/observability",
-    nextLessonLabel: "Eng 16 · Monitoring and observability",
+    successMessage: "Great. Soft-wall promote still needs a human URL check after green CI.",
+    nextLessonHref: "/learn/engineering/cdn-edge",
+    nextLessonLabel: "Eng 14 · CDN, DNS, and the edge",
     readAgainHref: "/learn/engineering/helm-git-cicd#lesson-top",
     readAgainHint:
-      "Re-read CI vs CD vs cron, the test ladder, and what .github/workflows/ci.yml proves today.",
+      "Re-read CI vs CD, soft-wall promote (same SHA), Helm values stubs, and what .github/workflows/ci.yml proves today.",
   },
   "engineering/observability": {
-    lessonHeading: "Eng 16 · Monitoring and observability",
+    lessonHeading: "Eng 15 · Monitoring and observability",
     question:
       "Support pastes an X-Request-Id from a failed clap. Which desk do they open first, and what is Prometheus for instead?",
     options: [

@@ -6,45 +6,45 @@ status: published
 order: 4
 ---
 
-People name product toolkits the way they name cars: MERN, Rails, Spring Boot, "we're a Go shop." What matters is which problems that toolkit is good at, and which ones it fights. A **stack** is the set of languages, frameworks, databases, and hosting choices a team runs a product on.
+Picture a design review where an engineer says, "we should rewrite this in Rust." Jordan, the PM in the room, does not have to write any code to respond. He does have to ask which job broke, because teams name their toolkits the way people name cars (MERN, Rails, Spring Boot, "we're a Go shop") and each toolkit is good at some problems and fights others. A **stack** is the set of languages, frameworks, databases, and hosting choices a team runs a product on.
 
-PMs do not have to write the code. They do have to hear when eng says "we should rewrite in Rust" and ask which job broke. Engineers reading this page get the same map from the other side: which stack fits the product in front of you, not the one that won last year's Hacker News thread.
+Engineers reading this page get the same map from the other side. The useful question is which stack fits the product in front of you, and the answer rarely matches whichever one won last year's Hacker News thread.
 
-<Key>A stack is a bet on a shape of work.</Key> Change the work, and the bet should change with it.
+<Key>A stack is a bet on a shape of work, and when the work changes, the bet should change with it.</Key>
 
 ## What a stack includes
 
-Picture a restaurant kitchen. The stack is the stove, the knives, the ticket system, and the way tickets reach the pass. You can cook many dishes with one kitchen. You cannot run a ghost kitchen and a tasting-menu dining room with identical gear.
+Think of a restaurant kitchen. The stack is the stove, the knives, the ticket system, and the way tickets reach the pass. One kitchen can cook many dishes, but a ghost kitchen and a tasting-menu dining room cannot run on identical gear.
 
-Most product stacks cover the same layers:
+Most product stacks cover the same four layers:
 
-- **Language and framework** for the app (Rails, Next.js, Spring Boot, FastAPI)
-- **Data store** for durable truth (Postgres is the default in many shops; others appear when the job is different)
-- **How the UI is built** (server-rendered pages, a single-page app, a mobile client)
-- **How you deploy** (one host, containers, a cloud platform)
+- The language and framework for the app, such as Rails, Next.js, Spring Boot, or FastAPI.
+- The data store that holds durable truth. Postgres is the default in many shops, and other stores appear when the job is different.
+- The way the UI is built: server-rendered pages, a single-page app, or a mobile client.
+- The way you deploy: one host, containers, or a cloud platform.
 
-[System design](/learn/engineering/system-design) named the forces that push you off the simple kitchen: load, latency, blast radius, team throughput. Stack choice is those forces plus **who will maintain this**, and **how fast you need to learn**.
+[System design](/learn/engineering/system-design) named the forces that push a team off the simple kitchen: load, latency, blast radius, and team throughput. Stack choice adds two more forces to that list: who will maintain the product, and how fast the team needs to learn.
 
-## How to choose without a fashion contest
+## Choosing without a fashion contest
 
-Ask four questions before anyone opens a greenfield repo:
+Before anyone opens a greenfield repo, ask four questions:
 
-1. **What is the user job this quarter?** A content site, a marketplace, a trading bot, and an internal admin tool want different kitchens.
-2. **How many people will own it on a Friday night?** One person, a two-pizza team, or twelve services with twelve on-calls.
-3. **What must be correct vs what must be shipping?** Money and safety push toward boring, typed, well-staffed ecosystems. An MVP that tests a teaching hypothesis pushes toward the toolkit that writes pages fastest.
-4. **What does the team already know?** A great stack you cannot hire for is a slow product.
+1. Name the user job this quarter. A content site, a marketplace, a trading bot, and an internal admin tool each want a different kitchen.
+2. Count how many people will own it on a Friday night. The answer might be one person, a two-pizza team, or twelve services with twelve on-call rotations.
+3. Separate the parts that must be correct from the parts that must ship fast. Money and safety push toward boring, typed, well-staffed ecosystems. An MVP that tests a teaching hypothesis pushes toward the toolkit that writes pages fastest.
+4. Check what the team already knows. A great stack you cannot hire for makes a slow product.
 
-Then pick. If the jobs change, you can add a box later. You do not have to pretend the first choice was eternal.
+Then pick one. If the jobs change, you can add a box later, and nobody has to pretend the first choice was eternal.
 
 ## Stacks you will hear in the room
 
-These are the names that show up in interviews, vendor decks, and design reviews. Each one is a *family*, not a single binary. Hold one product question while you read: what job would make this the honest default?
+These names show up in interviews, vendor decks, and design reviews. Each one is a family of tools and not a single binary. As you read, hold one product question in mind: which job would make this the honest default?
 
 ### Ruby on Rails
 
-**Rails** is a full-stack web framework in Ruby. It assumes you want a database-backed product with forms, accounts, and admin screens, and it generates a lot of that path for you. Convention over configuration: put the file where Rails expects it, and the framework wires the route.
+**Rails** is a full-stack web framework in Ruby. It assumes you want a database-backed product with forms, accounts, and admin screens, and it generates a lot of that path for you. It follows convention over configuration, so you put each file where Rails expects it and the framework wires the route.
 
-For instance, early Shopify and GitHub grew on Rails. Basecamp still ships products that way. The pattern is the same: a small team, a transactional product (orders, issues, messages), and a need to ship features every week without inventing a new architecture for every page.
+For instance, early Shopify and GitHub grew on Rails, and Basecamp still ships products that way. In each case a small team built a transactional product (orders, issues, messages) and needed to ship features every week without inventing a new architecture for every page.
 
 <ProductDecisions>
 
@@ -57,27 +57,25 @@ For instance, early Shopify and GitHub grew on Rails. Basecamp still ships produ
 </ProductDecision>
 </ProductDecisions>
 
-Laravel (PHP) and Django (Python) sit in the same neighborhood: batteries-included web frameworks for product teams that live in one codebase.
+Laravel (PHP) and Django (Python) sit in the same neighborhood. Both are batteries-included web frameworks for product teams that live in one codebase.
 
 ### MERN and the JavaScript full stack
 
-**MERN** means MongoDB, Express, React, Node.js: a JavaScript story from the browser to the server. **Node.js** is the program that runs JavaScript on a server (or your laptop), not inside the visitor's tab. **Express** is a thin library that sits on Node and maps HTTP URLs to handler functions. In practice, many teams now say "JS full stack" and mean **React** (or Next.js) on the front, **Node** on the server, and **Postgres** instead of Mongo for anything relational. The shared idea is one language across the UI and the API, and a huge hiring pool.
+MERN stands for MongoDB, Express, React, and Node.js, a JavaScript story from the browser to the server. **Node.js** is the program that runs JavaScript on a server (or your laptop) instead of inside the visitor's browser tab. **Express** is a thin library on top of Node that maps HTTP URLs to handler functions. Many teams now say "JS full stack" and mean **React** (or Next.js) on the front, Node on the server, and **Postgres** in place of Mongo for anything relational. The shared idea is one language across the UI and the API, plus a huge hiring pool.
 
-This is the default for a lot of startups building interactive web apps: dashboards, collaboration tools, consumer sites with rich clients. **Next.js** sits in this family. It gives you a structured way to choose *where* each page becomes HTML.
+A lot of startups default to this family for interactive web apps such as dashboards, collaboration tools, and consumer sites with rich clients. **Next.js** sits in the family, and it gives you a structured way to choose where each page becomes HTML.
 
-A person opens a URL. Something must turn your React (or similar) code into HTML the browser can show. Three common answers:
+A person opens a URL, and something has to turn your React (or similar) code into HTML the browser can show. Teams use three common answers:
 
-**Server-side rendering (SSR)** is a mode where your app server builds the HTML for that request, then sends the finished page. The work lives on the server for that moment. The browser receives readable text before JavaScript finishes. Skip SSR (and skip a static bake) and a slow phone may show a blank shell while JS loads.
+- **Server-side rendering (SSR)** means your app server builds the HTML for that request and sends the finished page. The work happens on the server at that moment, so the browser receives readable text before JavaScript finishes. A page with neither SSR nor a static bake can show a blank shell on a slow phone while the JavaScript loads.
+- **Static site generation (SSG)** bakes the HTML once at deploy time and serves the file. Those bytes often sit on machines near readers, and the page does not re-run your app code on every visit unless you rebuild.
+- **Client-side rendering (CSR)** builds the UI in the browser after JavaScript runs. Interactive dashboard widgets lean this way. SSR and SSG put words on screen early, while CSR waits for the phone to run its JavaScript.
 
-**Static site generation (SSG)** bakes the HTML once at deploy time and serves the file. Those bytes often sit on machines near readers. The page does not re-run your app code on every visit unless you rebuild.
+The **edge** is compute or cache near users, usually a CDN (content delivery network) or an edge runtime, and it sits somewhere other than your laptop or a single origin datacenter. Next can run some work on the server, some at the edge, and some in the browser. In the kitchen picture, the origin is the kitchen, the edge is a neighborhood counter, and the browser is the table where the guest sits.
 
-**Client-side rendering (CSR)** builds the UI in the browser after JavaScript runs. Interactive dashboard widgets lean this way. SSR and SSG put words on screen early. CSR waits on the phone's JS.
+Marketing and content products care about all this because search engines and slow phones need readable HTML on the first response. Teams shorten that first-paint and crawlability job to **SEO**, short for search engine optimization. [Frontend](/learn/engineering/frontend) walks the browser side in more depth. For the stack decision, the question is whether your toolkit can pick SSR, SSG, or CSR per page.
 
-**Edge** means compute or cache near users (a CDN or edge runtime), not your laptop and not only one origin datacenter. Next can run some work on the server, some at the edge, and some in the browser. Think kitchen (origin), neighborhood counter (edge), and the table where the guest sits (browser).
-
-Marketing and content products care because search engines and slow phones need readable HTML on the first response. That first-paint and crawlability job is what teams shorten to **SEO**. [Frontend](/learn/engineering/frontend) walks the browser side in more depth. Here the stack question is whether your toolkit can pick SSR, SSG, or CSR per page.
-
-Mongo fits document-shaped blobs when the record is a flexible JSON document. Postgres fits users, orders, and joins when you need relational constraints. Plenty of "MERN" shops quietly run Postgres and still call themselves a JavaScript shop. Ask which store holds the money.
+Mongo fits document-shaped blobs, where each record is a flexible JSON document. Postgres fits users, orders, and joins, where you want relational constraints. Plenty of "MERN" shops run Postgres and still call themselves a JavaScript shop, so ask which store holds the money.
 
 <ProductDecisions>
 
@@ -92,13 +90,13 @@ Mongo fits document-shaped blobs when the record is a flexible JSON document. Po
 
 ### Python: Django and FastAPI
 
-**Django** is Python's batteries-included web framework, close to Rails in spirit: admin, auth helpers, and a path from forms to a database without inventing a new architecture for every screen.
+**Django** is Python's batteries-included web framework, close to Rails in spirit. It ships an admin, auth helpers, and a path from forms to a database, so a team does not invent a new architecture for every screen.
 
-An **ORM** (object-relational mapper) is a layer in your app code that lets you read and write tables using language objects instead of hand-written SQL. In Django you write something like `User.objects.filter(email=…)` in Python. The ORM builds the SQL and talks to Postgres (or another store). It lives in the framework and your model files, not in the browser and not inside Postgres itself. With an ORM, eng can ship many create/read/update/delete paths without crafting every `SELECT`. Raw SQL still wins when you need full control and a specialist query; the ORM wins on speed for ordinary product loops. Picture a waiter who takes the order in plain language and speaks kitchen SQL for you.
+Django also shows what an **ORM** (object-relational mapper) does. An ORM is a layer in your app code that lets you read and write database tables using language objects in place of hand-written SQL. In Django you write something like `User.objects.filter(email=…)` in Python, and the ORM builds the SQL and talks to Postgres or another store. It lives in the framework and your model files, outside the browser and outside Postgres itself. With an ORM, engineers can ship many create, read, update, and delete paths without crafting every `SELECT`. Raw SQL still wins when you need full control and a specialist query, and the ORM wins on speed for ordinary product loops. Picture a waiter who takes your order in plain language and speaks kitchen SQL for you.
 
-News orgs, science products, and many SaaS backends landed on Django because the team already wrote Python for data or ML.
+News organizations, science products, and many SaaS backends landed on Django because the team already wrote Python for data or machine learning (ML) work.
 
-**FastAPI** is a newer Python toolkit for APIs: typed request and response models, automatic docs, quick service endpoints. Data and ML teams use it to wrap models behind HTTP without standing up a full Django app. Instagram's early growth and countless internal tools rode Django. Model-serving and microservice-style APIs ride FastAPI in many shops.
+**FastAPI** is a newer Python toolkit for APIs, with typed request and response models, automatic docs, and quick service endpoints. Data and ML teams use it to wrap a model behind HTTP without standing up a full Django app. Instagram's early growth and countless internal tools rode Django, and model-serving and microservice-style APIs ride FastAPI in many shops.
 
 <ProductDecisions>
 
@@ -113,11 +111,9 @@ News orgs, science products, and many SaaS backends landed on Django because the
 
 ### Java and Spring Boot
 
-**Spring Boot** is the common way to build services on the **JVM**. Picture Java and Kotlin as languages that both run on the same shared runtime; that runtime is the Java Virtual Machine. Banks, large enterprises, and long-lived platforms lean here. The ecosystem is deep: security libraries, transaction handling, hiring pipelines that have hired Java for twenty years.
+**Spring Boot** is the common way to build services on the **JVM**. Java and Kotlin are two languages that run on the same shared runtime, and that runtime is the Java Virtual Machine (JVM). Banks, large enterprises, and long-lived platforms lean on it. The ecosystem is deep, with security libraries, transaction handling, and hiring pipelines that have recruited Java engineers for twenty years.
 
-The cost is ceremony and startup time compared with Rails or FastAPI for a tiny MVP. The gain is a stack that regulators, banks, and big companies already trust, with types and tooling that scale to large teams without everyone inventing structure.
-
-Kotlin pairs with Spring when teams want a more modern language on the same JVM.
+The cost is ceremony and startup time compared with Rails or FastAPI on a tiny MVP. The gain is a stack that regulators, banks, and big companies already trust, with types and tooling that scale to large teams without everyone inventing their own structure. Kotlin pairs with Spring when a team wants a more modern language on the same JVM.
 
 <ProductDecisions>
 
@@ -132,9 +128,9 @@ Kotlin pairs with Spring when teams want a more modern language on the same JVM.
 
 ### Go
 
-**Go** (Golang) is a language from Google with a small standard library for networking and concurrency. Teams use it for APIs, proxies, CLI tools, and infrastructure: Docker and Kubernetes themselves are written in Go. The bet is clear code, fast deploys, cheap concurrency for many connections.
+**Go** (Golang) is a language from Google with a small standard library for networking and concurrency, which means handling many connections at once. Teams use it for APIs, proxies, command-line tools, and infrastructure, and Docker and Kubernetes themselves are written in Go. The bet is clear code, fast deploys, and low-cost concurrency.
 
-Go is a weak default for a design-heavy content UI. It is a strong default for a service that accepts a lot of traffic, sits between systems, or must ship as a single binary in a container.
+Go is a weak default for a design-heavy content UI. It is a strong default for a service that takes a lot of traffic, sits between other systems, or has to ship as a single binary in a container.
 
 <ProductDecisions>
 
@@ -149,9 +145,9 @@ Go is a weak default for a design-heavy content UI. It is a strong default for a
 
 ### Rust
 
-**Rust** is a systems language aimed at safety and control without a garbage collector. Browsers (parts of Firefox), developer tools, performance-critical services, and crypto/infrastructure teams reach for it when bugs are expensive and throughput matters. The learning curve is real. Hiring is harder than for JavaScript or Python.
+**Rust** is a systems language built for safety and control without a garbage collector, the background process that frees memory in languages like Java and Go. Parts of Firefox, developer tools, performance-critical services, and crypto and infrastructure teams reach for it when bugs are expensive and throughput matters. The learning curve is real, and hiring is harder than for JavaScript or Python.
 
-For instance, teams building wallets, chains, or high-performance networking put Rust on the critical path because a memory bug is a security incident. A lesson site does not have that job.
+For instance, teams building wallets, chains, or high-performance networking put Rust on the critical path because a memory bug there is a security incident. A lesson site has no such job.
 
 <ProductDecisions>
 
@@ -166,40 +162,40 @@ For instance, teams building wallets, chains, or high-performance networking put
 
 ## If the product were different
 
-Same company name, different job, different kitchen.
+The same company can have a different job, and a different job calls for a different kitchen. Each row below pairs a job with the stack that usually shows up and the reason it fits.
 
-| Product job | Stack that shows up | Why |
+| Product job | Stack that shows up | Why it fits |
 |---|---|---|
-| Teach lessons and ship MDX weekly, one author | Next.js + Fumadocs + TypeScript | Pages and content in git; one deployable |
-| Classic SaaS with accounts and billing | Rails or Django + Postgres | Batteries-included product loops |
-| Interactive dashboard startup | React/Next + Node + Postgres | UI-heavy, one language, hiring depth |
-| Bank or large enterprise core service | Java/Kotlin + Spring Boot | Ecosystem, hiring, longevity |
-| API in front of ML models | FastAPI + Python | Same language as the models |
-| High-traffic ingest or infra service | Go (+ Postgres or a specialized store) | Simple binaries, concurrency |
-| Crypto wallet or chain-adjacent service | **Solidity** for EVM smart contracts; **Rust** for Solana programs and security-sensitive libraries; **Go** for many node clients, tooling, and backends | On-chain logic, adversarial security, and infra clients are different jobs than a content site |
+| Teach lessons and ship MDX weekly, with one author | Next.js, Fumadocs, and TypeScript | Pages and content live in git, and the product is one deployable. |
+| Classic SaaS with accounts and billing | Rails or Django with Postgres | Both frameworks come with the product loops (sign-up, billing, admin) already built. |
+| Interactive dashboard startup | React or Next with Node and Postgres | The UI carries most of the product, one language covers client and server, and the hiring pool is deep. |
+| Bank or large enterprise core service | Java or Kotlin with Spring Boot | The ecosystem, the hiring pipeline, and the track record for long-lived systems all favor it. |
+| API in front of ML models | FastAPI and Python | The API shares a language with the models it serves. |
+| High-traffic ingest or infrastructure service | Go, with Postgres or a specialized store | Go builds simple binaries and handles many connections at low cost. |
+| Crypto wallet or chain-adjacent service | Solidity for EVM smart contracts, Rust for Solana programs and security-sensitive libraries, Go for many node clients, tooling, and backends | On-chain logic, adversarial security, and infrastructure clients are different jobs than a content site. |
 
-Crypto surfaces need different languages than a content MVP. **Solidity** is the common language for contracts on Ethereum and other chains that share Ethereum's execution model (**EVM**). Rust shows up on Solana and in libraries where a memory bug is a theft. Go shows up in clients and tooling (for example parts of the Ethereum ecosystem). Custody, signing, and adversarial traffic push you toward those languages and review practices. A content MVP does not have that job. The PM move is to name the surface (wallet UI vs contracts vs node infra vs education site) before anyone copies a GitHub trendy stack.
+Crypto surfaces need different languages than a content MVP. **Solidity** is the common language for contracts on Ethereum and on other chains that share Ethereum's execution model, the Ethereum Virtual Machine (EVM). Rust shows up on Solana and in libraries where a memory bug means stolen funds. Go shows up in clients and tooling, for example in parts of the Ethereum ecosystem. Custody, signing, and adversarial traffic push a team toward those languages and their review practices, and a content MVP has none of those jobs. Before anyone copies a trendy GitHub stack, the PM should name the surface: wallet UI, contracts, node infrastructure, or an education site.
 
 ## Specimen: this Learn site
 
-**Jobs for this product right now**
+This product has four jobs right now:
 
-- Teach PM and eng craft on a live site
-- Let one person write and publish lessons quickly (Markdown with React embeds, **MDX**, checked into git)
-- Ship an MVP that tests whether free lessons earn attention (waitlist, lesson starts)
-- Stay maintainable by a single author on a Friday night
+- Teach PM and engineering craft on a live site.
+- Let one person write and publish lessons fast, using Markdown with React embeds (**MDX**) checked into git.
+- Ship an MVP that tests whether free lessons earn attention, measured by waitlist signups and lesson starts.
+- Stay maintainable by a single author on a Friday night.
 
-**Stack we bought**
+The stack we bought for those jobs is below.
 
 | Piece | Why it fits those jobs |
 |---|---|
-| **Next.js** (App Router) | One app for home, About, Learn, waitlist. Pages and server in one release |
-| **TypeScript + React** | Components for UI and for lesson embeds (diagrams, quizzes) |
-| **Tailwind CSS** | Style without a second design-system repo in v1 |
-| **Fumadocs** | Learn chrome and MDX pipeline so curriculum files become routes |
-| **Poppins** (Latin + Devanagari) | Readable body type; Hindi can land later without a second display face |
+| Next.js (App Router) | One app serves home, About, Learn, and the waitlist, so pages and server ship in one release. |
+| TypeScript and React | They provide components for the UI and for lesson embeds such as diagrams and quizzes. |
+| Tailwind CSS | It styles the site without a second design-system repo in v1. |
+| Fumadocs | It supplies the Learn chrome and the MDX pipeline, so curriculum files become routes. |
+| Poppins (Latin and Devanagari) | It is a readable body typeface, and Hindi can land later without a second display face. |
 
-How this Next app is shaped in production: `output: "standalone"` in `next.config.ts`, then a **Node.js** process (`node server.js`) serves both `page.tsx` routes (HTML) and `src/app/api/**/route.ts` (JSON). That is not a static-only brochure.
+In production, `output: "standalone"` in `next.config.ts` makes this Next app build into a **Node.js** process (`node server.js`) that serves both the `page.tsx` routes (HTML) and the `src/app/api/**/route.ts` routes (JSON). It is more than a static brochure.
 
 ```text
 This specimen's kitchen (one Node process):
@@ -210,13 +206,13 @@ This specimen's kitchen (one Node process):
                      └─► Postgres / Redis (server-side only)
 ```
 
-[Frontend](/learn/engineering/frontend) walks the browser trip, what Node is, and when this site uses SSG vs server work. [APIs](/learn/engineering/apis) walks how `route.ts` maps to URLs inside that same process, and when the same clap jobs would move to a **separate NestJS** (or similar) API server instead.
+[Frontend](/learn/engineering/frontend) walks the browser trip, explains what Node is, and shows when this site uses SSG and when it uses server work. [APIs](/learn/engineering/apis) walks how `route.ts` maps to URLs inside that same process, and when the same clap jobs would move to a **separate NestJS** (or similar) API server.
 
-This is the JavaScript full-stack neighborhood, tilted toward **content and teaching**, not toward a MERN tutorial that starts with Mongo for its own sake. Lessons are files. The waitlist is a public form. Login, highlights, and comments are live; [auth](/learn/engineering/auth-identity) owns that path, and [data](/learn/engineering/data-and-databases) owns how durable records sit. Anonymous claps use Redis. Lesson events at volume belong with [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store). Deploy for real belongs with platform and CI lessons.
+This is the JavaScript full-stack neighborhood, tilted toward content and teaching, and it differs from a MERN tutorial that starts with Mongo for its own sake. Lessons are files, and the waitlist is a public form. Login, highlights, and comments are live, with [auth](/learn/engineering/auth-identity) owning that path and [data](/learn/engineering/data-and-databases) owning how durable records are stored. Anonymous claps use Redis. Lesson events at volume belong with [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store), and a real deploy belongs with the platform and CI lessons.
 
-This specimen is one Next.js app in one git repo, not a **monorepo**. A monorepo is a single repository that holds several packages or services (web app, API, shared UI library) with shared tooling. It lives in git and the build system, not in the browser. Teams share types and review across packages in one place. Many separate repos mean separate release trains; one repo with labelled packages keeps those surfaces in sync. Picture one filing cabinet with drawers versus a drawer in every office. Prefer a monorepo when several surfaces must stay aligned. Prefer one app when one author ships one deployable, as here.
+This specimen is one Next.js app in one git repo, which makes it something other than a **monorepo**. A monorepo is a single repository that holds several packages or services (a web app, an API, a shared UI library) with shared tooling. It lives in git and the build system and has no presence in the browser. Teams in a monorepo share types and review across packages in one place. Many separate repos mean separate release trains, and one repo with labelled packages keeps those surfaces in sync. Picture one filing cabinet with drawers instead of a drawer in every office. A monorepo makes sense when several surfaces must stay aligned, and a single app makes sense when one author ships one deployable, as here.
 
-We could have used Rails or Nuxt and still taught. We use Next and Fumadocs because this repo already lives there, and the job is "publish lessons and keep one deployable," not "prove we can rewrite the classroom in Go."
+We could have used Rails or Nuxt and still taught the lessons. We use Next and Fumadocs because this repo already lives there, and the job is to publish lessons and keep one deployable. Rewriting the classroom in Go would not serve that job.
 
 <ProductDecisions>
 
@@ -231,18 +227,18 @@ We could have used Rails or Nuxt and still taught. We use Next and Fumadocs beca
 
 ## Common mistakes
 
-| Mistake | What is going wrong |
+| Mistake | What is going wrong underneath |
 |---|---|
-| Picking a stack from a popularity chart | No job named; fashion bought the kitchen |
-| MERN with Mongo because the acronym requires it | The data is relational; you optimized the logo |
-| Rewriting a content MVP in Rust | You slowed scoreboard "ship lessons" for a job you do not have |
-| Spring Boot for a one-person landing-page test | Ceremony beat learning speed |
-| "We're a Go shop" for a design-system-heavy UI | Wrong default for the main surface |
-| Copying a crypto stack onto an education site | Adversarial security needs are not the same as MDX needs |
+| Picking a stack from a popularity chart | Nobody named the job, so fashion bought the kitchen. |
+| Using MERN with Mongo because the acronym says so | The data is relational, and the team optimized for the logo. |
+| Rewriting a content MVP in Rust | The rewrite slows the "ship lessons" scoreboard to prepare for a job the product does not have. |
+| Using Spring Boot for a one-person landing-page test | The framework ceremony costs more time than the test teaches. |
+| Calling the team "a Go shop" while building a design-system-heavy UI | Go is the wrong default for the main surface of that product. |
+| Copying a crypto stack onto an education site | The adversarial security needs of a wallet do not apply to MDX pages. |
 
 ## Exercise
 
-1. Name a product you know (this site, or one you use at work).
+1. Name a product you know, either this site or one you use at work.
 2. Write the user job in one sentence.
 3. Pick two stacks from this lesson and argue which fits better, using team size and what must be correct.
 4. Write one sentence for a counterfactual: if the product were X instead, which stack would you open with?

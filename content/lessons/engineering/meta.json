@@ -14,8 +14,8 @@
     "docker",
     "kubernetes-networking",
     "platform-cloud",
-    "cdn-edge",
     "helm-git-cicd",
+    "cdn-edge",
     "observability"
   ]
 }

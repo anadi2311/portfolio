@@ -1,183 +1,186 @@
 ---
 title: "Auth, SSL/TLS, and identity"
-summary: "Identity engineering for product work: TLS on the wire, AuthN vs AuthZ, sessions and tokens, OAuth/OIDC/SAML, three live login methods, Network tab, revoke, and when login is worth the friction."
+summary: "How TLS, sessions, tokens, and OAuth work, shown through three live login methods on this site, the Network tab, session revoke, and the question of when login is worth the friction."
 audience: Both
 status: published
 order: 7
 ---
 
-A clap on this site does not need a password. A bank transfer always needs proof of who is moving the money. **Identity** is the product answer to three questions: who is this caller, what may they do, and who else can see the conversation on the wire?
+Jordan can tap Clap on this site without signing in, but saving a highlight needs an account, and a bank transfer needs proof of exactly who is moving the money. **Identity** is the product's answer to three questions: who is this caller, what may they do, and who else can see the conversation on the wire?
 
-[APIs](/learn/engineering/apis) already asked "who is allowed to call." This lesson is the mechanism. **Authentication** is proving who you are. **Authorization** is what you may do after that proof. **TLS** (Transport Layer Security; people still say SSL for the old name) encrypts the trip so a café Wi-Fi observer cannot read passwords or session cookies in clear text.
+[APIs](/learn/engineering/apis) already raised the question of who is allowed to call. This lesson covers the mechanism. **Authentication** means proving who you are. **Authorization** means deciding what you may do once that proof is accepted. **TLS** (Transport Layer Security, which people still call SSL after its older name) encrypts the trip so someone on café Wi-Fi cannot read passwords or session cookies in clear text.
 
-This page also **is** a specimen. Open [/login](/login): password always works; magic link and Google appear when env keys are set. A later section walks a fake user (`jordan.spec@example.com`) with captured cookie, encrypted session claims, session JSON, and highlight **201** / **401** bodies. Claps stay anonymous (`ap_vid`).
+This page is also a live specimen. Open [/login](/login) and you will find that the password method always works, while magic link and Google appear only when the server has their keys. A later section follows a fake user, `jordan.spec@example.com`, through a captured cookie, the encrypted session claims, the session JSON, and the **201** and **401** responses on a highlight save. Claps stay anonymous and use a cookie called `ap_vid`.
 
 <Key>Identity is a product decision about who gets hurt when login fails, and how much friction you add to prevent that.</Key>
 
-The sections below walk authentication versus authorization with one product scene, TLS hop by hop, session cookies / signed tokens / API keys as different proofs, password / magic link / OAuth on this specimen, the crypto jobs and libraries here, revoke of a stolen session, and a highlight save that only succeeds when signed in.
-
-Token shapes and header sketches live under **Optional details**. Schemas: [data and databases](/learn/engineering/data-and-databases). Edge certs on a cluster: platform lessons.
+Schemas live in [data and databases](/learn/engineering/data-and-databases). Edge certificates on a cluster belong to the platform lessons. Token shapes and header sketches sit inside Optional details.
 
 ## Why identity is a product decision
 
-Engineering picks libraries (Passport, Auth.js, Clerk, a hand-rolled session table). You own how wide the damage goes if a credential leaks (**blast radius**), and how much friction login adds.
+Engineering picks the libraries: Passport, Auth.js, Clerk, or a hand-rolled session table. You own two other things. One is how far the damage spreads when a credential leaks, which people call the **blast radius**. The other is how much friction login adds for a real user.
 
-- **The job that needs proof.** Name the job that needs proof before you name the login form. Reading a free lesson usually does not need it. Saving highlights across devices does. Charging a card always does.
-- **Who the caller is.** A browser user, a mobile app, a partner batch job, and an internal service each need a different kind of proof. A "log in with Google" button proves a person in the browser; a partner batch job needs an API key in a vault.
-- **What a leaked credential can do.** Ask whether a leak resets one person's password or empties every tenant. The PM locks that blast radius; eng picks rotation and storage.
-- **Friction vs conversion.** Every extra field and every "check your email" step loses people. Measure drop-off. Do not invent security theater that fails to shrink who gets hurt when a credential leaks.
-- **Support and recovery.** Locked-out users, stolen phones, and phishing are product load, not only eng tickets.
-- **Compliance and trust.** "We encrypt in transit" and "we never store your password in plain text" are promises you make to buyers and reviewers.
+Six decisions shape the answer.
 
-Track account takeover rate, time-to-recover, and whether a leaked key can wipe a tenant. More OAuth logos on the login page do not make those numbers better.
+- Pick the job that needs proof. Name that job before you name the login form. Reading a free lesson usually does not need an account, saving highlights across devices does, and charging a card always does.
+- Identify the caller. A browser user, a mobile app, a partner batch job, and an internal service each need a different kind of proof. A "log in with Google" button proves a person in a browser, while a partner batch job needs an API key stored in a vault.
+- Size the damage of a leak. A leaked credential might reset one person's password or empty every tenant. The PM locks down that blast radius, and engineering chooses rotation and storage.
+- Count the conversion cost. Every extra field and every "check your email" step loses some people, so measure the drop-off. Security theater that does not shrink who gets hurt after a leak only adds to that loss.
+- Plan recovery. Locked-out users, stolen phones, and phishing land on support as product load, not only as engineering tickets.
+- Watch the promises you make to buyers. "We encrypt in transit" and "we never store your password in plain text" are statements that buyers and reviewers will hold you to.
 
-if this credential leaks tonight, what can an attacker do in five minutes? Which jobs stay usable without an account?
+Track the account takeover rate, the time to recover, and whether a leaked key can wipe a tenant. Adding more OAuth logos to the login page will not improve any of those numbers.
+
+Before launch, ask what an attacker could do in five minutes with a credential that leaked tonight, and which jobs still work without an account.
 
 ## TLS: encrypting the trip
 
-**TLS** (Transport Layer Security; people still say SSL for the old name) is the encrypted tunnel between the browser (or app) and your server so passwords and cookies are unreadable on the public hop.
+Jordan sits in a café, opens `https://yoursite.com`, and types a password. If the site ran on plain `http://`, anyone on that Wi-Fi who sniffs packets could copy both the password and the session cookie as they passed. TLS prevents that. It is an encrypted tunnel between the browser (or app) and your server, and the public hop carries only scrambled bytes.
 
-For instance, take a reader on café Wi-Fi who opens `https://yoursite.com` and types a password. Without TLS, anyone on that network who can sniff packets can copy the password and the session cookie.
+Five things happen between the browser and the server before any HTTP is sent over an `https://` address:
 
-| Place | What happens |
+1. The browser says hello and lists the encryption settings it supports.
+2. The server answers with its certificate, a signed card that names the site.
+3. The browser checks that the certificate matches the hostname and comes from an issuer it trusts.
+4. The two sides agree on a fresh shared secret that no observer can derive from the traffic.
+5. Everything after that, including passwords, cookies, and JSON bodies, travels encrypted with that secret.
+
+| Place | What happens there |
 |---|---|
-| Browser / app | Opens `https://…` and runs the TLS handshake before HTTP |
-| Your host or CDN edge | Usually **terminates** TLS (unwraps the tunnel) and forwards to your app |
-| Your Next route handlers | See normal HTTP after the edge; you do not implement OpenSSL in `src/app/api` |
+| Browser or app | Opens `https://…` and runs the TLS handshake before it sends any HTTP. |
+| Your host or CDN edge | Usually terminates TLS, which means it unwraps the tunnel and forwards plain HTTP to your app over the private network. |
+| Your Next route handlers | Receive ordinary HTTP after the edge. Nobody writes OpenSSL code under `src/app/api`. |
 
-| Without TLS (`http://`) | With HTTPS (`https://` = HTTP inside TLS) |
-|---|---|
-| Password and `Set-Cookie` can be clear text on the café radio | Same trip rides inside a tunnel the sniffer cannot read |
-| Browser marks the page "not secure" | Browser shows a lock when the certificate checks out |
+For a public site you own, the work is a checklist: register a domain, turn on HTTPS at the host, and set the `https://` address in configuration (Auth.js reads it from `AUTH_URL`). Local `http://localhost` has no TLS, and that is fine for development but not for production.
 
-Picture TLS as a sealed envelope on the truck, not a vault at the destination. A stolen laptop still logged in, a phishing site with a lookalike name, and a bug that returns another user's data are outside what TLS fixes.
-
-**Without TLS**, the login POST looks like clear text on the café radio:
+Without TLS, the login POST looks like this on the café radio:
 
 ```text
 Person → password in clear → your server
 Sniffer copies password + Set-Cookie
 ```
 
-**With HTTPS**, the same trip rides inside a tunnel the sniffer cannot read:
+With HTTPS, the same trip rides inside a tunnel the sniffer cannot read:
 
 ```text
 Browser → TLS tunnel → edge / load balancer (often terminates TLS) → your app
            ↑ encrypts password + cookie on the public hop
 ```
 
-Public products ship HTTPS. Local `http://localhost` in development is a teaching exception, not a production plan.
-
-#### HSTS
-
-**HSTS** (HTTP Strict Transport Security) is a **response header** that tells the browser: for this host, use HTTPS only for a while.
-
-For instance, take a checkout team that "fixed security" by buying a certificate and never testing mobile Safari on hotel Wi-Fi. Users still typed `http://pay.example.com` from an old bookmark. The first request leaked a cookie. A permanent redirect to HTTPS closes that door for the current visit. After the browser has seen an HSTS policy, it refuses the clear-text hop even when someone types `http://` or follows an old bookmark.
-
-| What | Who it helps |
-|---|---|
-| Café sniffer cannot read the password | TLS on the public hop |
-| User lands on `http://` by mistake | Redirect to HTTPS plus HSTS so the browser remembers HTTPS next time |
-| Cert expired on launch day | Ops + monitoring; PM owns "checkout must not show a cert warning" |
-| Attacker already has the session cookie | Not TLS; session design and device logout |
-| Phishing site with a lookalike name | Not TLS alone; user education + brand cues + optional passkeys |
-
-who terminates TLS in our deploy, and who gets paged when the cert is seven days from expiry?
+The browser marks a plain `http://` page "not secure" and shows a lock on an `https://` page whose certificate checks out. Picture TLS as a sealed envelope on the delivery truck, not a vault at the destination. It protects the ride and does nothing for what happens after the envelope is opened.
 
 <AuthTlsHandshakeDiagram />
 
+### HSTS
+
+Picture a checkout team that "fixed security" by buying a certificate and then never tested mobile Safari on hotel Wi-Fi. Customers kept typing `http://pay.example.com` from an old bookmark, and the first request leaked a cookie before any redirect could happen. A permanent redirect to HTTPS closes that door for the current visit. The fix that lasts is **HSTS** (HTTP Strict Transport Security), a response header that tells the browser to use HTTPS only for this host for a stated period. After the browser has seen the policy, it refuses the clear-text hop even when someone types `http://` or follows an old bookmark.
+
+HSTS covers one of several failures a PM might hear about in a launch review, and each failure has a different owner:
+
+| Failure | Who or what fixes it |
+|---|---|
+| A sniffer on café Wi-Fi tries to read the password. | TLS on the public hop, because the traffic is encrypted. |
+| A user lands on `http://` by mistake. | A redirect to HTTPS plus HSTS, so the browser remembers to use HTTPS next time. |
+| The certificate expired on launch day. | Operations and monitoring renew it, and the PM owns the requirement that checkout never shows a certificate warning. |
+| An attacker already holds the session cookie. | TLS cannot help here. Session design and device logout limit the damage. |
+| A phishing site uses a lookalike name. | TLS alone cannot help. User education, brand cues, and optional passkeys reduce the risk. |
+
+Ask who terminates TLS in our deploy, and who gets paged when the certificate is seven days from expiry.
+
 ### What TLS covers on the wire
 
-For instance, take the café reader again. TLS covers the bytes on the hop from their browser to the place that terminates TLS (often your load balancer or host edge). Passwords, cookies, and JSON bodies stay private from that café observer. The browser shows a lock when the certificate checks out for that hostname.
+Take Jordan on café Wi-Fi again. TLS covers the bytes on the hop from Jordan's browser to the place that terminates TLS, which is often your load balancer or the host's edge. Passwords, cookies, and JSON bodies stay private from the café observer, and the browser shows a lock when the certificate checks out for that hostname.
 
-TLS does not cover a stolen laptop with a logged-in session, a phishing site with a similar name, or a bug that returns another user's data. Those failures need AuthN, AuthZ, and careful product design after the tunnel ends. Which of those failures would TLS have prevented for our last incident?
+TLS does not cover a stolen laptop that is still logged in, a phishing site with a similar name, or a bug that returns another user's data. Those failures need authentication, authorization, and careful product design after the tunnel ends. In a review of your last incident, ask which of those failures TLS would have prevented.
 
 <AuthTlsVsAppDiagram />
 
 ### Certificates in production
 
-For instance, open the lock icon in the browser on any `https://` page, then open Certificate. You see a card: who the cert names, who issued it, and when it expires. That card is a signed statement that "this public key belongs to `yoursite.com`."
+Open the lock icon in the browser on any `https://` page and choose Certificate. You see a card that names the site, names the issuer, and gives an expiry date. That card is a signed statement that this public key belongs to `yoursite.com`.
 
-| Place | What happens |
+| Who | What they do |
 |---|---|
-| Certificate authority (CA) | Trusted issuer (Let's Encrypt, DigiCert, …) that signs the card |
-| Your host or **CDN** (content delivery network: servers near the reader) | Fetches and presents the cert during TLS |
-| Browser | Ships a list of CAs it trusts; warns if name mismatch or expiry |
+| Certificate authority (CA) | A trusted issuer such as Let's Encrypt or DigiCert that signs the card. |
+| Your host or CDN (content delivery network, a set of servers placed near readers) | Fetches the certificate and presents it during the TLS handshake. |
+| The browser | Ships with a list of CAs it trusts and warns the user when the name does not match or the certificate has expired. |
 
-Specimen values for a classroom site (not a live cert from your deploy):
+This specimen shows example values for a classroom site, not a live certificate from your deploy:
 
 <AuthCertificateSpecimenDiagram />
 
-The fields that matter in a product review:
+Three fields matter in a product review.
 
-- **Issued to / SAN** must include the hostname the user typed. `pay.yoursite.com` on a cert that only lists `yoursite.com` triggers the warning.
-- **Issued by** is a CA in the browser trust store. A self-signed cert is fine for local teaching and wrong for public checkout.
-- **Valid from / Valid to** must cover today. Let's Encrypt often issues about 90 days; missed renew is the launch-day interstitial.
+- The Issued to field, also called the Subject Alternative Name (SAN) list, must include the hostname the user typed. A certificate that lists only `yoursite.com` triggers the warning on `pay.yoursite.com`.
+- The Issued by field must name a CA in the browser's trust store. A self-signed certificate works for local teaching and fails for public checkout.
+- The Valid from and Valid to dates must cover today. Let's Encrypt often issues certificates for about 90 days, and a missed renewal produces the launch-day warning page.
+
+A certificate moves through four stages, and each stage has a product stake.
 
 | Stage | What happens | Product stake |
 |---|---|---|
-| Issue | CA validates domain control; issues cert (often 90 days with Let's Encrypt) | Automation or somebody renews |
-| Serve | Edge presents the cert during the TLS handshake | Wrong host or expired cert → browser interstitial |
-| Renew | New cert before expiry; some hosts auto-renew | Missed renew = launch-day outage |
-| Revoke | CA marks a compromised cert bad | Rare; rotation still required |
+| Issue | The CA checks that you control the domain and issues the certificate, often for 90 days with Let's Encrypt. | Someone must automate renewal or remember to do it. |
+| Serve | The edge presents the certificate during the TLS handshake. | A wrong hostname or an expired certificate shows the browser's warning page instead of your product. |
+| Renew | A new certificate replaces the old one before it expires, and some hosts do this automatically. | A missed renewal causes an outage on whatever day the date arrives, often launch day. |
+| Revoke | The CA marks a compromised certificate as bad. | Revocation is rare, and you still have to rotate the key and certificate yourself. |
 
 <ProductDecisions>
 
 <ProductDecision title="Managed edge certs (Cloudflare, Vercel, cloud LB)">
 
-- **Used in:** every public HTTPS product, mobile apps talking to APIs, partner webhooks.
+- **Used in:** every public HTTPS product, mobile apps that talk to APIs, and partner webhooks.
 - **Prefer managed edge certs (Cloudflare, Vercel, cloud LB) when:** you do not want to run OpenSSL by hand.
-- **Avoid shipping money or login on HTTP "just for staging"** when staging URLs leak into bookmarks and screenshots.
+- **Avoid shipping money or login over HTTP "just for staging" when:** staging URLs leak into bookmarks and screenshots.
 
 </ProductDecision>
 </ProductDecisions>
 
 ### Mutual TLS (mTLS)
 
-Café TLS protects the public hop. Inside your private network, services often talk to each other without a human in the browser.
+Café TLS protects the public hop. Inside your private network, services talk to each other with no human in a browser.
 
-**Mutual TLS (mTLS)** means both sides present certificates, so each service proves who it is before the call proceeds. Normal HTTPS is mostly "browser checks the server." mTLS adds "server also checks the caller."
+**Mutual TLS (mTLS)** means both sides present certificates, so each service proves who it is before the call goes through. Ordinary HTTPS has the browser check the server, and mTLS adds a second check in which the server verifies the caller.
 
-For instance, take a billing worker that calls a ledger service on the same cloud network. If any compromised box on that network can pretend to be the worker, it can invent refunds. mTLS closes that impersonation path. Mesh mTLS is a Kubernetes / platform topic; the PM still asks whether money paths trust "private network" alone.
+Take a billing worker that calls a ledger service on the same cloud network. If any compromised machine on that network can pretend to be the billing worker, it can invent refunds, and mTLS closes that impersonation path. Setting up mTLS across a mesh is a Kubernetes and platform topic, but the PM still asks whether money paths trust "private network" alone.
 
 <TechDepth>
 
-**Termination.** Many hosts terminate TLS at the edge and forward plain HTTP to the app inside a private network. The café still cannot read the outer hop. Inside the VPC you still decide whether service-to-service calls use mTLS. Mesh install details stay on the platform rail.
+**Termination.** Many hosts terminate TLS at the edge and forward plain HTTP to the app inside a private network. The café still cannot read the outer hop. Inside the VPC (virtual private cloud), your team still decides whether service-to-service calls use mTLS. Mesh install details belong to the platform rail.
 
-**Handshake (sketch).** ClientHello → server cert → key agreement → encrypted Application Data. Eng cares about TLS 1.2+ and modern ciphers. The PM asks "are we on a supported baseline," not which cipher suite string to paste.
+**Handshake sketch.** ClientHello, server certificate, key agreement, then encrypted Application Data. Engineering cares about TLS 1.2 or newer and modern ciphers. The PM asks whether the team is on a supported baseline and leaves the cipher suite string to engineering.
 
-**Pinning.** Some mobile apps pin expected certs. Pinning fights some attacks and makes cert rotation a release. Prefer it only when the threat model earns the ops cost.
+**Pinning.** Some mobile apps pin the certificates they expect. Pinning blocks some attacks and turns every certificate rotation into an app release, so use it only when the threat model earns that operational cost.
 
-**Mixed content.** An HTTPS page that loads a script over `http://` is a browser warning and a supply-chain hole. Require all first-party assets on HTTPS for any signed-in surface.
+**Mixed content.** An HTTPS page that loads a script over `http://` triggers a browser warning and opens a supply-chain hole. Require HTTPS for every first-party asset on any signed-in surface.
 
 </TechDepth>
 
 ## Authentication vs authorization
 
-On the same lesson page, Jordan Spec can face two different decisions. They share the word "auth," and teams still mix them up.
+On this lesson page, Jordan can run into two different decisions. Both start with "auth," and teams mix them up all the time.
 
-**Authentication (AuthN)** answers: who is this caller? Email + password, magic link, passkey, Google button, or an API key the partner pasted into a vault.
+**Authentication (AuthN)** answers the question of who is calling. The proof might be email and password, a magic link, a passkey, a Google button, or an API key a partner pasted into a vault.
 
-**Authorization (AuthZ)** answers: after we know who they are, may they clap this lesson, refund that charge, or read another tenant's highlights?
+**Authorization (AuthZ)** answers the question of what that caller may do once the server knows who they are. Jordan may clap this lesson, a support agent may refund that charge, and nobody may read another tenant's highlights.
 
 | | Authentication | Authorization |
 |---|---|---|
-| Question | Who are you? | What may you do? |
-| Failure status | **401** (unauthenticated) | **403** (authenticated but forbidden) |
-| Everyday picture | Showing ID at the door | Whether your badge opens the cash drawer |
+| Question the server asks | Who are you? | What may you do? |
+| Failure status | 401, called unauthenticated, meaning the server does not know who is calling. | 403, meaning the server knows who is calling and the action is forbidden. |
+| Everyday picture | Showing ID at the door. | Finding out whether your badge opens the cash drawer. |
 
-For instance, take a support tool. Without AuthN, anyone who finds the URL can open tickets. Without AuthZ, every logged-in agent can refund every customer. AuthN stops strangers. AuthZ stops over-powered insiders.
+Take a support tool. Without authentication, anyone who finds the URL can open tickets. Without authorization, every logged-in agent can refund every customer. Authentication stops strangers, and authorization stops insiders who hold too much power.
 
-| Question | AuthN answer | AuthZ answer |
+| Question | Authentication answer | Authorization answer |
 |---|---|---|
-| Who is calling? | User 42 / partner key `pk_live_…` | Already known |
-| May they refund? | Login succeeded | Role `finance` or permission `refund:write` |
-| Status when proof missing | **401** Unauthorized (unauthenticated) | |
-| Status when proof fine but action forbidden | | **403** Forbidden |
+| Who is calling? | User 42, or partner key `pk_live_…`. | Already known by this point. |
+| May they refund? | Login succeeded, so the caller is who they claim. | Their role is `finance`, or they hold the permission `refund:write`. |
+| Which status comes back when proof is missing? | 401 Unauthorized. | Not reached. |
+| Which status comes back when proof is fine but the action is forbidden? | Not relevant. | 403 Forbidden. |
 
-Decide both status codes in the API review. A silent 200 that returns `{ "ok": false }` for "not allowed" trains monitors to ignore real failures. Prefer **401** / **403** with a stable `error.code`, same habit as [APIs](/learn/engineering/apis).
+Decide both status codes in the API review. A silent 200 that returns `{ "ok": false }` for "not allowed" trains monitors to ignore real failures. Return 401 or 403 with a stable `error.code`, the same habit as in [APIs](/learn/engineering/apis).
 
-For instance, take this site's highlight save. Logged out → **401** (or a modal that offers sign-in). Logged in as Alice trying to delete Bob's comment → **403**. Same cookie machinery; different decision after the user id is known.
+On this site, a logged-out highlight save gets a 401, or a modal that offers sign-in. If Alice is logged in and tries to delete Bob's comment, she gets a 403. The cookie machinery is the same in both cases, and the decision differs once the server knows the user id.
 
 ```text
 Browser holds a cookie (small note the server set earlier)
@@ -187,99 +190,95 @@ Browser holds a cookie (small note the server set earlier)
   → 201 ok  |  401 not signed in  |  403 signed in but forbidden
 ```
 
-A **cookie** is a small name=value string the server asks the browser to store and send back on later requests to the same site. After a successful login the server issues that string as a ticket for the session (or, for anonymous claps, a visitor id). The user does not type the cookie the way they type a password. Details of session cookies vs tokens come next.
+A **cookie** is a small name=value string that the server asks the browser to store and send back on later requests to the same site. After a successful login, the server issues that string as a ticket for the session, or as a visitor id for anonymous claps. Users never type it the way they type a password. The next section covers how session cookies differ from tokens.
 
-For instance, take a support tool that ships three named jobs: `user` can read their own tickets, `agent` can reply, `admin` can refund. Eng stores those labels on the account and checks the label before each action.
+Authorization usually rests on roles. A support tool might ship three named jobs: `user` reads their own tickets, `agent` replies, and `admin` refunds. Engineering stores those labels on the account and checks the label before each action. That scheme is **RBAC** (role-based access control), where a named **role** on the account decides which actions are allowed. This specimen uses `user` and `admin` in the same way.
 
-**RBAC** (role-based access control) is a rule: a named **role** on the account decides which actions are allowed. Coarse roles decide the menu. This specimen uses `user` / `admin` the same way.
-
-| Place | What happens |
+| Place | What happens there |
 |---|---|
-| User row in the database | Stores `role` (and later more attributes) |
-| API route / server check | Looks up the role before refund, delete, or admin UI |
-| UI | Hides buttons the role cannot use (never trust UI alone) |
+| User row in the database | Stores the `role`, and later more attributes. |
+| API route or server check | Looks up the role before a refund, a delete, or any admin screen. |
+| UI | Hides buttons the role cannot use. The server must still check, because a hidden button is not a lock. |
 
-When one role matrix lies, teams add facts about the request: which tenant owns the row, whether the caller is the resource owner, which department may see PII. That is **ABAC** (attribute-based access control): decisions use attributes of the user, the resource, and the request, not only a single role label. Start with RBAC; graduate when "everyone with role X" keeps granting the wrong people.
+Once a single role label starts to lie, teams add facts about the request: which tenant owns the row, whether the caller owns the resource, and which department may see personal data. That approach is **ABAC** (attribute-based access control), where decisions use attributes of the user, the resource, and the request instead of one role label. Start with RBAC and move to ABAC when "everyone with role X" keeps granting access to the wrong people.
 
-which roles exist, and can role A read role B's data?
+In your own product, list the roles and ask whether role A can read role B's data.
 
 <AuthnAuthzDiagram />
 
 ## Sessions, cookies, and tokens
 
-Design reviews mix three proofs of identity. Pick the proof that matches the caller, not the one that is fashionable this quarter.
+Design reviews mix three proofs of identity: session cookies, bearer tokens, and API keys. Pick the proof that fits the caller instead of the one that is fashionable this quarter.
 
 ### Session cookies
 
-After you prove who you are once, the server stores a **session** (a row: session id → user id, expiry) and sends the browser a **cookie** that holds only the opaque id. On the next request the browser sends the cookie; the server looks up the row. The cookie is a claim check for that row, not a copy of your password.
+After Jordan proves who they are once, the server stores a **session**, which is a row that maps a session id to a user id and an expiry. It then sends the browser a cookie holding only that opaque id. On the next request the browser sends the cookie back, and the server looks up the row. The cookie works like a claim check for that row and holds no copy of Jordan's password.
 
-A cookie is a small note the **server** asks the browser to keep and send back later. You see it created in a response header named `Set-Cookie`. The user typed a password once at login; every later request can ride this ticket instead.
+You can watch the cookie being created in a response header named `Set-Cookie`. Jordan typed a password once at login, and every later request rides this ticket instead.
 
 #### HttpOnly
 
-**HttpOnly** is a **flag on a cookie** the server sets when it creates the cookie.
-
-When login succeeds, the server sends a header like:
+After a successful login, the server sends a header like this one:
 
 ```http
 Set-Cookie: authjs.session-token=…; Path=/; HttpOnly; Secure; SameSite=Lax
 ```
 
-That one word, `HttpOnly`, tells the browser two things:
+**HttpOnly** is a flag on a cookie, and the server sets it when it creates the cookie. The single word `HttpOnly` tells the browser two things:
 
-- Send this cookie automatically on later requests to this site
-- Do **not** let page JavaScript read it via `document.cookie`
+- Send this cookie automatically on later requests to this site.
+- Do not let page JavaScript read it through `document.cookie`.
 
-| Place | What happens |
+| Place | What happens there |
 |---|---|
-| Server response | Cookie is born with `HttpOnly` (or without it) |
-| Your code / auth library | Something sets `httpOnly: true` when writing the cookie. Auth.js does this for `authjs.session-token` by default |
-| Browser | Enforces the rule |
+| Server response | The cookie is created with `HttpOnly`, or without it. |
+| Your code or auth library | Something sets `httpOnly: true` when it writes the cookie. Auth.js does this for `authjs.session-token` by default. |
+| Browser | Enforces the rule. |
+
+The flag changes what page scripts can see.
 
 | Storage | Can JavaScript on the page read it? |
 |---|---|
-| Cookie **with** HttpOnly | No |
-| Cookie **without** HttpOnly | Yes (`document.cookie`) |
-| `localStorage` | Always yes (there is no HttpOnly equivalent) |
+| Cookie with HttpOnly | No. |
+| Cookie without HttpOnly | Yes, through `document.cookie`. |
+| `localStorage` | Yes, always, because it has no HttpOnly equivalent. |
 
-The browser may carry this secret on requests; page scripts may not look inside the jar.
-
-In DevTools → Application → Cookies you still see the cookie. In the Console, `document.cookie` does not include it.
+Picture a jar the browser can carry on every request while page scripts are not allowed to look inside. In DevTools, under Application then Cookies, you still see the cookie. In the Console, `document.cookie` does not include it.
 
 #### Why HttpOnly matters (XSS)
 
-Cookie flags only make sense after you name the attack they shrink.
+A cookie flag only makes sense once you have seen the attack it shrinks.
 
-For instance, take a comments box that saves whatever people type and shows it back as HTML. An attacker posts a `<script>` that runs in every reader's browser. That script runs **as your site** (same origin). That is **XSS** (cross-site scripting): their code, your hostname, the victim's session context.
+Maya builds a comments box that saves whatever people type and shows it back as HTML. An attacker posts a comment containing a `<script>` tag, and that script now runs in every reader's browser as if your own site had written it. The script runs on your **origin**, which is the scheme, host, and port that browsers use to lock storage to one site. This attack is **XSS** (cross-site scripting): the attacker's code runs under your hostname, inside the victim's session.
 
-If the session cookie is readable from JavaScript, the script can copy it to the attacker's server. HttpOnly stops the script from reading `document.cookie`. Same-site fetches can still run while the victim is on the page.
+If the session cookie is readable from JavaScript, the script can copy it to the attacker's server. HttpOnly stops the script from reading `document.cookie`. It does not stop the script from sending same-site requests while the victim is on the page.
 
-**CSP** (Content Security Policy) is a response header your server sends that tells the browser which scripts are allowed to run. Pair it with output encoding (never echo raw user HTML). Together they shrink the chance the attacker's `<script>` runs at all.
+A second defense works earlier. **CSP** (Content Security Policy) is a response header your server sends to tell the browser which scripts may run. Pair it with output encoding, which means never echoing raw user HTML back into a page. Together they shrink the chance that the attacker's script runs at all.
 
-Important confusion: visiting a random malicious site does **not** let that site read yourapp.com's cookies or `localStorage`. Storage is locked to an **origin** (scheme + host + port). The XSS danger is a bad script that already runs **on yourapp.com**.
+Visiting a random malicious site does not let that site read yourapp.com's cookies or `localStorage`, because storage is locked to an origin. The XSS danger comes from a bad script that already runs on yourapp.com.
 
 #### SameSite and Secure
 
-XSS was a script already running on your site. A second attack starts on a *different* site.
+XSS is a script that already runs on your site. A second attack starts on a different site.
 
-For instance, take Jordan Spec, logged into yoursite.com in one tab, opening a meme page on evil.example in another. That meme page includes a hidden form that posts to `https://yoursite.com/api/comments` with a nasty body. Jordan never clicked "Post" on your site. The browser still knows Jordan's yoursite.com cookies, and older defaults would attach them to that cross-site POST. The comment would land as Jordan. That is **CSRF** (cross-site request forgery): the browser rides the victim's cookie on a request the victim did not mean to make.
+Jordan is logged into yoursite.com in one tab and opens a meme page on evil.example in another. The meme page contains a hidden form that posts to `https://yoursite.com/api/comments` with a nasty body. Jordan never clicked Post on your site, but the browser still holds Jordan's yoursite.com cookies, and older defaults attached them to that cross-site POST, so the comment landed under Jordan's name. That attack is **CSRF** (cross-site request forgery): the browser rides the victim's cookie on a request the victim did not mean to make.
 
-**SameSite** is another flag on the cookie, set by your server next to HttpOnly. It tells the browser when the cookie is allowed to leave the jar on a request that started from another site.
+**SameSite** is another flag your server sets on the cookie, next to HttpOnly. It tells the browser when the cookie may leave the jar on a request that started from another site.
 
-- **SameSite=Lax** (this specimen): the cookie rides on top-level navigations (Jordan clicked a link to yoursite.com) and same-site fetches. It does *not* ride on most cross-site POSTs from evil.example. That cuts the meme-page trick for many state-changing routes.
-- **SameSite=Strict**: even tighter. The cookie stays home until Jordan is already navigating inside your site. Safer for some admin tools; more friction when people land from email links.
+- With `SameSite=Lax`, which this specimen uses, the cookie rides on top-level navigations such as Jordan clicking a link to yoursite.com, and on same-site requests. It does not ride on most cross-site POSTs from evil.example, which cuts the meme-page trick for many state-changing routes.
+- With `SameSite=Strict`, the cookie stays home until Jordan is already navigating inside your site. That setting suits some admin tools, and it adds friction when people arrive from email links.
 
-After SameSite, state-changing forms still often include a **synchronizer token**: a one-time secret in the form that only your page knows how to fetch. Auth.js puts that CSRF check on `/api/auth/*`. An evil page can forge a POST shape; it cannot read the token from your origin.
+State-changing forms often add a **synchronizer token** on top of SameSite. This is a one-time secret in the form that only your own page knows how to fetch. Auth.js puts that CSRF check on `/api/auth/*`, so an evil page can forge the shape of a POST and still cannot read the token from your origin.
 
-**Secure** is a third flag. It means: only send this cookie on HTTPS. On café Wi-Fi, an observer who can see clear-text HTTP traffic never gets the cookie bytes. Pair it with TLS on the site; Secure alone does not encrypt the rest of the page.
+**Secure** is a third flag, and it tells the browser to send the cookie only over HTTPS. On café Wi-Fi, an observer who can see clear-text HTTP traffic never gets the cookie bytes. Use Secure together with TLS on the site, because Secure alone does not encrypt the rest of the page.
 
-Same flags appear on this site's anonymous `ap_vid` clap cookie. A login session uses the same cookie machinery for a **user id**, not a random visitor.
+The same flags appear on this site's anonymous `ap_vid` clap cookie. A login session uses the same cookie machinery to carry a user id instead of a random visitor id.
 
 <ProductDecisions>
 
 <ProductDecision title="Session cookies">
 
-- **Used in:** first-party web apps, Learn-style products, dashboards in the browser.
+- **Used in:** first-party web apps, Learn-style products, and dashboards in the browser.
 - **Prefer session cookies when:** the caller is your own website and you control the domain.
 - **Avoid as the only proof when:** a native mobile app or a partner script cannot store an HttpOnly cookie the way a browser does.
 
@@ -288,39 +287,39 @@ Same flags appear on this site's anonymous `ap_vid` clap cookie. A login session
 
 ### Bearer tokens and JWTs
 
-For instance, take Jordan Spec on a phone app that cannot use this site's HttpOnly cookie the way Chrome can. After sign-in, the app stores a secret string. Every `POST /api/highlights` sends that string:
+Jordan uses a phone app that cannot rely on this site's HttpOnly cookie the way Chrome can. After sign-in, the app stores a secret string and sends it on every `POST /api/highlights`:
 
 ```http
 POST /api/highlights HTTP/1.1
 Authorization: Bearer eyJhbGciOi…sig
 ```
 
-The server treats whoever presents that string as Jordan. Lose the phone with a long-lived token still valid, and the thief can save highlights as Jordan until something expires or you revoke.
+The server treats whoever presents that string as Jordan. If Jordan loses the phone while a long-lived token is still valid, the thief can save highlights as Jordan until the token expires or you revoke it.
 
-That string is a **bearer token**: possession is proof. Whoever shows it is treated as that person.
+That string is a **bearer token**, which means possession is the proof and whoever shows it is treated as that person.
 
-One common shape of that string is a **JWT** (JSON Web Token). Picture three Base64 chunks separated by dots, like a boarding pass with readable print in the middle and a stamp at the end. The middle chunk is claims anyone can decode (`sub`, `role`, `exp`). The last chunk is a signature the server checks with a secret so nobody can edit `role: admin` and get away with it.
+One common shape for that string is a **JWT** (JSON Web Token). It consists of three Base64 chunks separated by dots, a bit like a boarding pass with readable print in the middle and a stamp at the end. The middle chunk holds claims anyone can decode, such as `sub` (the user id), `role`, and `exp` (the expiry time). The last chunk is a signature the server checks with a secret, so nobody can edit `role: admin` into the middle chunk and get away with it.
 
-Anyone who already has the JWT string can decode the middle chunk and read the claims. They cannot forge a new valid token without your secret. The product risk is **who can get the string**, and where the client keeps it.
+Anyone who holds the JWT string can decode the middle chunk and read the claims, but nobody can forge a new valid token without your secret. The product risk therefore sits in who can get the string and where the client keeps it.
 
 <AuthBearerJwtDiagram />
 
-On this Learn site the browser still uses a cookie, but the cookie **value** is an Auth.js session token in that family. On the wire the value is a **JWE** (JSON Web Encryption): ciphertext, not a readable JWT middle chunk. Think sealed envelope instead of boarding pass. Café Wi-Fi and curious DevTools users see gibberish until the *server* decrypts with `AUTH_SECRET`.
+On this Learn site the browser still uses a cookie, and the cookie value is an Auth.js session token from that same family. On the wire the value is a **JWE** (JSON Web Encryption), which is ciphertext instead of a readable middle chunk. Picture a sealed envelope instead of a boarding pass. Café Wi-Fi and a curious DevTools user see gibberish until the server decrypts the value with `AUTH_SECRET`.
 
-**`AUTH_SECRET`** is the long random string in a **server environment variable** that Auth.js uses to encrypt and sign that session cookie. Generate it once with `openssl rand -base64 32`. The browser never receives `AUTH_SECRET`; it only stores the cookie. On a laptop you set the env var for local run; on a cluster deploy you inject it from a secret store the same way as `DATABASE_URL` ([data lesson](/learn/engineering/data-and-databases#how-the-website-connects-to-its-stores)). Google's client id and secret are different: those prove your app to Google. `AUTH_SECRET` protects *your* session cookie. If it leaks, generate a new one; old cookies stop working.
+`AUTH_SECRET` is a long random string stored in a **server environment variable**, and Auth.js uses it to encrypt and sign the session cookie. Generate it once with `openssl rand -base64 32`. The browser never receives `AUTH_SECRET` and only stores the cookie. On a laptop you set the variable for the local run, and on a cluster deploy you inject it from a secret store the same way as `DATABASE_URL` ([data lesson](/learn/engineering/data-and-databases#how-the-website-connects-to-its-stores)). Google's client id and secret serve a different purpose, because they prove your app to Google, while `AUTH_SECRET` protects your own session cookie. If it leaks, generate a new one, and every old cookie stops working.
 
-After the server decrypts with `AUTH_SECRET`, the claims look like Jordan's `sub` / `role` / `sessionVersion` in the specimen walkthrough. Bumping `sessionVersion` on the user row invalidates outstanding tokens without waiting for `exp`. That is how [/account](/account) "Sign out everywhere" works.
+After the server decrypts the cookie with `AUTH_SECRET`, the claims look like Jordan's `sub`, `role`, and `sessionVersion` in the specimen walkthrough. Bumping `sessionVersion` on the user row invalidates outstanding tokens without waiting for `exp`, and that is how "Sign out everywhere" works on [/account](/account).
 
-Bearer means "show the string, act as that person." So the next question is where that string sits when Jordan is not mid-request.
+A bearer string lets anyone who shows it act as that person, so the next question is where the string sits while Jordan is not mid-request.
 
 | Caller | Where the token sits | Who can steal it |
 |---|---|---|
-| This website (Auth.js) | HttpOnly cookie `authjs.session-token` | Page JavaScript cannot read it (`document.cookie` is empty). Café Wi-Fi cannot read it on HTTPS. An XSS script on your origin can still *trigger* same-site fetches while the victim is on the page; a stolen laptop with the browser still logged in still works. |
-| Mobile app | OS secure storage (Keychain / Keystore), not a screenshotable notes file | Malware with device privileges, a rooted/jailbroken device, or a backed-up token if eng stored it wrong (plain SharedPreferences / UserDefaults). |
-| Browser **single-page application (SPA)** that put the JWT in `localStorage` | JavaScript-readable storage on **that** origin | An XSS script on that same origin can read the token and send it elsewhere. A different site you visit later cannot open that `localStorage`. This specimen prefers HttpOnly cookies for the browser so page scripts never see the session string. |
-| Partner server | Env var / secret manager on the server | Leaked `.env` in git, over-broad logs, a compromised host. |
+| This website (Auth.js) | In the HttpOnly cookie `authjs.session-token`. | Page JavaScript cannot read it, and `document.cookie` stays empty. Café Wi-Fi cannot read it over HTTPS. An XSS script on your origin can still trigger same-site requests while the victim is on the page, and a stolen laptop with the browser still logged in still works for the thief. |
+| Mobile app | In the operating system's secure storage (Keychain on iOS, Keystore on Android), not in a notes file someone can screenshot. | Malware with device privileges, a rooted or jailbroken device, or a backed-up token when engineering stored it in plain SharedPreferences or UserDefaults. |
+| Browser single-page application (SPA) that put the JWT in `localStorage` | In JavaScript-readable storage on that origin. | An XSS script on that same origin can read the token and send it elsewhere. A different site visited later cannot open that `localStorage`. This specimen keeps the session in an HttpOnly cookie so page scripts never see it. |
+| Partner server | In an environment variable or secret manager on the server. | A `.env` file leaked into git, logs that capture too much, or a compromised host. |
 
-Café sniffing: with **HTTPS**, the `Authorization` header rides inside TLS, so a random person on hotel Wi-Fi does not see the Bearer string. Without HTTPS, they can. TLS does not help if Jordan already pasted the token into Slack or if an XSS script read it from `localStorage`.
+With HTTPS, the `Authorization` header rides inside TLS, so a stranger on hotel Wi-Fi never sees the Bearer string. Without HTTPS, that stranger can read it. TLS does not help if Jordan already pasted the token into Slack, or if an XSS script read it from `localStorage`.
 
 <AuthTokenStorageDiagram />
 
@@ -330,30 +329,30 @@ Café sniffing: with **HTTPS**, the `Authorization` header rides inside TLS, so 
 
 <ProductDecision title="Tokens">
 
-- **Used in:** mobile apps, single-page apps talking to APIs, service-to-service calls, Auth.js Credentials sessions.
+- **Used in:** mobile apps, single-page apps that talk to APIs, service-to-service calls, and Auth.js Credentials sessions.
 - **Prefer tokens when:** the client is not a same-site browser form flow, or many services must verify the caller without a shared session store.
-- **Prefer HttpOnly cookies for first-party web** when you control the domain (this site). Prefer short-lived access tokens plus refresh in OS secure storage for mobile.
-- **Avoid forever-lived JWTs and JWTs in `localStorage`** when you cannot revoke, or when a script on the page can read the token; prefer short `exp`, a refresh path you can kill, and HttpOnly for browsers.
+- **Prefer HttpOnly cookies for first-party web when:** you control the domain, as on this site. For mobile, prefer short-lived access tokens plus a refresh token in the operating system's secure storage.
+- **Avoid forever-lived JWTs and JWTs in `localStorage` when:** you cannot revoke them, or a script on the page can read the token. Use a short `exp`, a refresh path you can kill, and HttpOnly cookies for browsers.
 
 </ProductDecision>
 </ProductDecisions>
 
 ### API keys
 
-For instance, take Stripe's secret key in a backend. The server sends a long random string (often `sk_live_…`) on each API call. Stripe maps that key to one tenant and a plan. If the key leaks into a public GitHub repo, an attacker can create charges and read customers until you rotate. That string is an **API key**: machine proof, not a human typing a password. The PM owns "keys live only in server env, never in mobile binaries," and a rotation runbook.
+Stripe's secret key sits in a backend, and the server sends that long random string, often starting with `sk_live_`, on every API call. Stripe maps the key to one tenant and a plan. If the key leaks into a public GitHub repository, an attacker can create charges and read customer data until you rotate the key. That string is an **API key**, which is machine proof and not a human typing a password. The PM owns the rule that keys live only in server environment variables and never in mobile binaries, plus a rotation runbook.
 
 <ProductDecisions>
 
 <ProductDecision title="API keys">
 
-- **Used in:** partner APIs, server-side integrations, webhooks signing secrets (related craft).
-- **Prefer API keys when:** one tenant, one integration, clear rate limits and audit logs per key.
-- **Avoid shipping secret keys inside browser or mobile apps** when a public key or a backend proxy can take the blast.
+- **Used in:** partner APIs, server-side integrations, and webhook signing secrets, which are a related craft.
+- **Prefer API keys when:** one tenant uses one integration, and you want rate limits and audit logs per key.
+- **Avoid shipping secret keys inside browser or mobile apps when:** a public key or a backend proxy can take the blast.
 
 </ProductDecision>
 </ProductDecisions>
 
-is the caller a browser user, a mobile app, or a partner machine? What is the expiry? What do we revoke on logout or suspected theft?
+Before you choose, ask whether the caller is a browser user, a mobile app, or a partner machine, how long the proof should last, and what you will revoke on logout or suspected theft.
 
 <TechDepth>
 
@@ -385,127 +384,125 @@ GET /api/highlights HTTP/1.1
 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…
 ```
 
-**CSRF and XSS after the cookie is set.** SameSite=Lax stops many cross-site POSTs that would ride your cookie (the CSRF scene above). State-changing forms still often use a synchronizer token (Auth.js CSRF on `/api/auth/*`). An XSS script that already runs on your origin can still act as the user; HttpOnly stops script *reading* the cookie, not the browser *sending* it on same-site fetches. CSP and output encoding shrink XSS; they are not optional if you store sessions in cookies.
+**CSRF and XSS after the cookie is set.** SameSite=Lax stops many cross-site POSTs that would ride your cookie, which is the CSRF scene above. State-changing forms often still use a synchronizer token (Auth.js CSRF on `/api/auth/*`). An XSS script that already runs on your origin can still act as the user. HttpOnly stops a script from reading the cookie, and it does not stop the browser from sending the cookie on same-site requests. CSP and output encoding shrink XSS, and you need them whenever sessions live in cookies.
 
-Never log full tokens or passwords. Log a request id and a hashed or last-four fingerprint if you must.
+Never log full tokens or passwords. If you must log something, log a request id and a hashed or last-four fingerprint.
 
 </TechDepth>
 
 ## Reading auth in the Network tab
 
-Same habit as [APIs](/learn/engineering/apis): open DevTools → Network, then reproduce one identity job.
+Use the same habit as in [APIs](/learn/engineering/apis): open DevTools, switch to the Network tab, and reproduce one identity job.
 
-1. Open [/login](/login). Sign in with email and password.
-2. Find the Auth.js requests under `/api/auth/…` (csrf, callback, session). Confirm status **200** and that a session cookie appears under Application → Cookies.
-3. Open a lesson. Select text → save highlight. Watch `POST /api/highlights`: **201** when signed in, **401** when logged out.
-4. Sign out. Retry the highlight POST. Confirm **401**, not a soft 200.
-5. Tap Clap on the same lesson. Find `ap_vid` on the reactions POST. Different cookie, different job: anonymous clap vs named highlight.
+1. Open [/login](/login) and sign in with email and password.
+2. Find the Auth.js requests under `/api/auth/…` (csrf, callback, session). Confirm the status is 200 and that a session cookie appears under Application then Cookies.
+3. Open a lesson, select text, and save a highlight. Watch `POST /api/highlights`, which returns 201 when you are signed in and 401 when you are logged out.
+4. Sign out and retry the highlight POST. Confirm that you get a 401 and not a soft 200.
+5. Tap Clap on the same lesson and find `ap_vid` on the reactions POST. The anonymous clap and the named highlight use different cookies for different jobs.
 
 | What you see | What it means |
 |---|---|
-| `Set-Cookie` with `HttpOnly` after login | Browser will send session; JS cannot read it |
-| `POST /api/highlights` → **401** | AuthN missing; modal or redirect should follow |
-| `DELETE /api/comments/:id` → **403** | AuthN ok; AuthZ denied (not your comment, not admin) |
-| `GET /api/auth/session` → `null` | Logged out (valid JSON, not an error) |
-| Cert warning interstitial | TLS / hostname problem before your app code runs |
+| `Set-Cookie` with `HttpOnly` after login | The browser will send the session cookie on later requests, and page JavaScript cannot read it. |
+| `POST /api/highlights` returns 401 | The server does not know who is calling, so a modal or redirect to sign-in should follow. |
+| `DELETE /api/comments/:id` returns 403 | The server knows who is calling and refused the action, for instance because the comment belongs to someone else and the caller is not an admin. |
+| `GET /api/auth/session` returns `null` | The caller is logged out. This is valid JSON and not an error. |
+| A certificate warning page appears | A TLS or hostname problem blocked the page before your app code ran. |
 
-which cookie proves a person, and which only sticks a browser for claps?
+Decide which cookie proves a person and which one only identifies a browser for claps.
 
 ## OAuth, OIDC, SAML, and identity providers
 
-Jordan Spec does not want a fifth password for your product. Google already knows Jordan. **OAuth 2.0** is the protocol that lets Jordan grant your app limited access using Google's login, without typing the Google password into your form.
+Jordan does not want a fifth password for your product, and Google already knows who Jordan is. **OAuth 2.0** is the protocol that lets Jordan grant your app limited access through Google's login, without typing the Google password into your form.
 
-For instance, take "Continue with Google" on [/login](/login). Without it, every new hire resets a forgotten password on day one and support eats the tickets. With it, Google proves the email; your app creates or links a user row and starts a session. The cost is dependency on Google's outage and a consent screen your lawyers must read.
+Take "Continue with Google" on [/login](/login). Without it, every new hire resets a forgotten password on day one and support absorbs the tickets. With it, Google proves the email, and your app creates or links a user row and starts a session. The cost is a dependency on Google's uptime and a consent screen your lawyers must read.
 
-| Place | What happens |
+| Who | What they do |
 |---|---|
-| Identity provider (Google, Okta, …) | Holds the password / MFA; shows the consent screen |
-| Your app | Receives proof and starts a local session; never stores the Google password |
-| Browser | Redirects between the identity provider and your callback URL |
+| Identity provider (Google, Okta, and similar) | Holds the password and multi-factor login, and shows the consent screen. |
+| Your app | Receives proof from the provider, starts a local session, and never stores the Google password. |
+| Browser | Redirects between the identity provider and your callback URL. |
 
-Picture a hotel key card issued by the front desk that opens only the rooms you were granted (scopes), not a copy of the master key.
+Picture a hotel key card from the front desk that opens only the rooms you were granted, which OAuth calls scopes, and is never a copy of the master key.
 
 ### Who holds the password: the identity provider
 
-An **identity provider (IdP)** is the system that already holds Jordan's login. Google for consumers. Okta or Microsoft Entra for a company. Your app is the **service provider (SP)** (also called the **relying party**): you consume the proof; you do not become the password vault for that person.
+An **identity provider (IdP)** is the system that already holds Jordan's login. Google plays that role for consumers, and Okta or Microsoft Entra plays it for a company. Your app is the **service provider (SP)**, also called the **relying party**. It consumes the proof and does not become the password vault for that person.
 
-A second scene: a B2B customer's IT team already holds employee passwords in Okta and wants your app to trust Okta. Okta is the IdP. Your eng estimate names which protocol speaks to Okta, who pastes the metadata, and how long a sandbox tenant takes.
+Consider a B2B customer whose IT team already stores employee passwords in Okta and wants your app to trust Okta. Okta is the IdP in that case. Your engineering estimate should name which protocol talks to Okta, who pastes the metadata, and how long a sandbox tenant takes.
 
 ### What OIDC adds on top of OAuth
 
-OAuth alone was built to answer "may this app touch that mailbox / calendar?" It was not originally built to answer "who is this person?" for your own product login.
+OAuth alone was built to answer the question "may this app touch that mailbox or calendar?" Its original design did not answer "who is this person?" for your own product login.
 
-**OpenID Connect (OIDC)** sits on top of OAuth and answers that second question. After Jordan consents, the IdP gives your app an **ID token**: a signed statement that says "this is Jordan" (often shaped as a JWT). Your app reads who they are, then starts a *local* session (here: the Auth.js cookie). Google "Sign in" on this specimen is OIDC-shaped OAuth.
+**OpenID Connect (OIDC)** sits on top of OAuth and answers that second question. After Jordan consents, the IdP gives your app an **ID token**, a signed statement that says "this is Jordan," often shaped as a JWT. Your app reads who Jordan is and then starts a local session, which here is the Auth.js cookie. Google sign-in on this specimen is OAuth in its OIDC form.
 
 ### SAML: the enterprise cousin
 
-Enterprise IT often still speaks **SAML** (Security Assertion Markup Language), an older protocol that does the same *job* as OIDC with a different envelope.
-
-Walk Jordan through company SSO:
+Enterprise IT often still speaks **SAML** (Security Assertion Markup Language), an older protocol that does the same job as OIDC with a different envelope. Company SSO plays out for Jordan in six steps:
 
 1. Jordan opens your app and clicks "Sign in with company SSO."
-2. Your app sends Jordan's browser to Okta (the IdP).
-3. Okta already knows Jordan (password, MFA). Okta must prove to *your* app: this browser belongs to Jordan.
-4. That proof is an **assertion**: a signed statement, like a sealed letter that says "Jordan Spec, email jordan@acme.com, valid until 10:05."
-5. In SAML, that letter is written as **XML** (a tagged text format computers exchange). Okta signs it so a fake page cannot invent Jordan.
-6. Okta does not only whisper server-to-server. It sends Jordan's **browser** back to your callback URL with that XML in a form-style **POST** (the browser submits a hidden form to your site). Your server reads the assertion, checks the signature against Okta's published keys, and starts a session.
+2. Your app sends Jordan's browser to Okta, the IdP.
+3. Okta already knows Jordan from the password and multi-factor login, and it must prove to your app that this browser belongs to Jordan.
+4. That proof is an **assertion**, a signed statement like a sealed letter that says "Jordan, email jordan@acme.com, valid until 10:05."
+5. SAML writes the letter in **XML**, a tagged text format that computers exchange, and Okta signs it so a fake page cannot invent Jordan.
+6. Okta sends Jordan's browser back to your callback URL with that XML inside a form-style **POST**, where the browser submits a hidden form to your site. Your server reads the assertion, checks the signature against Okta's published keys, and starts a session.
 
-Same job as OIDC: IdP proves identity; your app starts a session. Different envelope: XML assertion via browser POST (SAML) versus OAuth-shaped JSON tokens (OIDC).
+The job matches OIDC: the IdP proves identity and your app starts a session. Only the envelope differs, because SAML sends an XML assertion through a browser POST and OIDC sends JSON tokens in OAuth-style redirects.
 
 ### SSO and SCIM: one login, hire and fire
 
-**SSO (single sign-on)** means one IdP login opens many apps. Jordan signs into Okta once in the morning; Slack, Notion, and your product all trust that morning proof. OIDC and SAML are the common wires that make SSO work.
+**SSO** (single sign-on) means one IdP login opens many apps. Jordan signs into Okta once in the morning, and Slack, Notion, and your product all trust that morning proof. OIDC and SAML are the usual wires that make SSO work.
 
-**SCIM** (System for Cross-domain Identity Management) is the hire-and-fire pipe. When Acme IT creates Jordan in Okta, SCIM can create Jordan in your app. When Jordan leaves, SCIM can disable the row so the session dies without your support inbox. Enterprise deals often require SAML or OIDC SSO **plus** SCIM. Consumer Learn products often stop at social plus password.
+**SCIM** (System for Cross-domain Identity Management) is the pipe that handles hiring and firing. If Acme IT creates Jordan in Okta, SCIM can create Jordan in your app. If Jordan leaves, SCIM can disable the row so the session dies without a ticket in your support inbox. Enterprise deals often require SAML or OIDC SSO plus SCIM, while consumer Learn products often stop at social login plus password.
 
-### What Okta, Auth0, Cognito, and friends are
+### Okta, Auth0, Cognito, and friends
 
-| Product | What it is | When PMs buy it |
+| Product | What it is | When a PM buys it |
 |---|---|---|
-| **Okta** | Enterprise IdP / workforce identity. Employees sign into many apps with one Okta login (SSO). Speaks OIDC and SAML, supports MFA, and covers hire/fire lifecycle. | Company already standardizes on Okta for employees; you need SSO so customers' IT can turn access on/off. |
-| **Auth0** (Okta customer identity) | Customer identity with hosted login, social, passwordless, rules. | Managed login box without DIY Auth.js. |
-| **Amazon Cognito** | AWS user pools + identity pools. | Stack is already AWS; accept AWS-shaped quotas and UX. |
-| **Google Identity** | Consumer social login (this Learn specimen). | Audience already has Google accounts. |
-| **Clerk / WorkOS / Supabase Auth** | Productized auth + user UI for startups. | Speed over owning the crypto surface. |
-| **Keycloak** | Open-source IdP you self-host. | Need SSO without SaaS IdP bill; you staff ops. |
-| **Azure AD / Entra ID** | Microsoft enterprise IdP. | Customer IT is Microsoft-centric. |
+| Okta | An enterprise IdP for workforce identity. Employees sign into many apps with one Okta login (SSO). It speaks OIDC and SAML, supports multi-factor login, and covers the hire and fire lifecycle. | The company already standardizes on Okta for employees, and customers' IT teams need SSO so they can turn access on and off. |
+| Auth0 (Okta's customer identity product) | Customer identity with a hosted login page, social login, passwordless login, and rules. | You want a managed login box without building on Auth.js yourself. |
+| Amazon Cognito | AWS user pools and identity pools. | The stack already runs on AWS and you accept AWS-shaped quotas and user experience. |
+| Google Identity | Consumer social login, which this Learn specimen uses. | The audience already has Google accounts. |
+| Clerk, WorkOS, Supabase Auth | Packaged auth plus user interface for startups. | Speed matters more than owning the cryptography surface. |
+| Keycloak | An open-source IdP you host yourself. | You need SSO without a SaaS IdP bill and you can staff the operations. |
+| Azure AD / Entra ID | Microsoft's enterprise IdP. | The customer's IT is built around Microsoft. |
 
 ### SAML versus OIDC for B2B
 
-For instance, take a customer whose IT already federates fifty apps through Okta. Procurement asks: do you speak **SAML 2.0** or **OIDC**? Both can deliver SSO. OIDC fits modern web apps and APIs with less ceremony (JSON tokens, OAuth-shaped redirects). SAML still wins in older enterprise catalogs where every other vendor already shipped the XML browser-POST path. Your eng estimate should name which protocol, who configures the IdP metadata, and how long a sandbox tenant takes. The PM puts SSO on the package sheet so sales does not promise it as a free week.
+Take a customer whose IT already federates fifty apps through Okta. Procurement asks whether you speak **SAML 2.0** or **OIDC**, and both can deliver SSO. OIDC fits modern web apps and APIs with less ceremony, using JSON tokens and OAuth-style redirects. SAML still wins in older enterprise catalogs, where every other vendor already shipped the XML browser-POST path. Your engineering estimate should name the protocol, say who configures the IdP metadata, and give the time a sandbox tenant takes. The PM puts SSO on the package sheet so sales does not promise it as a free week.
 
 <ProductDecisions>
 
 <ProductDecision title="Federated login">
 
-- **Used in:** consumer social login, enterprise SSO (SAML or OIDC into Okta/Entra).
-- **Prefer federated login when:** the audience already lives in that IdP and you need less password storage.
-- **Avoid five social buttons on day one** when one email magic link would ship the hypothesis; each IdP is support surface and a privacy review.
-- **Prefer Okta/Entra SSO when:** a B2B buyer’s security questionnaire demands it; price the integration as a package, not a free afternoon.
+- **Used in:** consumer social login, and enterprise SSO (SAML or OIDC into Okta or Entra).
+- **Prefer federated login when:** the audience already lives in that IdP and you want to store fewer passwords.
+- **Avoid five social buttons on day one when:** one email magic link would ship the hypothesis, because each IdP adds support surface and a privacy review.
+- **Prefer Okta or Entra SSO when:** a B2B buyer's security questionnaire demands it, and price the integration as a package instead of a free afternoon.
 
 </ProductDecision>
 </ProductDecisions>
 
 ### Authorization code flow in detail
 
-The **authorization code** grant is the default dance for server apps (this Next site) and for public clients that cannot keep a client secret.
+The **authorization code** grant is the default sequence for server apps, such as this Next site, and for public clients that cannot keep a client secret.
 
-For instance, take a mobile app that opens Google in a system browser, then returns to the app with a short **code** in the redirect URL. That code is a one-time ticket the app must exchange for tokens before a session exists. An attacker who steals that redirect URL could try to exchange the ticket first. A confidential server app (this specimen) stops that with a **client secret** that lives only on the server; the browser never sees it. A public client (many mobile apps, many single-page applications) cannot hide a secret inside a downloadable binary, so it needs a different lock.
+Picture a mobile app that opens Google in a system browser and then returns to the app with a short **code** in the redirect URL. That code is a one-time ticket the app must exchange for tokens before any session exists. An attacker who steals the redirect URL could try to exchange the ticket first. A confidential server app, which is what this specimen is, blocks that with a **client secret** that lives only on the server, and the browser never sees it. A public client, such as many mobile apps and many single-page applications, cannot hide a secret inside a downloadable binary, so it needs a different lock.
 
-**PKCE** (Proof Key for Code Exchange) is that lock. Before the dance starts, the app invents a random string (the **verifier**) and sends only a hashed **challenge** to Google on the authorize request. When exchanging the code, the app must present the matching verifier. A stolen redirect alone is not enough; the thief does not have the verifier that stayed on the device.
+**PKCE** (Proof Key for Code Exchange) is that lock. Before the sequence starts, the app invents a random string called the **verifier** and sends only a hashed **challenge** to Google on the authorize request. At the exchange step, the app must present the matching verifier. A stolen redirect alone is not enough, because the thief does not have the verifier that stayed on the device.
 
 | Client type | Extra proof when exchanging the code |
 |---|---|
-| Confidential server app (this Next site) | Client secret kept on the server |
-| Public client (many mobile / single-page app setups) | PKCE verifier |
+| Confidential server app (this Next site) | A client secret kept on the server. |
+| Public client (many mobile and single-page app setups) | A PKCE verifier. |
 
-Walk the path once:
+The path runs like this:
 
-1. App redirects the browser to the IdP authorize URL (client id, redirect URI, scopes, state, and PKCE challenge when required).
-2. User consents at the IdP.
-3. IdP redirects to your callback with a short-lived **code** (and state).
-4. Your **server** exchanges the code for tokens using the client secret, or the public client exchanges with the PKCE verifier. The browser never holds the secret.
-5. Your app creates a local session (here: Auth.js JWT cookie) and redirects into the product.
+1. The app redirects the browser to the IdP's authorize URL, with the client id, redirect URI, scopes, state, and a PKCE challenge when one is required.
+2. The user consents at the IdP.
+3. The IdP redirects to your callback with a short-lived **code** and the state.
+4. Your server exchanges the code for tokens using the client secret, or a public client exchanges it with the PKCE verifier. The browser never holds the secret.
+5. Your app creates a local session, which here is the Auth.js JWT cookie, and redirects into the product.
 
 ```text
 App → IdP authorize URL
@@ -515,43 +512,45 @@ App exchanges code (server-side secret)
 Adapter links account → JWT cookie
 ```
 
-**State** is a random value your app sets before the redirect and checks on the way back, so an attacker cannot inject a foreign code from another tab. Confidential server apps still use the client secret; PKCE is the parallel guard for public clients.
+**State** is a random value your app sets before the redirect and checks on the way back, so an attacker cannot inject a foreign code from another tab. Confidential server apps still use the client secret, and PKCE is the parallel guard for public clients.
 
-Magic links sit between passwords and full OAuth. You email a one-time URL; the click proves inbox control. No password database, still need solid token expiry and "link already used" rules.
+Magic links sit between passwords and full OAuth. You email a one-time URL, and the click proves that the user controls the inbox. You keep no password database, and you still need solid token expiry and a rule for "link already used."
 
-if Google is down for two hours, can password or magic link still save a highlight?
+Ask yourself whether password or magic link can still save a highlight if Google is down for two hours.
 
 ## Three login methods on one product
 
-This site ships three paths on [/login](/login) so you can compare them as a PM and as an engineer: password, magic link, and Google OAuth. Anyone can read a free lesson without an account. Signing in unlocks **highlights** and **comments**. Claps still use anonymous `ap_vid` ([APIs](/learn/engineering/apis)).
+This site ships three paths on [/login](/login), so you can compare them as a PM and as an engineer: password, magic link, and Google OAuth. Anyone can read a free lesson without an account. Signing in unlocks highlights and comments, and claps still use anonymous `ap_vid` ([APIs](/learn/engineering/apis)).
 
-Shared outcome after every successful method: Auth.js issues a **JWT session** in an HttpOnly cookie. The JWT carries `sub` (user id), `role`, and `sessionVersion`. Bumping `sessionVersion` on the user row invalidates outstanding JWTs (Sign out everywhere on [/account](/account)).
+After any successful method, Auth.js issues a **JWT session** in an HttpOnly cookie. The JWT carries `sub` (the user id), `role`, and `sessionVersion`. Bumping `sessionVersion` on the user row invalidates outstanding JWTs, and that is what Sign out everywhere does on [/account](/account).
 
-| Method | User does | Server proves | Needs env |
+| Method | What the user does | What the server checks | Environment variables needed |
 |---|---|---|---|
-| Email + password | Types email + password | bcrypt compare to `passwordHash` | `AUTH_SECRET` (+ embedded DB or `DATABASE_URL`) |
-| Magic link | Types email, clicks link in inbox | One-time verification token (Resend email) | `AUTH_RESEND_KEY` / `RESEND_API_KEY` |
-| Google | Clicks Continue with Google | OAuth authorization code + token exchange | `AUTH_GOOGLE_ID` + `AUTH_GOOGLE_SECRET` |
+| Email and password | Types an email and a password. | Compares the password with the stored `passwordHash` using bcrypt. | `AUTH_SECRET`, plus the embedded database or `DATABASE_URL`. |
+| Magic link | Types an email and clicks the link that arrives in the inbox. | Consumes a one-time verification token that arrived by Resend email. | `AUTH_RESEND_KEY` or `RESEND_API_KEY`. |
+| Google | Clicks Continue with Google. | Runs the OAuth authorization code exchange and token exchange. | `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. |
 
-If a Google or Resend key is missing, that button stays hidden and the page says so. Password signup always works on localhost (in-memory PGlite when `DATABASE_URL` is unset; data resets when the Next process restarts).
+If a Google or Resend key is missing, that button stays hidden and the page says so. Password signup always works on localhost, using an in-memory PGlite database when `DATABASE_URL` is unset, and that data resets when the Next process restarts.
 
 ### Email and password flow
 
-For instance, take a reader who wants highlights on their laptop and phone without linking Google.
+Take a reader who wants highlights on both their laptop and their phone without linking Google.
 
-**bcrypt** is a **slow password hash**: the server stores a scrambled form of the password, never the password itself. Unlike encryption, you cannot reverse the hash to recover the password. Slow on purpose so guessing millions of passwords is expensive. A **salt** (random per password) is mixed in so two users with the same password do not get the same stored string.
+The server never stores that reader's password. It stores a scrambled form of it using **bcrypt**, a slow password hash. Unlike encryption, you cannot reverse a hash to recover the password. The slowness is deliberate, because it makes guessing millions of passwords expensive. A **salt**, which is a random string generated per password and mixed in, makes sure two users with the same password do not end up with the same stored string.
 
-| Place | What happens |
+| Place | What happens there |
 |---|---|
-| Browser | Sends the password once over HTTPS on register / sign-in |
-| Server (`bcryptjs` here, cost 12) | Hashes on register; `bcrypt.compare` on sign-in |
-| Database `passwordHash` column | Stores the hash, never the clear password |
+| Browser | Sends the password once over HTTPS on register and on sign-in. |
+| Server (`bcryptjs` here, cost 12) | Hashes the password on register and runs `bcrypt.compare` on sign-in. |
+| Database `passwordHash` column | Stores the hash and never the clear password. |
 
-Fast hashes like SHA-256 alone are wrong for passwords, because attackers can try huge lists quickly against a stolen table. Use a slow password hash such as bcrypt, and never log the password field.
+A fast hash such as SHA-256 alone is the wrong choice for passwords, because attackers can try huge lists against a stolen table in very little time. Use a slow password hash such as bcrypt, and never log the password field.
 
-1. **Register** on `/login`: email + password (min 8). Server bcrypt-hashes (cost 12), inserts `user`, sets `role` from `ADMIN_EMAILS` if matched.
-2. **Sign in**: `authorize` loads the row, `bcrypt.compare`, returns user claims into the JWT.
-3. Later **change password** on `/account`: verify current hash (if any), write new hash, bump `sessionVersion`.
+The flow has three steps:
+
+1. On `/login`, a new user registers with an email and a password of at least 8 characters. The server bcrypt-hashes the password at cost 12, inserts the `user` row, and sets `role` from `ADMIN_EMAILS` when the email matches.
+2. On sign-in, `authorize` loads the row, runs `bcrypt.compare`, and returns the user claims into the JWT.
+3. Later, when the user changes the password on `/account`, the server verifies the current hash if one exists, writes the new hash, and bumps `sessionVersion`.
 
 ```text
 Browser POST credentials
@@ -567,8 +566,8 @@ Browser POST credentials
 <ProductDecision title="Email and password">
 
 - **Prefer when:** you need offline-friendly login and users already expect passwords.
+- **Cost:** credential stuffing attacks, reset flows, and "I forgot" tickets. Rate-limit login POSTs.
 
-- **Cost:** stuffing attacks, reset flows, "I forgot" tickets. Rate-limit login POSTs.
 </ProductDecision>
 </ProductDecisions>
 
@@ -576,13 +575,13 @@ Browser POST credentials
 
 ### Magic link (passwordless) flow
 
-A magic link is a one-time URL emailed to the inbox. When Jordan clicks it, the server treats inbox access as proof of identity for that path, so this flow does not store a password hash for him.
+A magic link is a one-time URL sent to the user's inbox. After Jordan clicks it, the server treats control of that inbox as proof of identity, so this flow stores no password hash for him.
 
-**TTL** (time-to-live) is how long the link stays valid. Short TTL (minutes, not days) means a leaked email sitting in a shared inbox goes stale fast.
+The link has a **TTL** (time-to-live), which is how long it stays valid. A short TTL, measured in minutes and not days, means a leaked email sitting in a shared inbox goes stale fast.
 
-1. User enters email → Auth.js **Resend** provider stores a row in `verificationToken` and emails a one-time URL.
-2. User lands on `/login/check-email`, then clicks the link.
-3. Server consumes the token (single use, short TTL), creates or finds the user, sets the session JWT.
+1. The user enters an email, and the Auth.js **Resend** provider stores a row in `verificationToken` and emails a one-time URL.
+2. The user lands on `/login/check-email` and then clicks the link.
+3. The server consumes the token, which is single-use with a short TTL, creates or finds the user, and sets the session JWT.
 
 ```text
 Email in → verificationToken row → Resend API → inbox
@@ -593,9 +592,9 @@ Click link → consume token → JWT cookie → app
 
 <ProductDecision title="Magic link">
 
-- **Prefer when:** you need zero password store and the audience checks email on a schedule you can trust.
+- **Prefer when:** you want no password store and the audience checks email on a schedule you can trust.
+- **Cost:** spam folders, delayed mail, and the bill and deliverability work that come with Resend or a similar service.
 
-- **Cost:** spam folders, delayed mail, Resend (or similar) bill and deliverability.
 </ProductDecision>
 </ProductDecisions>
 
@@ -603,22 +602,22 @@ Click link → consume token → JWT cookie → app
 
 ### Google (OAuth / OIDC) flow
 
-1. User clicks Continue with Google.
-2. Browser redirects to Google; user consents.
-3. Google redirects to `/api/auth/callback/google` with a **code** and **state**.
-4. Server checks `state`, then exchanges the code for tokens with the client secret (browser never sees the secret).
-5. Adapter upserts `account` + `user` (email linking allowed when configured).
-6. Same JWT session cookie as password; redirect to `callbackUrl`.
+1. The user clicks Continue with Google.
+2. The browser redirects to Google, and the user consents.
+3. Google redirects to `/api/auth/callback/google` with a **code** and a **state**.
+4. The server checks `state`, then exchanges the code for tokens with the client secret. The browser never sees the secret.
+5. The adapter upserts the `account` and `user` rows, and email linking is allowed when configured.
+6. The same JWT session cookie as the password flow is set, and the user is redirected to `callbackUrl`.
 
-You never see the user's Google password. You depend on Google's uptime and consent copy your lawyers approve. The specimen walkthrough later shows the Network rows you can screenshot and the server `/token` hop you must teach as a code block (it never appears in the browser Network tab).
+You never see the user's Google password. In exchange you depend on Google's uptime and on consent copy your lawyers approve. The specimen walkthrough later shows the Network rows you can screenshot, and it teaches the server's `/token` hop as a code block, because that hop never appears in the browser Network tab.
 
 <ProductDecisions>
 
 <ProductDecision title="Google OAuth">
 
 - **Prefer when:** the audience already has Google accounts and you want one-tap sign-in.
+- **Cost:** console setup, redirect URI mistakes, and account-linking edge cases, such as the same email on a password account and a Google account.
 
-- **Cost:** console setup, redirect URI mistakes, account-linking edge cases (same email, password account plus Google).
 </ProductDecision>
 </ProductDecisions>
 
@@ -626,172 +625,172 @@ You never see the user's Google password. You depend on Google's uptime and cons
 
 <TechDepth>
 
-**Why JWT sessions here.** Auth.js Credentials require JWT session strategy (not database session rows). OAuth and magic link still use the Drizzle adapter for `user` / `account` / `verificationToken`. Opaque DB sessions remain the right teaching contrast: deleting a `session` row revokes that device on the next request; JWT revoke needs `sessionVersion` or a denylist.
+**Why JWT sessions here.** Auth.js Credentials require the JWT session strategy, so sessions are not database rows. OAuth and magic link still use the Drizzle adapter for `user`, `account`, and `verificationToken`. Opaque database sessions remain the useful comparison: deleting a `session` row revokes that device on the next request, while revoking a JWT needs `sessionVersion` or a denylist.
 
-**Password hashing.** bcrypt (or argon2id) is slow on purpose. Never MD5/SHA for passwords. Never log the password field.
+**Password hashing.** bcrypt (or argon2id) is slow on purpose. Never use MD5 or SHA for passwords, and never log the password field.
 
-**Account linking.** `allowDangerousEmailAccountLinking` merges Google and password users with the same verified email. Safer products verify email before link; we accept the teaching trade-off and document it.
+**Account linking.** `allowDangerousEmailAccountLinking` merges Google and password users who share the same verified email. Safer products verify the email before linking. This site accepts the teaching trade-off and documents it.
 
-**Refresh vs access tokens (API / mobile).** Short-lived **access token** for API calls; longer **refresh token** kept in secure storage to mint new access tokens. Steal refresh → long pain unless you rotate and revoke. Browser session JWTs on this site are a different shape: one cookie, `sessionVersion` for global revoke.
+**Refresh vs access tokens (API and mobile).** A short-lived access token authorizes API calls, and a longer-lived refresh token in secure storage mints new access tokens. A stolen refresh token causes long pain unless you rotate and revoke. Browser session JWTs on this site have a different shape: one cookie, with `sessionVersion` for global revoke.
 
-**MFA / 2FA.** Second factor (TOTP app, WebAuthn/passkey, SMS as last resort). Decide which roles require it (admins, refunds). SMS is phishable; prefer TOTP or passkeys for high value.
+**MFA and 2FA.** A second factor can be a TOTP app, a WebAuthn passkey, or SMS as a last resort. Decide which roles require it, such as admins and refunds. SMS is phishable, so prefer TOTP or passkeys for high-value accounts.
 
-**Passkeys / WebAuthn.** Passkeys are public-key credentials bound to a device or platform. They resist phishing and feel fast on modern devices, but you still need a recovery path (magic link or IdP) for lost devices.
+**Passkeys and WebAuthn.** Passkeys are public-key credentials bound to a device or platform. They resist phishing and feel fast on modern devices, and you still need a recovery path, such as magic link or an IdP, for lost devices.
 
 </TechDepth>
 
 ## Cryptography eng must know (auth edition)
 
-You do not invent ciphers. You must know which tool fits which job. Each row below is a different job; mixing them is how teams store passwords with the wrong hash or treat TLS as "we encrypted the database."
+Engineers do not invent ciphers, and they do need to know which tool fits which job. Teams that mix the jobs end up storing passwords with the wrong hash or treating TLS as "we encrypted the database." Each row below is a separate job.
 
-| Job | What it is | Where it lives on this product |
+| Job | The tool | Where it lives on this product |
 |---|---|---|
-| Encrypt the wire | **TLS** tunnel on HTTPS | Host / CDN edge terminates; not your route handler |
-| Store passwords | **bcrypt** / **argon2id** (slow hash + salt) | Server hashes; DB stores `passwordHash`. This site: bcrypt cost 12 |
-| Sign / encrypt session cookies | Shared secret Auth.js calls **`AUTH_SECRET`** (HMAC / JWE) | Server env var (secret store in deploy); never the browser. Rotate = everyone re-signs in |
-| One-time links | High-entropy random token, short TTL, single use | `verificationToken` row + email |
-| API keys | Long random secret, show once, store hash | Partner vault / env, not the browser |
-| CSRF defense | SameSite cookie flags + synchronizer tokens | Auth.js CSRF on `/api/auth/*` |
-| Fingerprints | **SHA-256** of bodies / ETags | Integrity of content, **not** password storage |
+| Encrypt the wire | The TLS tunnel behind HTTPS. | The host or CDN edge terminates it, and your route handler never touches it. |
+| Store passwords | bcrypt or argon2id, which are slow hashes with a salt. | The server hashes, and the database stores `passwordHash`. This site uses bcrypt at cost 12. |
+| Sign and encrypt session cookies | A shared secret that Auth.js calls `AUTH_SECRET`, used with HMAC and JWE. | A server environment variable, backed by a secret store in deploy, and never the browser. Rotating it makes everyone sign in again. |
+| One-time links | A high-entropy random token with a short TTL that works once. | A `verificationToken` row plus an email. |
+| API keys | A long random secret that you show once and store only as a hash. | A partner vault or environment variable, and never the browser. |
+| CSRF defense | SameSite cookie flags plus synchronizer tokens. | Auth.js CSRF checks on `/api/auth/*`. |
+| Fingerprints | SHA-256 of bodies and ETags. | Content integrity checks. Never use it for password storage. |
 
-**Salt** is a per-password random string mixed into the hash so two users with `Password1!` do not share a hash. **Pepper** is an optional app-wide secret mixed in (rotate with a written drill).
+A **salt** is a per-password random string mixed into the hash, so two users who both choose `Password1!` do not share a hash. A **pepper** is an optional app-wide secret mixed in as well, and you rotate it with a written drill.
 
-**JWKS** (JSON Web Key Set) is the IdP's published public keys. Your app downloads them to verify that Google signed an ID token, without calling Google on every request. Still validate `aud`, `iss`, and `exp`.
+**JWKS** (JSON Web Key Set) is the set of public keys an IdP publishes. Your app downloads them to verify that Google signed an ID token, so it does not need to call Google on every request. You still validate `aud`, `iss`, and `exp`.
 
-where do we store `AUTH_SECRET` and client secrets, and what is the rotation drill if one leaks?
+Write down where `AUTH_SECRET` and the client secrets are stored, and what the rotation drill is if one leaks.
 
 ## Libraries on this specimen (and the usual suspects)
 
 | Layer | This repo | Common alternatives |
 |---|---|---|
-| Auth orchestration | **Auth.js (NextAuth v5)** | Passport, Lucia, Better Auth, Clerk SDK |
-| Password hash | **bcryptjs** | argon2, scrypt |
-| ORM / adapter | **Drizzle** + `@auth/drizzle-adapter` | Prisma adapter, raw SQL |
-| DB | **Postgres** or embedded **PGlite** | Neon, Supabase, RDS |
-| Email (magic link) | **Resend** provider | Postmark, SendGrid, SES |
-| OAuth apps | Google env client | Apple, Microsoft, Slack, GitHub |
+| Auth orchestration | Auth.js (NextAuth v5) | Passport, Lucia, Better Auth, Clerk SDK |
+| Password hash | bcryptjs | argon2, scrypt |
+| ORM and adapter | Drizzle plus `@auth/drizzle-adapter` | Prisma adapter, raw SQL |
+| Database | Postgres or embedded PGlite | Neon, Supabase, RDS |
+| Email (magic link) | Resend provider | Postmark, SendGrid, SES |
+| OAuth apps | Google environment client | Apple, Microsoft, Slack, GitHub |
 | JWT helpers (ecosystem) | Auth.js internals (`jose`) | `jsonwebtoken` (older) |
 
-Eng owns dependency CVEs and major-version upgrades. The PM owns “we still support Google login if Auth.js major-bumps.”
+Engineering owns dependency vulnerabilities (CVEs) and major-version upgrades. The PM owns the promise "we still support Google login if Auth.js ships a major version bump."
 
 ## Threats the PM decides
 
-Write the abuse scoreboard before launch.
+Write the abuse scoreboard before launch. Each row names a threat, shows a scene for it, and lists the decisions the team owns.
 
 | Threat | Plain scene | What you decide |
 |---|---|---|
-| **Credential stuffing** | Stolen email/password lists tried on your login | Rate limits, breach password checks, MFA for high-value accounts |
-| **Session theft** | An XSS script reads a non-HttpOnly cookie, or a stolen laptop stays logged in | HttpOnly + CSP; short sessions for admin tools; revoke-all |
-| **CSRF** | Evil page triggers a POST using the victim's cookies | SameSite; CSRF tokens on state-changing forms |
-| **Open redirect after login** | Phishing sends users through your login to a lookalike | Allowlist return URLs |
-| **Over-broad tokens** | Partner key can delete all tenants | Scoped keys; least privilege roles |
-| **Clear-text secrets in git** | Key in a screenshot or `.env` committed | Secret scanning; rotation drill |
-| **IdP outage** | Google login is the only path | At least one recovery method (password or magic link) |
+| Credential stuffing | An attacker tries stolen email and password lists against your login. | Rate limits, breach password checks, and MFA for high-value accounts. |
+| Session theft | An XSS script reads a cookie that lacks HttpOnly, or a stolen laptop stays logged in. | HttpOnly and CSP, short sessions for admin tools, and a revoke-all path. |
+| CSRF | An evil page triggers a POST that rides the victim's cookies. | SameSite cookies and CSRF tokens on state-changing forms. |
+| Open redirect after login | A phishing email sends users through your login and on to a lookalike site. | An allowlist of return URLs. |
+| Over-broad tokens | A partner key can delete every tenant. | Scoped keys and least-privilege roles. |
+| Clear-text secrets in git | A key shows up in a screenshot or a committed `.env`. | Secret scanning and a rotation drill. |
+| IdP outage | Google login is the only way in. | At least one recovery method, such as password or magic link. |
 
-For instance, take Cloudflare's public postmortems on leaked tokens and customer impact. The pattern is the same every time: a secret escaped, blast radius was too wide, rotation was slow. The PM owns blast radius and rotation time as product requirements.
+Cloudflare's public postmortems on leaked tokens and customer impact show the same pattern each time: a secret escaped, the blast radius was too wide, and rotation was slow. The PM owns blast radius and rotation time as product requirements.
 
-how fast can we revoke a session or key after support confirms theft?
+After support confirms theft, how fast can the team revoke a session or a key?
 
 ## Operating identity
 
-Login that ships once and never gets a runbook is how takeovers become brand stories. Treat identity like the API promise: version it, watch it, revoke it.
+A login that ships once and never gets a runbook is how takeovers become brand stories. Treat identity like the API promise: version it, watch it, and revoke it.
 
-| Signal | Why it matters |
+| Signal | Why a PM watches it |
 |---|---|
-| Login success / failure rate | Spike in failures → outage or stuffing |
-| Magic-link send vs click | Deliverability and spam-folder friction |
-| OAuth callback errors | Redirect URI typos after a domain change |
-| 401 / 403 rates on highlight & comment APIs | AuthZ bugs or client bugs |
-| Cert days-to-expiry | Checkout interstitial risk |
-| Time to revoke after reported theft | Blast-radius scoreboard |
+| Login success and failure rate | A spike in failures points to an outage or a stuffing attack. |
+| Magic-link sends versus clicks | A gap between the two shows deliverability and spam-folder friction. |
+| OAuth callback errors | They often come from redirect URI typos after a domain change. |
+| 401 and 403 rates on the highlight and comment APIs | A jump suggests an authorization bug or a client bug. |
+| Certificate days to expiry | A low number predicts a warning page on checkout. |
+| Time to revoke after a reported theft | It is the number on the blast-radius scoreboard. |
 
-**Revoke paths you owe support.** Support needs a clear path to sign out this device, sign out everywhere (`sessionVersion`), rotate `AUTH_SECRET` on a schedule (that forces re-login), rotate OAuth client secrets in the IdP console, and disable a compromised user row.
+Support needs clear revoke paths. It must be able to sign out one device, sign out everywhere through `sessionVersion`, rotate `AUTH_SECRET` on a schedule (which forces everyone to log in again), rotate OAuth client secrets in the IdP console, and disable a compromised user row.
 
-**Recovery.** Password reset or magic link must land outside spam in your top markets. Admin tools that can unlock an account need their own MFA and audit log.
+Recovery needs the same care. A password reset or magic link must land outside the spam folder in your top markets, and admin tools that can unlock an account need their own MFA and an audit log.
 
 <ProductDecisions>
 
 <ProductDecision title="Session length and revoke">
 
-- **Prefer short sessions + revoke-all for admin / money roles** when blast radius is high.
-- **Avoid infinite sessions "for conversion"** when you cannot name the revoke path.
+- **Prefer short sessions plus revoke-all for admin and money roles when:** blast radius is high.
+- **Avoid infinite sessions "for conversion" when:** you cannot name the revoke path.
 
 </ProductDecision>
 </ProductDecisions>
 
 ## Testing the identity surface
 
-Same testing ladder as [APIs](/learn/engineering/apis), aimed at auth.
+The testing ladder matches the one in [APIs](/learn/engineering/apis) and aims at auth.
 
 | Kind | What you prove for identity |
 |---|---|
-| Unit | bcrypt compare rejects wrong password; AuthZ helper returns false for stranger delete |
-| Integration | Register → session cookie → `POST /api/highlights` → **201** |
-| Contract | OpenAPI (when present) documents 401/403 bodies; partners see the same codes |
-| E2E | Browser: login, save highlight, logout, highlight fails |
-| Abuse / load | Login and magic-link endpoints stay bounded under stuffing |
+| Unit | bcrypt compare rejects a wrong password, and the authorization helper returns false when a stranger tries to delete. |
+| Integration | Register, receive a session cookie, then `POST /api/highlights` returns 201. |
+| Contract | OpenAPI, when present, documents the 401 and 403 bodies so partners see the same codes. |
+| E2E | In a browser, log in, save a highlight, log out, and confirm the highlight save now fails. |
+| Abuse and load | The login and magic-link endpoints stay bounded under a stuffing attack. |
 
-Require at least these checks: happy path for each enabled provider, 401 on logged-out write, 403 on stranger delete, open-redirect allowlist, and "session still invalid after Sign out everywhere."
+Require at least these checks: a happy path for each enabled provider, a 401 on a logged-out write, a 403 on a stranger's delete, the open-redirect allowlist, and "session still invalid after Sign out everywhere."
 
 ## Eng checklist before you ship auth
 
-Bring this checklist to the review and assign an owner for every line.
+Bring this checklist to the review and assign an owner to every line.
 
-- Redirect URI allowlist matches prod + preview hosts character-for-character (OAuth breaks on one typo).
-- `AUTH_SECRET` ≥ 32 bytes random; never committed; rotation plan written.
-- Passwords: bcrypt/argon2; min length; breach-list check if you can staff it.
-- Cookies: `HttpOnly`, `Secure` in prod, `SameSite` chosen on purpose.
-- Sessions: expiry, idle timeout for admin, revoke-all path.
-- 401 vs 403 consistent; never 200 + soft error for authz.
-- Rate-limit login, magic-link send, and password reset.
-- Email deliverability tested (magic link / reset land outside spam).
-- Account linking rules documented (same email, two providers).
-- Logs: request id yes; password/token no.
-- MFA policy for admin and money paths.
-- Enterprise path: OIDC/SAML + SCIM named if B2B SSO is on the roadmap.
-- Threat model: XSS (script on your origin) → cookie theft, CSRF (evil page rides cookies), open redirect, stuffing, leaked env, IdP outage.
+- The redirect URI allowlist matches production and preview hosts character for character, because OAuth breaks on a single typo.
+- `AUTH_SECRET` is at least 32 random bytes, never committed, with a written rotation plan.
+- Passwords use bcrypt or argon2 with a minimum length, plus a breach-list check if you can staff it.
+- Cookies carry `HttpOnly`, carry `Secure` in production, and use a `SameSite` value chosen on purpose.
+- Sessions have an expiry, an idle timeout for admin, and a revoke-all path.
+- Status codes stay consistent: 401 for unknown callers, 403 for forbidden actions, and never a 200 with a soft error for authorization.
+- Login, magic-link send, and password reset are rate-limited.
+- Email deliverability is tested, so magic links and resets land outside spam.
+- Account-linking rules are documented for the case of the same email on two providers.
+- Logs include a request id and exclude passwords and tokens.
+- An MFA policy covers admin and money paths.
+- The enterprise path names OIDC or SAML plus SCIM when B2B SSO is on the roadmap.
+- The threat model covers XSS (a script on your origin) leading to cookie theft, CSRF (an evil page riding cookies), open redirect, stuffing, leaked environment files, and IdP outage.
 
 ## Specimen walkthrough with real values
 
-Anyone can read a free lesson without an account. Signing in unlocks **highlights** and **comments**. Claps stay anonymous through `ap_vid`. Below is a captured localhost run for one fake person: cookie, encrypted token, and follow-on API calls with real ids.
+Anyone can read a free lesson without an account. Signing in unlocks highlights and comments, and claps stay anonymous through `ap_vid`. This section uses a captured localhost run for one fake person and shows the cookie, the encrypted token, and the follow-on API calls with real ids.
 
 ### Fake user for this classroom
 
 | Field | Specimen value |
 |---|---|
-| Name | Jordan Spec |
+| Name | Jordan |
 | Email | `jordan.spec@example.com` |
 | Password | `ShoreCanvas-Spec-2026!` |
 | User id (`sub`) | `e53096c4-2aa7-4746-85e4-9a31d3e2d231` |
 | Role | `user` |
 | `sessionVersion` | `0` at issue |
 
-Open [/login](/login). Password signup always works. Magic link needs `AUTH_RESEND_KEY`. Google needs `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. Missing keys hide those buttons; the page says so.
+Open [/login](/login). Password signup always works. Magic link needs `AUTH_RESEND_KEY`, and Google needs `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. A missing key hides its button, and the page says so.
 
 <AuthLoginPageFigure />
 
 ### Password path (captured end to end)
 
-Click **Create an account**, fill Jordan's fields, submit.
+Click Create an account, fill in Jordan's fields, and submit.
 
 <AuthRegisterFilledFigure />
 
-The server bcrypt-hashes the password (cost 12), inserts the user row, then Auth.js Credentials signs Jordan in. Browser lands on [/account](/account).
+The server bcrypt-hashes the password at cost 12 and inserts the user row, and then Auth.js Credentials signs Jordan in. The browser lands on [/account](/account).
 
 <AuthAccountAfterPasswordFigure />
 
-Network for that sign-in (same shape on every password login):
+The Network tab shows four steps for that sign-in, and every password login has the same shape:
 
-1. `GET /api/auth/csrf` → **200** (synchronizer token for the form; the CSRF defense from earlier).
-2. `POST /api/auth/callback/credentials` with email, password, and csrf → **302** to `/account`.
-3. Response sets `authjs.session-token` (HttpOnly, SameSite=Lax, Path=/).
-4. Client later calls `GET /api/auth/session` → **200** with Jordan's safe JSON.
+1. `GET /api/auth/csrf` returns 200 with the synchronizer token for the form, which is the CSRF defense from earlier.
+2. `POST /api/auth/callback/credentials` carries the email, password, and csrf token, and returns a 302 redirect to `/account`.
+3. The response sets `authjs.session-token` with HttpOnly, SameSite=Lax, and Path=/.
+4. The client later calls `GET /api/auth/session` and gets a 200 with Jordan's safe JSON.
 
 <AuthNetworkFlowFigure />
 
 ### Session cookie in the browser
 
-DevTools → Application → Cookies → `localhost:3000`. Look for `authjs.session-token`.
+In DevTools, open Application then Cookies then `localhost:3000`, and look for `authjs.session-token`.
 
 | Cookie field | Captured value |
 |---|---|
@@ -801,11 +800,11 @@ DevTools → Application → Cookies → `localhost:3000`. Look for `authjs.sess
 | Expires | `2026-10-15T00:40:40.000Z` (14-day `maxAge`) |
 | Value length | 563 bytes |
 | HttpOnly | true |
-| Secure | false on localhost HTTP; production HTTPS sets Secure |
+| Secure | false on localhost HTTP, and production HTTPS sets Secure |
 | SameSite | Lax |
-| `document.cookie` | empty string (JS cannot read HttpOnly) |
+| `document.cookie` | An empty string, because JavaScript cannot read an HttpOnly cookie. |
 
-Value preview (truncated):
+A truncated preview of the value:
 
 ```text
 eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2Q0JDLUhTNTEyIiwia2lkIjoiaXNVUFRYMWdOVl8yOGpIWTkzdEMwZll4SW5vX3Rp…R62138q2nhfV6RlUTFa3glQ0
@@ -813,13 +812,13 @@ eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2Q0JDLUhTNTEyIiwia2lkIjoiaXNVUFRYMWdOVl8yOGpIWTkz
 
 <AuthCookiePanelFigure />
 
-Every later same-site request to this origin sends that cookie. The browser attaches it; your React code never copies it into `localStorage`.
+Every later same-site request to this origin sends that cookie. The browser attaches it, and your React code never copies it into `localStorage`.
 
 ### What is inside the token
 
-Auth.js does **not** put a readable JWT in the cookie. The wire format is the JWE taught earlier: encrypted with `AUTH_SECRET`, algorithm `dir` + `A256CBC-HS512`. Base64-decode only the first segment and you get the protected header. The claims appear only after the server decrypts.
+Auth.js does not put a readable JWT in the cookie. The wire format is the JWE described earlier, encrypted with `AUTH_SECRET` using the algorithm `dir` plus `A256CBC-HS512`. If you Base64-decode only the first segment, you get the protected header, and the claims appear only after the server decrypts.
 
-Protected header from Jordan's cookie:
+The protected header from Jordan's cookie:
 
 ```json
 {
@@ -829,11 +828,11 @@ Protected header from Jordan's cookie:
 }
 ```
 
-Decrypted payload (teaching decrypt; not visible in DevTools):
+The decrypted payload, produced as a teaching decrypt and not visible in DevTools:
 
 ```json
 {
-  "name": "Jordan Spec",
+  "name": "Jordan",
   "email": "jordan.spec@example.com",
   "picture": null,
   "sub": "e53096c4-2aa7-4746-85e4-9a31d3e2d231",
@@ -847,22 +846,22 @@ Decrypted payload (teaching decrypt; not visible in DevTools):
 
 | Claim | Meaning for Jordan |
 |---|---|
-| `sub` | Stable user id in Postgres / PGlite |
-| `role` | AuthZ hint (`user` or `admin`) |
-| `sessionVersion` | Bump on the user row → cookie invalid on next refresh |
-| `iat` / `exp` | Issued `2026-10-01T00:40:40Z`, expires `2026-10-15T00:40:40Z` |
-| `jti` | Unique token id for this issue |
+| `sub` | The stable user id in Postgres or PGlite. |
+| `role` | A hint for authorization, either `user` or `admin`. |
+| `sessionVersion` | When someone bumps this number on the user row, the cookie becomes invalid on the next refresh. |
+| `iat` and `exp` | Issued at `2026-10-01T00:40:40Z` and expires at `2026-10-15T00:40:40Z`. |
+| `jti` | A unique id for this issued token. |
 
 <AuthJwtClaimsFigure />
 
 ### What the client is allowed to see
 
-`GET /api/auth/session` decrypts the cookie server-side and returns a thinner object. Jordan's capture:
+`GET /api/auth/session` decrypts the cookie on the server and returns a thinner object. This is Jordan's capture:
 
 ```json
 {
   "user": {
-    "name": "Jordan Spec",
+    "name": "Jordan",
     "email": "jordan.spec@example.com",
     "image": null,
     "id": "e53096c4-2aa7-4746-85e4-9a31d3e2d231",
@@ -872,13 +871,13 @@ Decrypted payload (teaching decrypt; not visible in DevTools):
 }
 ```
 
-`sessionVersion` stays inside the encrypted cookie. The session helper only needs id + role for UI and AuthZ.
+`sessionVersion` stays inside the encrypted cookie, because the session helper only needs the id and role for the UI and for authorization.
 
 <AuthSessionApiFigure />
 
 ### Follow-on request: save a highlight
 
-Without the cookie:
+First, the request without the cookie:
 
 ```bash
 curl -sS -D - -X POST 'http://localhost:3000/api/highlights' \
@@ -900,7 +899,7 @@ HTTP/1.1 401 Unauthorized
 }
 ```
 
-With Jordan's session cookie on the same POST:
+Next, the same POST with Jordan's session cookie:
 
 ```http
 HTTP/1.1 201 Created
@@ -918,32 +917,30 @@ HTTP/1.1 201 Created
 }
 ```
 
-AuthN succeeded (`userId` matches `sub`). AuthZ for delete still checks owner (or admin) on `DELETE /api/comments/:id` → **403** for a stranger.
+Authentication succeeded, because `userId` matches `sub`. Authorization for deletes still checks the owner (or an admin) on `DELETE /api/comments/:id`, which returns a 403 for a stranger.
 
 ### Magic link and OAuth: different proofs, same cookie
 
-Password is the path we captured above end to end. Magic link and OAuth change only the **proof** before Auth.js writes the same `authjs.session-token`.
+The password path above is captured end to end. Magic link and OAuth change only the proof that comes before Auth.js writes the same `authjs.session-token`.
 
 <AuthMethodDiffsFigure />
 
 | Method | What differs | What stays the same |
 |---|---|---|
-| Password | `POST …/callback/credentials` + bcrypt | JWE session cookie |
-| Magic link | Email one-time URL; consume `verificationToken` | Same cookie name and claims shape |
-| Google | Redirect to Google; exchange `code` on server | Same cookie; adapter upserts `account` |
+| Password | `POST …/callback/credentials` plus a bcrypt check. | The JWE session cookie. |
+| Magic link | An emailed one-time URL, and the server consumes a `verificationToken`. | The same cookie name and the same claims shape. |
+| Google | A redirect to Google, and the server exchanges the `code`. | The same cookie, and the adapter upserts `account`. |
 
-**Magic link.** User submits email → Auth.js Resend provider stores a `verificationToken` row and sends a link like `http://localhost:3000/api/auth/callback/resend?token=…&email=…`. UI parks on [/login/check-email](/login/check-email). Click consumes the token once; then Set-Cookie as above.
+For a magic link, the user submits an email, and the Auth.js Resend provider stores a `verificationToken` row and sends a link like `http://localhost:3000/api/auth/callback/resend?token=…&email=…`. The UI parks on [/login/check-email](/login/check-email). The click consumes the token once, and then the response sets the cookie as shown above.
 
 <AuthCheckEmailFigure />
 
-**Google (what you can see in DevTools, and what you cannot).**
+For Google, some steps show up in DevTools and others never do. Use a throwaway Google account for classroom captures, and never paste a real personal inbox, a full `code`, or `AUTH_GOOGLE_SECRET` into slides or the lesson. The `client_id` appears in the browser URL, which is normal for OAuth, while the client secret never does.
 
-Use a throwaway Google account for classroom captures. Do **not** paste a real personal inbox, full `code`, or `AUTH_GOOGLE_SECRET` into slides or the lesson. The `client_id` appears in the browser URL (that is normal for OAuth); the **client secret** never does.
+The browser Network tab shows these steps after Continue with Google:
 
-What the **browser Network tab** shows after Continue with Google:
-
-1. `GET /api/auth/signin/google` (or the Auth.js sign-in POST that starts Google) → **302**.
-2. `Location` is Google's authorize URL. Shape (values redacted):
+1. `GET /api/auth/signin/google`, or the Auth.js sign-in POST that starts Google, returns a 302.
+2. The `Location` header holds Google's authorize URL. Its shape, with values redacted, looks like this:
 
 ```http
 HTTP/1.1 302 Found
@@ -955,9 +952,9 @@ Location: https://accounts.google.com/o/oauth2/v2/auth
   &state=a1b2c3d4e5f6…
 ```
 
-`state` is the random value from earlier: your app set it before the redirect and will check it on the way back so another tab cannot inject a foreign `code`.
+`state` is the random value described earlier. Your app set it before the redirect and checks it on the way back, so another tab cannot inject a foreign `code`.
 
-3. Jordan consents on Google's page (password stays with Google; your app never sees it).
+3. Jordan consents on Google's page. The password stays with Google, and your app never sees it.
 4. Google redirects back:
 
 ```http
@@ -965,7 +962,7 @@ GET /api/auth/callback/google?code=4/0AXxxREDACTED&state=a1b2c3d4e5f6… HTTP/1.
 Host: localhost:3000
 ```
 
-5. Callback response sets the **same** session cookie as password, then **302** into the product:
+5. The callback response sets the same session cookie as the password flow and then sends a 302 into the product:
 
 ```http
 HTTP/1.1 302 Found
@@ -973,9 +970,9 @@ Set-Cookie: authjs.session-token=eyJhbGciOiJkaXIiLCJlbmMiOi…; Path=/; HttpOnly
 Location: /account
 ```
 
-6. `GET /api/auth/session` → **200** with safe JSON (name, email, `sub`, `role`). Claims shape matches the password specimen; the email is whatever Google returned.
+6. `GET /api/auth/session` returns a 200 with safe JSON that holds the name, email, `sub`, and `role`. The claims shape matches the password specimen, and the email is whatever Google returned.
 
-What Network **does not** show: the **code → token exchange**. That POST goes from **your Next server** to Google with `client_secret`. The browser only delivered the short-lived `code`. Sketch of the server hop (never paste a real secret):
+The Network tab does not show the code-to-token exchange. That POST goes from your Next server to Google with the `client_secret`, and the browser only delivered the short-lived `code`. This sketch shows the server hop, and you should never paste a real secret into it:
 
 ```http
 POST https://oauth2.googleapis.com/token HTTP/1.1
@@ -988,76 +985,76 @@ code=4/0AXxxREDACTED
 &grant_type=authorization_code
 ```
 
-Google answers with tokens (including an ID token that says who Jordan is). Auth.js upserts `account` (provider `google`) linked to `user`, then issues the JWE cookie above.
+Google answers with tokens, including an ID token that says who Jordan is. Auth.js then upserts an `account` row (provider `google`) linked to the `user` row and issues the JWE cookie shown above.
 
-This specimen is a **confidential server app**, so the guard on the exchange is the client secret, not PKCE. PKCE is the parallel guard when the client cannot hide a secret (many mobile and single-page setups). Do not expect a PKCE `code_verifier` row in localhost Network for this Google button.
+This specimen is a confidential server app, so the guard on the exchange is the client secret and not PKCE. PKCE is the parallel guard when a client cannot hide a secret, as in many mobile and single-page setups, so you will not find a PKCE `code_verifier` row in localhost Network for this Google button.
 
-| Visible in browser Network | Only on the server |
+| Visible in the browser Network tab | Happens only on the server |
 |---|---|
-| 302 to Google authorize URL (`client_id`, `state`, scopes) | POST `/token` with `client_secret` |
-| Callback `?code=&state=` | Verify `state`, exchange code, read ID token |
-| `Set-Cookie: authjs.session-token` | Upsert `account` / `user` rows |
+| A 302 to the Google authorize URL, carrying `client_id`, `state`, and scopes. | A POST to `/token` with `client_secret`. |
+| The callback `?code=&state=`. | Verifying `state`, exchanging the code, and reading the ID token. |
+| `Set-Cookie: authjs.session-token`. | Upserting the `account` and `user` rows. |
 
-If Resend or OAuth env keys are missing, those buttons stay hidden. Password still works so the specimen does not depend on an IdP for classroom demos.
+If the Resend or OAuth environment keys are missing, those buttons stay hidden. Password still works, so the classroom demo never depends on an IdP.
 
 ### Contract and revoke on this site
 
-| Call | Success / deny | Notes |
+| Call | Success or denial | Notes |
 |---|---|---|
-| Register / sign-in (password) | Session JWE cookie | bcrypt cost 12; always on |
-| Magic link / Google | Same cookie | Env-gated |
-| `GET /api/auth/session` | `null` or user JSON | Must be JSON |
-| `POST /api/highlights` | **201** / **401** | Quote + lesson slug |
-| `DELETE /api/comments/:id` | **204** owner/admin; **403** stranger | AuthZ after AuthN |
-| Sign out everywhere | Bumps `sessionVersion` | Old JWTs fail on next refresh |
+| Register or sign in (password) | Returns a session JWE cookie. | bcrypt at cost 12, and always on. |
+| Magic link or Google | Returns the same cookie. | Available only when the environment keys are set. |
+| `GET /api/auth/session` | Returns `null` or the user JSON. | The response must always be JSON. |
+| `POST /api/highlights` | 201 on success, 401 when logged out. | Needs a quote and a lesson slug. |
+| `DELETE /api/comments/:id` | 204 for the owner or an admin, 403 for a stranger. | Authorization runs after authentication. |
+| Sign out everywhere | Bumps `sessionVersion`. | Old JWTs fail on the next refresh. |
 
-On [/account](/account), **Sign out everywhere** increments `sessionVersion` on Jordan's row. The next `GET /api/auth/session` that decrypts an old cookie sees the mismatch and drops the session. That is the stolen-laptop answer when the token is a JWT/JWE instead of a deletable DB session row.
+On [/account](/account), Sign out everywhere increments `sessionVersion` on Jordan's row. The next `GET /api/auth/session` that decrypts an old cookie sees the mismatch and drops the session. That is the answer to a stolen laptop when the token is a JWT or JWE instead of a deletable database session row.
 
-Tap Clap → `ap_vid` on reactions. Sign in → `authjs.session-token`. Sticky anonymous browser vs named person.
+Tapping Clap sets `ap_vid` on the reactions call, and signing in sets `authjs.session-token`. The first identifies a sticky anonymous browser, and the second identifies a named person.
 
-| Concern | Now |
+| Concern | State today |
 |---|---|
-| Public read | No account required |
-| Clap / view | Anonymous `ap_vid` |
-| Login | Password always; magic / Google when env set |
-| Session | Encrypted Auth.js cookie + `sessionVersion` revoke |
-| Store | Postgres if `DATABASE_URL`; else in-memory PGlite |
-| TLS | Host edge on deploy; localhost HTTP in dev |
+| Public reading | No account required. |
+| Clap and view | Anonymous `ap_vid`. |
+| Login | Password always works, and magic link and Google work when the environment keys are set. |
+| Session | Encrypted Auth.js cookie, revoked with `sessionVersion`. |
+| Store | Postgres when `DATABASE_URL` is set, otherwise in-memory PGlite. |
+| TLS | The host edge on deploy, and plain HTTP on localhost in dev. |
 
-which job needs Jordan's id, and which only needs a sticky browser? If Google is down, can password or magic link still save a highlight?
+Work out which job needs Jordan's id and which only needs a sticky browser, and whether password or magic link can still save a highlight when Google is down.
 
 ## Common mistakes
 
-| Mistake | What goes wrong |
+| Mistake | What goes wrong underneath |
 |---|---|
-| Login before a job needs it | You bought support load and conversion drop for a hypothesis that needed anonymous read |
-| TLS "done" so the product is secure | Wire is encrypted; AuthZ bugs and stolen sessions still ruin tenants |
-| Secret API key in a mobile app | Every install is a leak waiting for reverse engineering |
-| JWT with ten-year expiry and no revoke | Theft is permanent |
-| 200 + `{ "error": "forbidden" }` | Monitors think the call succeeded |
-| One shared admin password in Slack | You cannot revoke one person; you rotate everyone |
-| Social login only, no recovery path | IdP outage becomes your outage with no email fallback |
-| Treating `ap_vid` like an account | User clears cookies and "loses" their identity; support cannot restore |
-| Cert auto-renew left unmonitored | Launch day interstitial is a PM incident, not a surprise |
+| Asking for login before any job needs it | You take on support load and conversion drop for a hypothesis that only needed anonymous reading. |
+| Treating TLS as the whole security story | The wire is encrypted, and authorization bugs and stolen sessions still hurt tenants. |
+| Putting a secret API key in a mobile app | Every install carries the key, and anyone can reverse-engineer the app to pull it out. |
+| Issuing a JWT with a ten-year expiry and no revoke path | A stolen token works forever. |
+| Returning 200 with `{ "error": "forbidden" }` | Monitors read the call as a success and never alert. |
+| Sharing one admin password in Slack | You cannot revoke one person, so you must rotate the password for everyone. |
+| Offering social login with no recovery path | An IdP outage becomes your outage, with no email fallback. |
+| Treating `ap_vid` like an account | The user clears cookies and loses their identity, and support cannot restore it. |
+| Leaving certificate auto-renew unmonitored | The launch-day warning page becomes a PM incident instead of a surprise. |
 
 ## Exercise
 
-1. Pick one job on a product you know (refund, highlight save, partner sync). Say whether it needs AuthN, AuthZ, both, or neither.
-2. Sketch the café Wi-Fi scene in five hops: who can read the password with TLS off vs on.
-3. Sketch the happy path in five hops or fewer for password login on this site.
-4. Sketch the OAuth code exchange for Google in five hops. Circle where the client secret must live.
-5. Name the proof you would use for a partner nightly batch (not a browser session cookie).
-6. Write the **401** and **403** bodies for highlight save vs comment delete by a stranger.
-7. On this site: register with email/password, save a highlight, open `/account/highlights`.
-8. If Resend is configured: send a magic link and narrate Network + the check-email page.
-9. Tap Clap and find `ap_vid`. Say why that cookie is not your login session.
-10. On `/account`, change password (or set one) and explain what `sessionVersion` does.
-11. Name who pages when the production cert is seven days from expiry.
+1. Pick one job on a product you know, such as a refund, a highlight save, or a partner sync. Say whether it needs authentication, authorization, both, or neither.
+2. Sketch the café Wi-Fi scene in five hops, and mark who can read the password with TLS off and with TLS on.
+3. Sketch the happy path for password login on this site in five hops or fewer.
+4. Sketch the OAuth code exchange for Google in five hops, and circle where the client secret must live.
+5. Name the proof you would use for a partner's nightly batch job, which cannot use a browser session cookie.
+6. Write the 401 body and the 403 body for a highlight save and for a stranger's comment delete.
+7. On this site, register with email and password, save a highlight, and open `/account/highlights`.
+8. If Resend is configured, send a magic link and narrate the Network tab and the check-email page.
+9. Tap Clap and find `ap_vid`. Explain why that cookie is not your login session.
+10. On `/account`, change your password, or set one, and explain what `sessionVersion` does.
+11. Name the person who gets paged when the production certificate is seven days from expiry.
 12. Write a one-line revoke runbook for "user reports stolen laptop."
 
 ## Check
 
-> Job that needs proof ___. AuthN vs AuthZ ___. TLS protects ___ / not ___. Cert expiry owner ___. Four login methods ___. Session type on this site ___. Highlight while logged out does ___. Revoke path ___. Leaked credential blast radius ___.
+> Job that needs proof ___. AuthN vs AuthZ ___. TLS protects ___ / not ___. Cert expiry owner ___. Three login methods ___. Session type on this site ___. Highlight while logged out does ___. Revoke path ___. Leaked credential blast radius ___.
 
 <InlineLessonQuiz slug="engineering/auth-identity" />
 

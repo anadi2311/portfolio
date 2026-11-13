@@ -6,7 +6,7 @@
   },
   "note": "Auth.js stores an encrypted JWE (alg=dir, enc=A256CBC-HS512). Payload below is decrypted with AUTH_SECRET + salt authjs.session-token for teaching. Browsers cannot read this cookie from JavaScript (HttpOnly).",
   "payload": {
-    "name": "Jordan Spec",
+    "name": "Jordan",
     "email": "jordan.spec@example.com",
     "picture": null,
     "sub": "e53096c4-2aa7-4746-85e4-9a31d3e2d231",

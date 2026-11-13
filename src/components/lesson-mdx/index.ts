@@ -40,6 +40,8 @@ export async function loadLessonDiagrams(
       return diagramsFrom(() => import("./kubernetes-networking"));
     case "engineering/platform-cloud":
       return diagramsFrom(() => import("./platform-cloud"));
+    case "engineering/helm-git-cicd":
+      return diagramsFrom(() => import("./helm-git-cicd"));
     case "product/business-objective":
       return diagramsFrom(() => import("./business-objective"));
     case "product/design-vision-branding":

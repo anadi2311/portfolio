@@ -48,6 +48,15 @@ export default function LearnPage() {
         <p className="mt-6 max-w-xl text-[1.0625rem] leading-7 text-ink-2">
           Product management first, then product engineering on the same site.
         </p>
+        <p className="mt-4 max-w-xl text-[1.0625rem] leading-7 text-ink-2">
+          Two people recur in the scenes. <span className="text-ink">Jordan</span>{" "}
+          is a PM learning on this live product: he reads lessons, saves
+          highlights, taps Clap, and notices if save or login fails.{" "}
+          <span className="text-ink">Maya</span> is the engineer who ships the
+          same specimen: she builds the image, tends the cluster, and confirms a
+          fix on practice before readers get it. Support joins if a ticket needs
+          a request id. Those desks stay the same from lesson to lesson.
+        </p>
         <div className="horizon mt-12" />
       </header>
 

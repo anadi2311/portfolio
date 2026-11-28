@@ -6,47 +6,71 @@ status: published
 order: 13
 ---
 
-Jordan tries to save a highlight. The page returns **401** (the server did not accept who he is). He files a ticket.
+Jordan tries to save a highlight. The page returns **401**. That status means the server did not accept who he is. He files a ticket.
 
-Maya opens a **branch**, commits a fix, and opens a **pull request**. On this Portfolio repo a robot already runs lint and TypeScript. That robot is `.github/workflows/ci.yml`. A human reviews. Someone merges to **main**.
+Maya opens a **branch**. A branch is a parallel line of commits so unfinished work stays off the shared default line. She commits a fix. She opens a **pull request**. A pull request is a request on GitHub to merge that branch after review.
 
-That is as far as the **live** ship path goes today. The rest of this page teaches the **promote rule** you will use once a cluster exists: build one Docker **image** tagged with the git commit, put it on practice (`learn-dev`) first, let a person confirm highlight save on that URL, then move the **same** tag to readers (`learn-prod`).
+On this Portfolio repo a robot already runs on every pull request. That robot is the workflow file `.github/workflows/ci.yml`.
 
-<Key>CI checks the proposal before merge. Acceptance is a person on a URL. Promote moves one tested image tag, practice first.</Key>
+One of its steps is a **linter**. A linter is a program that reads your source files and flags style and common bug patterns before a human reviews the diff. On this repo the linter is **ESLint**. You start it with `npm run lint`.
+
+Another step runs the **TypeScript** compiler (`tsc`). TypeScript is JavaScript with optional type checks. The flag `--noEmit` means "check the types, do not write new files."
+
+A human reviews. Someone merges to **main**. Main is the branch releases come from.
+
+That is as far as the **live app** ship path goes today.
+
+The rest of this page teaches the **promote rule**. When Learn runs on the classroom cluster, you build one Docker **image** tagged with the git commit. You put that image on practice (`learn-dev`) first. A person confirms highlight save on that URL. Then you move the **same** tag to readers (`learn-prod`). The cluster story lives in [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud).
+
+That lesson already declared a Google Kubernetes Engine (GKE) cluster in Terraform. The module folder is `modules/portfolio_gke`. A boolean flag named `enable_gke` turns the cluster on or off.
+
+The classroom created cluster `portfolio-lab` with reviewed plans and manual applies. Then it set `enable_gke = false` and applied again. Nodes are not billing while you study this chapter. To wake the cluster later, open a pull request that sets the flag true, then apply in platform-cloud.
+
+This page still does not install Learn into the cluster. **Helm** (taught below) is the package tool for that job. Chart files today are **stubs**: short values files that name namespaces and image knobs. They are not a full live install.
+
+<Key>Continuous integration (CI) checks the pull request before merge. Acceptance is a person on a URL. Promote moves one tested image tag to practice first. The cluster wakes when Terraform flag `enable_gke` is true. Helm installs are still stubs.</Key>
 
 ## Live today versus later
 
-Treat the two columns as a checklist. A green CI check is not a running cluster.
+Jordan can still fail to save a highlight. Closing that ticket needs a person on a real URL, not only a green check.
+
+Maya's pull request can still go green on ESLint and TypeScript. Those tools never open a browser and click Save.
+
+Google may have no `portfolio-lab` nodes right now. On `main`, `enable_gke` is false on purpose so the cluster stays destroyed while you study. The Terraform module is still in git. The cluster is sleeping, not missing from the repo.
+
+Those are three different facts. The table lists each piece on its own row so they stay separate. Left column is the piece. Right column is what this specimen already runs.
 
 | Piece | Status on this specimen |
 |---|---|
 | Git branch, pull request, merge | Live. You do this on GitHub. |
-| App CI: lint + TypeScript | Live in Portfolio `.github/workflows/ci.yml`. |
-| Infra CI: Terraform plan/apply | Live in [portfolio-infra](https://github.com/anadi2311/portfolio-infra) (platform floor from [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud)). |
+| App CI: ESLint + TypeScript (`tsc`) | Live in Portfolio `.github/workflows/ci.yml`. |
+| Infra CI: Terraform **plan** on pull requests | Live in [portfolio-infra](https://github.com/anadi2311/portfolio-infra). The job acts as service account `portfolio-tf-runner`. Workload Identity Federation (WIF) is the GitHub-to-Google handshake taught in platform-cloud. |
+| Infra CI: Terraform **apply** | Live. You start it by hand from the Actions tab on `main`. Merge alone does not change Google. |
+| Platform floor: virtual private cloud (VPC), runner, secret slot | Live under `terraform/envs/platform` ([platform-cloud](/learn/engineering/platform-cloud)). |
+| GKE module `portfolio_gke` | Live in Terraform. Stage 9 pull requests created it once. **`enable_gke = false` on `main` now**, so `portfolio-lab` is destroyed until a wake pull request and apply. |
 | Unit / browser tests on Actions | Not wired yet. |
-| Docker image build → GitHub Container Registry | Not wired yet. |
-| GKE cluster for Learn | Not created for this Helm path. Platform Terraform owns VPC and runner only. |
-| Helm chart templates + `helm upgrade` / Argo | **Stubs** in `portfolio-infra/charts/portfolio-web/` (namespaces and image knobs). No live install. |
+| Docker image build → GitHub Container Registry (GHCR) | Not wired yet. |
+| Helm chart templates + `helm upgrade` / Argo CD | **Stubs** in `portfolio-infra/charts/portfolio-web/`. Namespaces and image knobs only. No live Learn pods. |
 | Branded DNS / TLS at the edge | [CDN, DNS, and the edge](/learn/engineering/cdn-edge). |
 
-[Docker](/learn/engineering/docker) builds the image when that job exists. [Kubernetes](/learn/engineering/kubernetes-networking) is where Pods and namespaces live once a cluster exists. Here you learn the **robots and the promote rule**, not a finished cluster.
+[Docker](/learn/engineering/docker) builds the image when that job exists. [Kubernetes](/learn/engineering/kubernetes-networking) is where Pods and namespaces live once a cluster is awake. On this page you learn the robots and the promote rule. You do not leave with Learn already installed in Google Cloud.
 
 ## Why the ship path is a product decision
 
-Jordan's highlight save stays broken for three days. Lint stays green, because lint never opens a browser and clicks Save. Support hears from Jordan first. Readers lost learning time.
+Jordan's highlight save stays broken for three days. Maya's pull request still shows green ESLint and green TypeScript. Those tools never open a browser and click Save. Support hears from Jordan first. Readers lost learning time.
 
-Engineering picks GitHub Actions or another runner. You still own how long that wait lasts and how wide a bad merge spreads.
+Engineering picks GitHub Actions or another runner. You still own how long that wait lasts. You also own how wide a bad merge spreads.
 
-Two different "done" signals get mixed:
+Teams mix two different "done" signals:
 
 - **Merged to `main`** means Git accepted the commits.
 - **Jordan can save a highlight on the URL you promised** means a person opened that URL and checked.
 
-Only the second one closes the ticket. On this site today, that check is a preview URL or a local run. On the future cluster path, it is the practice install first.
+Only the second one closes the ticket. On this site today, that check is a preview URL or a local run. When Learn is installed on the classroom cluster, check practice (`learn-dev`) first.
 
-Maya can also copy files over SSH from a laptop. That leaves almost no audit trail and collapses when a second engineer joins. A pull request with review and robots leaves a trail.
+Maya can also copy files over SSH from a laptop. That leaves almost no audit trail. It collapses when a second engineer joins. A pull request with review and robots leaves a trail.
 
-If CI takes forty minutes on every copy fix, people skip the Checks tab. Short jobs that catch real mistakes earn trust.
+The **Checks** tab on a pull request is where GitHub shows each workflow's green or red result. If continuous integration takes forty minutes on every copy fix, people skip that tab. Short jobs that catch real mistakes earn trust.
 
 May we merge while this check is red? If it is green, what have we still not proved?
 
@@ -79,11 +103,11 @@ Interactive rebase and bisect help when history went sideways. A normal PR revie
 
 ## Continuous integration on this repo
 
-**Continuous integration (CI)** runs on every proposed change (usually every PR). It asks whether the branch already breaks the repo's rules.
+**Continuous integration (CI)** is the habit of running automated checks on every proposed change (usually every pull request) so broken rules fail before merge. The checks ask whether this branch already breaks the repo's shared rules.
 
-For instance, take a PR that renames a column in code and forgets the TypeScript type. CI runs the TypeScript compiler (`tsc`) and fails before a reviewer spends twenty minutes on the wrong diff.
+For instance, take a pull request that renames a column in code and forgets the matching TypeScript type. CI runs `tsc` and fails before a reviewer spends twenty minutes on the wrong diff.
 
-**GitHub Actions** is GitHub's hosted robot. A **workflow** is a YAML file under `.github/workflows/`. A **job** is a set of steps on a virtual machine.
+**GitHub Actions** is GitHub's hosted robot that runs those checks. A **workflow** is a YAML file under `.github/workflows/`. A **job** is a set of steps on a virtual machine that GitHub starts for you.
 
 This Portfolio repo ships `.github/workflows/ci.yml`.
 
@@ -92,15 +116,15 @@ This Portfolio repo ships `.github/workflows/ci.yml`.
 - Every pull request
 - Every push to `main`
 
-**What it does after checkout**
+**What it does after checkout** (checkout means the job copies the branch's files onto the virtual machine)
 
-1. Install Node.js 22 and dependencies (`npm ci`)
-2. Run ESLint (`npm run lint`)
-3. Run TypeScript with no emit (`npx tsc --noEmit`)
+1. Install Node.js 22 and dependencies with `npm ci` (install exactly from the lockfile)
+2. Run the linter: ESLint via `npm run lint`
+3. Run TypeScript with no emit: `npx tsc --noEmit`
 
-**Green today means:** this branch introduced no lint or type errors under that Node version.
+When the Checks tab is green today, this branch introduced no ESLint findings under that Node version. It also introduced no TypeScript type errors.
 
-**Green today does not mean:** highlight save works in a browser, Redis or Neon are healthy, or `learn-prod` runs a new image (no image job yet).
+Green still leaves several things unproved. Jordan might still fail to save a highlight in a browser. Redis (the cache used for rate limits and clap counts) might be down. Neon (the hosted Postgres database) might be unhealthy. Readers on `learn-prod` might still run an old image, because no image-build job exists yet.
 
 ```yaml
 # Shape of .github/workflows/ci.yml (abbreviated)
@@ -123,13 +147,13 @@ jobs:
       - run: npx tsc --noEmit
 ```
 
-Open a PR and watch the **Checks** tab. Red can block merge when branch protection requires green checks. Eng configures GitHub; you decide whether green is non-negotiable for `main`.
+Open a pull request and watch the **Checks** tab. Red can block merge when branch protection requires green checks. Eng configures GitHub; you decide whether green is non-negotiable for `main`.
 
-App CI (this file) and infra CI (`portfolio-infra` Terraform workflows) are separate. A red Terraform plan should not block a Learn copy fix. A red lint should not block an infra IAM change unless you wire them together on purpose.
+App CI (this file) and infra CI (`portfolio-infra` Terraform workflows) are separate. A red Terraform plan should not block a Learn copy fix. A red ESLint run should not block an infra identity and access management (IAM) change unless you wire them together on purpose.
 
 **Continuous delivery** and **continuous deployment** both shorten to **CD**. They cover what happens after merge. With continuous delivery, `main` stays releasable and a human or a click promotes the build. With continuous deployment, every green merge goes live with no manual gate. Write down which meaning your team uses.
 
-A **cron** workflow wakes on a clock (for example `0 9 * * *` = 09:00 UTC daily). Teams use it for a nightly report. That is not CI. A red cron should page the report owner, not the designer who opened a CSS PR.
+A **cron** workflow wakes on a clock (for example `0 9 * * *` = 09:00 UTC daily). Teams use it for a nightly report. That is not CI. A red cron should page the report owner, not the designer who opened a CSS pull request.
 
 The **test ladder** ranks what green proves:
 
@@ -140,7 +164,7 @@ The **test ladder** ranks what green proves:
 | **End-to-end (E2E)** | A browser clicks the real flow | Eng | Not on Actions yet |
 | **Acceptance** | The ticket's promise is true on a URL | **PM** (with eng support) | You open a URL and check |
 
-Lint and types catch whole classes of mistakes. They never click Save highlight. Acceptance still closes the ticket.
+ESLint and TypeScript catch whole classes of mistakes in the text of the code. They never click Save highlight. Acceptance still closes the ticket.
 
 <TechDepth>
 
@@ -152,36 +176,54 @@ Deploy tokens and staging `DATABASE_URL` belong in GitHub Secrets or Secret Mana
 
 </TechDepth>
 
-## Soft wall: two installs when a cluster exists
+## Soft wall: two installs on one cluster
 
-[Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud) left you a **soft wall** platform: one GCP project, one VPC, Terraform under `envs/platform`. App practice and app readers are meant to share **one GKE cluster** later, as two **installs**:
+A **soft wall** means practice and readers share one Google Cloud project and one cluster. You isolate them with namespaces, databases, and secrets. You do not open a second project bill.
+
+[Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud) left you that shape. There is one virtual private cloud (VPC). There is one Google Kubernetes Engine (GKE) cluster named `portfolio-lab` when Terraform flag `enable_gke` is true. Practice traffic and reader traffic share that **one cluster** as two **installs**.
 
 ```text
-One GKE (soft wall)  # not created for Helm yet
+One GKE (soft wall)  # enable_gke false on main today (slept)
   namespace learn-dev   ← practice; safe to break
   namespace learn-prod  ← readers; update after acceptance
 ```
 
-An **install** means a Kubernetes **namespace**, a Helm **values** file, its own database URL and secret ids, and its own hostname (nip.io or load balancer IP until branded DNS exists).
+An **install** is one complete app place inside that cluster. It needs four things:
 
-Terraform owns the shared floor (VPC, runner, secret slots). Helm (or Argo) will own the app installs. Platform Terraform does **not** create Learn pods today.
+- A Kubernetes **namespace**: a named drawer so objects do not collide
+- A Helm **values** file: knobs for that drawer
+- Its own database URL and secret ids
+- Its own hostname (a temporary nip.io name or load balancer IP until branded DNS exists)
 
-A **hard wall** (second GCP project) is the company option taught in platform-cloud. Free-credit labs stay soft wall.
+Terraform owns the shared floor: the VPC, the runner service account, the secret slots, and the cluster when the flag is on. Helm will own the app installs. **Argo CD** is an optional tool that syncs git to the cluster; same product rule either way. Platform Terraform does not create Learn Deployment pods. The chart stubs only name the drawers.
+
+To wake Ready nodes before a Helm lab, use the Stage 9 path in platform-cloud:
+
+1. Open a pull request that sets `enable_gke = true`.
+2. Read the Actions plan. It must show a cluster create.
+3. Merge.
+4. Run **Terraform apply** by hand from the Actions tab.
+
+When the lab ends, set `enable_gke = false` the same way so node charges stop.
+
+A **hard wall** means a second Google Cloud project for readers. Platform-cloud teaches that option. Free-credit labs stay soft wall.
 
 <EnvToolsConnectDiagram />
 
 ## What Helm is
 
-**Helm** is a package manager for Kubernetes. A **chart** is a folder of templates (Deployment, Service, and similar) plus default values. You render the chart with a **values** file so the same templates can describe practice and readers without copying YAML by hand.
+Maya needs the same Learn app shape in `learn-dev` and `learn-prod`. She does not want two full copies of Kubernetes YAML by hand. **Helm** is the package manager that solves that for Kubernetes.
+
+A **chart** is a folder of templates plus default values. Those templates usually describe a **Deployment** (how many copies of the app to run) and a **Service** (how other objects reach those copies). You fill the blanks with a **values** file. That is how one chart describes two namespaces and two image tags.
 
 | Piece | What it is | Where in this specimen |
 |---|---|---|
 | **Chart** | Templates + `Chart.yaml` | `portfolio-infra/charts/portfolio-web/` |
 | **values-dev.yaml** | Knobs for practice | `namespace: learn-dev`, image tag |
 | **values-prod.yaml** | Knobs for readers | `namespace: learn-prod`, image tag |
-| **Release** | One installed copy of a chart in a cluster | Appears when someone runs `helm upgrade` or Argo sync. **Not live yet.** |
+| **Release** | One installed copy of a chart in a cluster | Appears when someone runs `helm upgrade` or Argo CD sync. **Not live yet on this specimen.** |
 
-Today the chart is a **stub**: the files name namespaces and image knobs. Full Deployment templates land when the cluster path is live. The promote rule stays the same either way: same image tag, practice first.
+Today the chart is a **stub**: the committed files name namespaces and image knobs only. Full Deployment templates ship when you first run `helm upgrade` (or an Argo CD sync) against an awake `portfolio-lab`. The promote rule stays the same either way: same image tag, practice first.
 
 <HelmChartValuesDiagram />
 
@@ -203,9 +245,9 @@ image:
   tag: "replace-me"
 ```
 
-Both files point at the same image repository. On promote you set the **tag** on prod to the SHA you already ran on dev. Namespace and secrets stay different.
+Both files point at the same image repository. On promote you set the **tag** on prod to the same git commit **SHA** (the short id of that commit, for example `a1b2c3d`) you already ran on dev. Namespace and secrets stay different.
 
-Contrast: `kubectl apply -f deployment.yaml` pastes one whole object. Helm keeps one template and two shopping lists.
+`kubectl apply -f deployment.yaml` pastes one whole object. Helm keeps one template and two shopping lists (the values files).
 
 <TechDepth>
 
@@ -236,9 +278,9 @@ spec:
 
 ## Same image tag from practice to readers
 
-[Docker](/learn/engineering/docker) builds an **image**. A **registry** stores images so a cluster can pull them. **GitHub Container Registry (GHCR)** sits next to GitHub Actions (`ghcr.io/…`).
+[Docker](/learn/engineering/docker) builds an **image** (a packaged filesystem the cluster can run). A **registry** stores images so a cluster can pull them by name. **GitHub Container Registry (GHCR)** sits next to GitHub Actions at hostnames like `ghcr.io/…`.
 
-Teams that promote safely often set the image **tag** to the git commit SHA (example: `a1b2c3d`). Avoid promoting on `latest`; that name drifts.
+Teams that promote safely often set the image **tag** to the git commit SHA (example: `a1b2c3d`). Avoid promoting on the floating name `latest`; that label can move to a different build without anyone noticing.
 
 ```text
 # Future job shape (not wired on Actions yet)
@@ -252,7 +294,7 @@ For instance, take Maya after the highlight fix merges and CI is green. When the
 
 ```text
 1. Ticket with acceptance criteria
-2. Branch + PR → CI (lint / tsc today)
+2. Branch + PR → CI (ESLint / tsc today)
 3. Merge to main
 4. Build + push image tagged with git SHA     ← later
 5. Helm/Argo: learn-dev gets that SHA         ← later
@@ -263,19 +305,21 @@ For instance, take Maya after the highlight fix merges and CI is green. When the
 
 Both installs stay up. Promote updates the prod values tag. Deleting learn-dev is not how you create prod. Rebuilding a second image "for production" ships bits nobody accepted on practice.
 
-Until GKE exists, this Portfolio site may still reach readers from a simpler host (for example Vercel from `main`). The soft-wall path above is the teaching target, not a claim that pods are running in GCP today.
+Right now `enable_gke` is false, and Helm has not installed Learn yet. Readers may still open this site from a simpler host, for example Vercel from `main`. The promote path above is what you will use on the classroom cluster. It is not a claim that Learn pods are already running in Google Cloud.
 
 ## Secrets into the pod
 
-The Next app reads `DATABASE_URL` and `AUTH_SECRET` from the process environment. On a laptop those often come from `.env.local`. On a cluster they must not sit in the Docker image or in a committed values file.
+The Next app reads `DATABASE_URL` and `AUTH_SECRET` from the process environment. Those are the name/value pairs the running process sees. On a laptop they often come from a local file named `.env.local`. On a cluster they must not sit in the Docker image. They must not sit in a committed values file either.
 
-**Google Secret Manager** holds the values. Terraform may create the **slot** ([platform-cloud](/learn/engineering/platform-cloud)). **External Secrets Operator** copies a value into a Kubernetes Secret. The Pod mounts it with `envFrom`.
+**Google Secret Manager** holds the values in Google Cloud. Terraform may create the empty **slot** (the named secret container). That pattern is taught in [platform-cloud](/learn/engineering/platform-cloud).
+
+**External Secrets Operator** is a cluster add-on. It copies a value from Secret Manager into a Kubernetes Secret object. The Pod then mounts that Secret with `envFrom`. The app still sees ordinary environment variables.
 
 ```text
 Secret Manager → External Secrets → Kubernetes Secret → Pod env
 ```
 
-Practice and readers get **different** secret ids on a soft wall. A bad migration against the practice Neon URL must not wipe reader rows. Keep Neon strings out of git and out of chat. Full External Secrets YAML is still to harden in `portfolio-infra`. In review, confirm each install has its own database and that secret values never appear in a PR diff.
+Practice and readers get **different** secret ids on a soft wall. A bad migration against the practice Neon URL must not wipe reader rows. Keep Neon connection strings out of git and out of chat. Full External Secrets YAML is still to harden in `portfolio-infra`. In review, confirm each install has its own database and that secret values never appear in a pull request diff.
 
 ## Practice lab: read the robots and the stubs
 
@@ -309,9 +353,18 @@ Namespaces differ. Image repository matches. Tags are placeholders until a build
 
 On paper, pick a fake SHA `deadbeef`. Write the `image.tag` line for values-dev after deploy, the acceptance sentence Maya checks, and the values-prod line after promote. Both tags must be `deadbeef`.
 
-### Optional: infra Actions
+### Optional: infra Actions and the GKE flag
 
-Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** exists for `envs/platform`. That robot owns the VPC floor, not the Learn image tag.
+Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** runs on pull requests for `envs/platform`, and **Terraform apply** is manual only.
+
+```bash
+cd portfolio-infra
+grep enable_gke terraform/envs/platform/ci.auto.tfvars
+```
+
+On `main` after the sleep apply you should see `enable_gke = false`. Google then has no `portfolio-lab` until someone wakes it. Platform-cloud Stage 9 has the specimen pull requests and apply links for create and destroy.
+
+This page covers app CI and the promote rule. The Learn image-build job is still to wire.
 
 ## What the PM owns
 
@@ -319,7 +372,7 @@ Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** exists 
 
 <ProductDecision title="CI on every pull request">
 
-- **Used in:** GitHub Actions (or similar) that run lint, typecheck, tests, and later image build on each PR before merge to `main`.
+- **Used in:** GitHub Actions (or similar) that run ESLint, TypeScript checks, tests, and later image build on each PR before merge to `main`.
 - **Prefer when:** more than one person merges and a regression hurts readers. A red check on the PR is cheaper than a red site after merge.
 - **Avoid when:** the only workflow is a forty-minute warehouse job that blocks unrelated Learn PRs. Split jobs and owners.
 
@@ -327,7 +380,7 @@ Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** exists 
 <ProductDecision title="Preview or practice URL before calling the ticket done">
 
 - **Used in:** Vercel preview per PR, or learn-dev after merge, so acceptance is a click.
-- **Prefer when:** someone must see the real page. Green lint does not prove Save highlight works.
+- **Prefer when:** someone must see the real page. Green ESLint does not prove Save highlight works.
 - **Avoid when:** every tiny docs PR pays for a preview environment nobody opens.
 
 </ProductDecision>
@@ -374,7 +427,7 @@ Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** exists 
 |---|---|
 | Green CI = ticket done | Acceptance never checked; Jordan still broken |
 | Waiting on CI until "later" | Regressions land on `main` and surprise a demo |
-| One mega-workflow for PR gates and warehouse ETL | Unrelated failures block merges |
+| One mega-workflow for PR gates and a long warehouse extract-transform-load (ETL) job | Unrelated failures block merges |
 | Deploy by laptop from memory | No audit trail; hard rollback |
 | Secrets in workflow YAML or values files | Token or Neon URL in git history |
 | Skip practice; test only on learn-prod | Readers find the bug first |
@@ -382,7 +435,8 @@ Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** exists 
 | Tag everything `latest` | Cannot say which commit is live |
 | Expect Terraform to create learn-dev pods | Platform TF owns the floor; Helm owns installs |
 | Share one DATABASE_URL across learn-dev and learn-prod | Practice migration wipes reader data |
-| Assume this lesson left a GKE cluster running | Soft-wall promote is the rule; the cluster is still to build |
+| Assume this lesson left a GKE cluster running | `enable_gke` sleeps the cluster on purpose; wake it in platform-cloud before a Helm install lab |
+| Expect merge of a Terraform PR to create or delete GKE | Apply is manual dispatch; plan on the PR is the review, not the bill |
 
 ## Exercise
 
@@ -397,10 +451,11 @@ Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** exists 
 9. Draw Secret Manager → External Secrets → Pod env for learn-dev. Mark where the Neon URL must never appear.
 10. Write who may promote to learn-prod, and whether that is automatic after acceptance.
 11. Write one line for a future ticket: which test rung this repo should add next on Actions, and why.
+12. Grep `enable_gke` in `portfolio-infra`. Say what value is on `main` today, what that means for `gcloud container clusters list`, and the three steps to wake `portfolio-lab` before a Helm install lab.
 
 ## Check
 
-> Branch and PR do ___. CI proves ___. Acceptance is owned by ___. This repo's Actions run ___. Green leaves ___ unproved. Soft wall shares ___ and splits ___. Helm chart is ___; values files are ___. Promote moves the same ___ from learn-dev to learn-prod. Rollback means ___. Secrets belong in ___, not in git. GKE for this path is ___ today.
+> Branch and PR do ___. CI proves ___. Acceptance is owned by ___. This repo's Actions run ___. Green leaves ___ unproved. Soft wall shares ___ and splits ___. Helm chart is ___; values files are ___. Promote moves the same ___ from learn-dev to learn-prod. Rollback means ___. Secrets belong in ___, not in git. GKE is owned by Terraform flag ___; on main today that flag is ___. Infra apply runs how? ___.
 
 <InlineLessonQuiz slug="engineering/helm-git-cicd" />
 
@@ -415,8 +470,8 @@ Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** exists 
 | GHCR | [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) | Image tags |
 | Container image | [Docker](/learn/engineering/docker) | What CD often ships |
 | Cluster objects | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Pods, Services, namespaces |
-| Soft wall and Terraform platform | [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud) | `envs/platform`, chart stub home |
-| Specimen infra repo | [portfolio-infra](https://github.com/anadi2311/portfolio-infra) | Charts stubs, Terraform CI |
+| Soft wall, GKE flag, plan/apply | [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud) | Stage 9 PRs, `enable_gke`, manual apply, sleep/wake |
+| Specimen infra repo | [portfolio-infra](https://github.com/anadi2311/portfolio-infra) | Charts stubs, `portfolio_gke`, Terraform CI |
 | External Secrets | [External Secrets Operator](https://external-secrets.io/) | GSM → Kubernetes Secret |
 | Public DNS and edge | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | Domain, TLS, CDN |
 

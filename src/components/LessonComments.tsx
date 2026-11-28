@@ -12,6 +12,22 @@ type CommentRow = {
   userId: string;
 };
 
+async function fetchLessonComments(
+  lessonSlug: string,
+): Promise<CommentRow[] | null> {
+  try {
+    const res = await fetch(
+      `/api/comments?lesson=${encodeURIComponent(lessonSlug)}`,
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { comments: CommentRow[] };
+    return data.comments;
+  } catch {
+    // Dev server restart / offline: leave the empty list; do not throw into React.
+    return null;
+  }
+}
+
 export function LessonComments({ lessonSlug }: { lessonSlug: string }) {
   const { data: session, status } = useSession();
   const [items, setItems] = useState<CommentRow[]>([]);
@@ -20,21 +36,19 @@ export function LessonComments({ lessonSlug }: { lessonSlug: string }) {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    try {
-      const res = await fetch(
-        `/api/comments?lesson=${encodeURIComponent(lessonSlug)}`,
-      );
-      if (!res.ok) return;
-      const data = (await res.json()) as { comments: CommentRow[] };
-      setItems(data.comments);
-    } catch {
-      // Dev server restart / offline: leave the empty list; do not throw into React.
-    }
+    const comments = await fetchLessonComments(lessonSlug);
+    if (comments) setItems(comments);
   }, [lessonSlug]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+    void fetchLessonComments(lessonSlug).then((comments) => {
+      if (active && comments) setItems(comments);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lessonSlug]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

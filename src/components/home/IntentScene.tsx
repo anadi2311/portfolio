@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
@@ -95,7 +95,7 @@ function knotPath(seed: number, n: number, out: Float32Array) {
       0.12 * Math.sin(a * 2 + seed) + 0.05 * Math.sin(a * 3 + seed * 1.3);
     let x = cx + Math.cos(a) * (R + wob);
     let y = cy + Math.sin(a) * (R * 0.78 + wob * 0.45);
-    let z =
+    const z =
       cz +
       Math.sin(a * 2 + tilt) * (0.38 + hash(seed + 8) * 0.28) +
       Math.cos(a * 5 + seed) * 0.14;
@@ -330,8 +330,9 @@ type Strand = {
 };
 
 function Studio() {
-  const { gl, scene } = useThree();
+  const get = useThree((s) => s.get);
   useLayoutEffect(() => {
+    const { gl, scene } = get();
     const pmrem = new THREE.PMREMGenerator(gl);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env;
@@ -341,7 +342,7 @@ function Studio() {
       pmrem.dispose();
       scene.environment = null;
     };
-  }, [gl, scene]);
+  }, [get]);
 
   return (
     <>
@@ -353,46 +354,86 @@ function Studio() {
   );
 }
 
+function createStrands(): Strand[] {
+  const list: Strand[] = [];
+  for (let s = 0; s < STRANDS; s++) {
+    const spec = CABLES[s % CABLES.length];
+    const live = new Float32Array(SEGMENTS * 3);
+    knotPath(s, SEGMENTS, live);
+    const knot = live.slice();
+    const calm = new Float32Array(SEGMENTS * 3);
+    fillCalm(s, spec.family, calm);
+    const { geom, positions, normals, posAttr, nrmAttr } = makeTubeGeometry();
+    const mat = makeCableMaterial(spec);
+    const mesh = new THREE.Mesh(geom, mat);
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    list.push({
+      mesh,
+      family: spec.family,
+      knot,
+      calm,
+      live,
+      positions,
+      normals,
+      posAttr,
+      nrmAttr,
+      mat,
+      phase: hash(s) * Math.PI * 2,
+      amp: 0.035 + hash(s + 4) * 0.03,
+      radius: 0.034 + hash(s + 2) * 0.012,
+    });
+  }
+  return list;
+}
+
+function stepStrands(
+  strands: Strand[],
+  time: number,
+  resolve: number,
+  life: number,
+  pointer: { x: number; y: number },
+) {
+  for (const strand of strands) {
+    const arr = strand.live;
+    const wiggle = strand.amp * (1.05 - 0.55 * resolve) * life;
+    const t = time * 0.85 + strand.phase;
+    for (let i = 0; i < SEGMENTS; i++) {
+      const i3 = i * 3;
+      const u = i / SEGMENTS;
+      const x = lerp(strand.knot[i3], strand.calm[i3], resolve);
+      const y = lerp(strand.knot[i3 + 1], strand.calm[i3 + 1], resolve);
+      const z = lerp(strand.knot[i3 + 2], strand.calm[i3 + 2], resolve);
+      arr[i3] =
+        x +
+        Math.sin(t * 1.15 + y * 1.6 + u * 8) * wiggle +
+        pointer.x * 0.12 * (1 - resolve);
+      arr[i3 + 1] =
+        y +
+        Math.sin(t * 0.9 + z * 1.4 + u * 6) * wiggle * 0.85 -
+        pointer.y * 0.07 * (1 - resolve);
+      arr[i3 + 2] = z + Math.cos(t * 1.05 + x * 1.2 + u * 7) * wiggle;
+    }
+
+    smoothClosed(arr);
+    writeTube(arr, strand.positions, strand.normals, strand.radius);
+    strand.posAttr.needsUpdate = true;
+    strand.nrmAttr.needsUpdate = true;
+  }
+}
+
 function ThreadField() {
   const groupRef = useRef<THREE.Group>(null);
-  const strands = useMemo(() => {
-    const list: Strand[] = [];
-    for (let s = 0; s < STRANDS; s++) {
-      const spec = CABLES[s % CABLES.length];
-      const live = new Float32Array(SEGMENTS * 3);
-      knotPath(s, SEGMENTS, live);
-      const knot = live.slice();
-      const calm = new Float32Array(SEGMENTS * 3);
-      fillCalm(s, spec.family, calm);
-      const { geom, positions, normals, posAttr, nrmAttr } = makeTubeGeometry();
-      const mat = makeCableMaterial(spec);
-      const mesh = new THREE.Mesh(geom, mat);
-      mesh.frustumCulled = false;
-      mesh.castShadow = false;
-      list.push({
-        mesh,
-        family: spec.family,
-        knot,
-        calm,
-        live,
-        positions,
-        normals,
-        posAttr,
-        nrmAttr,
-        mat,
-        phase: hash(s) * Math.PI * 2,
-        amp: 0.035 + hash(s + 4) * 0.03,
-        radius: 0.034 + hash(s + 2) * 0.012,
-      });
-    }
-    return list;
-  }, []);
+  const strandsRef = useRef<Strand[] | null>(null);
 
   useLayoutEffect(() => {
     const group = groupRef.current;
     if (!group) return;
+    const strands = createStrands();
+    strandsRef.current = strands;
     for (const strand of strands) group.add(strand.mesh);
     return () => {
+      strandsRef.current = null;
       for (const strand of strands) {
         group.remove(strand.mesh);
         strand.mesh.geometry.dispose();
@@ -400,11 +441,12 @@ function ThreadField() {
         strand.mat.dispose();
       }
     };
-  }, [strands]);
+  }, []);
 
   useFrame(({ clock, scene }) => {
     const group = groupRef.current;
-    if (!group) return;
+    const strands = strandsRef.current;
+    if (!group || !strands) return;
     if (!group.parent) scene.add(group);
 
     const { progress, pointer, reduced } = sceneClock;
@@ -412,32 +454,7 @@ function ThreadField() {
     const resolve = reduced ? 1 : smooth(progress, 0.16, 0.62);
     const life = reduced ? 0.15 : 1;
 
-    for (const strand of strands) {
-      const arr = strand.live;
-      const wiggle = strand.amp * (1.05 - 0.55 * resolve) * life;
-      const t = time * 0.85 + strand.phase;
-      for (let i = 0; i < SEGMENTS; i++) {
-        const i3 = i * 3;
-        const u = i / SEGMENTS;
-        const x = lerp(strand.knot[i3], strand.calm[i3], resolve);
-        const y = lerp(strand.knot[i3 + 1], strand.calm[i3 + 1], resolve);
-        const z = lerp(strand.knot[i3 + 2], strand.calm[i3 + 2], resolve);
-        arr[i3] =
-          x +
-          Math.sin(t * 1.15 + y * 1.6 + u * 8) * wiggle +
-          pointer.x * 0.12 * (1 - resolve);
-        arr[i3 + 1] =
-          y +
-          Math.sin(t * 0.9 + z * 1.4 + u * 6) * wiggle * 0.85 -
-          pointer.y * 0.07 * (1 - resolve);
-        arr[i3 + 2] = z + Math.cos(t * 1.05 + x * 1.2 + u * 7) * wiggle;
-      }
-
-      smoothClosed(arr);
-      writeTube(arr, strand.positions, strand.normals, strand.radius);
-      strand.posAttr.needsUpdate = true;
-      strand.nrmAttr.needsUpdate = true;
-    }
+    stepStrands(strands, time, resolve, life, pointer);
 
     if (!reduced) {
       group.rotation.y = Math.sin(time * 0.12) * 0.08 * (1 - resolve * 0.6);

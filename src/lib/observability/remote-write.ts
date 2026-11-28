@@ -3,9 +3,7 @@ import { grafanaPromPushConfig } from "@/lib/observability/grafana-env";
 import { getMetricsRegister } from "@/lib/observability/metrics";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __portfolio_prom_flush_timer: ReturnType<typeof setTimeout> | undefined;
-  // eslint-disable-next-line no-var
   var __portfolio_prom_flushing: boolean | undefined;
 }
 

@@ -2,9 +2,7 @@ import { sql } from "drizzle-orm";
 import { getPglite, requireDb, usingEmbeddedDb } from "@/db";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __portfolio_schema_version: number | undefined;
-  // eslint-disable-next-line no-var
   var __portfolio_schema_migrating: Promise<void> | undefined;
 }
 

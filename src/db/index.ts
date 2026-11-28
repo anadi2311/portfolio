@@ -6,9 +6,7 @@ import * as schema from "@/db/schema";
 export type { AppDb } from "@/db/types";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __portfolio_db: AppDb | undefined;
-  // eslint-disable-next-line no-var
   var __portfolio_db_mode: "postgres" | "pglite" | undefined;
 }
 

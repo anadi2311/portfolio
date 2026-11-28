@@ -690,23 +690,40 @@ function ShoreWorld() {
   const lanternLight = useRef<THREE.PointLight>(null);
   const beamMat = useRef<THREE.ShaderMaterial>(null);
   const beamMesh = useRef<THREE.Mesh>(null);
-  const keyColor = useMemo(() => new THREE.Color(), []);
-  const fillColor = useMemo(() => new THREE.Color(), []);
-  const leftDir = useMemo(() => new THREE.Vector3(), []);
+  const scratchRef = useRef<{
+    keyColor: THREE.Color;
+    fillColor: THREE.Color;
+    leftDir: THREE.Vector3;
+    coneDir: THREE.Vector3;
+    toCam: THREE.Vector3;
+    lampWorld: THREE.Vector3;
+    skyLow: THREE.Color;
+    fogColor: THREE.Color;
+    beamDir: THREE.Vector3;
+    origin: THREE.Vector3;
+    hemiSky: THREE.Color;
+    hemiGround: THREE.Color;
+    viewDir: THREE.Vector3;
+    toSun: THREE.Vector3;
+  } | null>(null);
 
   const starGeo = useMemo(() => {
     const count = 320;
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count);
+    const seeded = (n: number) => {
+      const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+      return x - Math.floor(x);
+    };
     for (let i = 0; i < count; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const y = 0.18 + Math.random() * 0.82;
+      const theta = seeded(i * 3 + 1) * Math.PI * 2;
+      const y = 0.18 + seeded(i * 3 + 2) * 0.82;
       const ring = Math.sqrt(Math.max(0, 1 - y * y));
       const radius = 42;
       positions[i * 3] = Math.cos(theta) * ring * radius;
       positions[i * 3 + 1] = y * radius * 0.72;
       positions[i * 3 + 2] = Math.sin(theta) * ring * radius;
-      seeds[i] = Math.random();
+      seeds[i] = seeded(i * 3 + 3);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -825,20 +842,44 @@ function ShoreWorld() {
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }, []);
-  const coneDir = useMemo(() => new THREE.Vector3(), []);
-  const toCam = useMemo(() => new THREE.Vector3(), []);
-  const lampWorld = useMemo(() => new THREE.Vector3(), []);
-  const skyLow = useMemo(() => new THREE.Color(), []);
   const beamUniforms = useMemo(() => ({ uStrength: { value: 0.35 } }), []);
-  const fogColor = useMemo(() => new THREE.Color(), []);
-  const beamDir = useMemo(() => new THREE.Vector3(), []);
-  const origin = useMemo(() => new THREE.Vector3(), []);
-  const hemiSky = useMemo(() => new THREE.Color(), []);
-  const hemiGround = useMemo(() => new THREE.Color(), []);
-  const viewDir = useMemo(() => new THREE.Vector3(), []);
-  const toSun = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((state) => {
+    if (!scratchRef.current) {
+      scratchRef.current = {
+        keyColor: new THREE.Color(),
+        fillColor: new THREE.Color(),
+        leftDir: new THREE.Vector3(),
+        coneDir: new THREE.Vector3(),
+        toCam: new THREE.Vector3(),
+        lampWorld: new THREE.Vector3(),
+        skyLow: new THREE.Color(),
+        fogColor: new THREE.Color(),
+        beamDir: new THREE.Vector3(),
+        origin: new THREE.Vector3(),
+        hemiSky: new THREE.Color(),
+        hemiGround: new THREE.Color(),
+        viewDir: new THREE.Vector3(),
+        toSun: new THREE.Vector3(),
+      };
+    }
+    const {
+      keyColor,
+      fillColor,
+      leftDir,
+      coneDir,
+      toCam,
+      lampWorld,
+      skyLow,
+      fogColor,
+      beamDir,
+      origin,
+      hemiSky,
+      hemiGround,
+      viewDir,
+      toSun,
+    } = scratchRef.current;
+
     const { time, angle, exposure, reduced, journey } = shoreClock;
     const t = reduced ? 0 : time;
     const j = reduced ? 0 : journey;
@@ -847,8 +888,6 @@ function ShoreWorld() {
     const lamp = 1 - exposure;
     // Steady yaw only: pitching toward the lede read as the beam nodding back and forth.
     beamDir.set(-Math.sin(angle), -0.02, -Math.cos(angle)).normalize();
-    waterUniforms.uTime.value = t;
-    waterUniforms.uExposure.value = e;
     const waterLive = waterMat.current?.uniforms;
     if (waterLive) {
       waterLive.uTime.value = t;
@@ -859,7 +898,6 @@ function ShoreWorld() {
     // strength stays up near the lamp so the approach still reads as a beam.
     const onWords = shoreClock.onWords || 0;
     const coneStr = 0.48 * lamp * (1 - 0.35 * onWords);
-    beamUniforms.uStrength.value = coneStr;
     // R3F clones uniforms into the material; write the live copy or the cone never dims.
     if (beamMat.current) beamMat.current.uniforms.uStrength.value = coneStr;
     if (beamMesh.current) {
@@ -982,21 +1020,22 @@ function ShoreWorld() {
     }
 
     // Reflections follow whatever is in the sky this frame.
-    const wu = (waterMat.current?.uniforms ?? waterUniforms) as typeof waterUniforms;
-    skyLow.copy(NIGHT.horizon).lerp(LIT.horizon, e);
-    wu.uSky.value.copy(skyLow);
-    if (sunRig.current) wu.uSun.value.copy(sunRig.current.position);
-    wu.uSunAmt.value = sunUp;
-    if (moonRig.current) wu.uMoon.value.copy(moonRig.current.position);
-    wu.uMoonAmt.value = rise * (1 - e * 0.8);
-
-    // Cone on the water only — keep wash/glare low so the vault does not brighten with the swing.
+    const wu = waterMat.current?.uniforms as typeof waterUniforms | undefined;
     if (beamRig.current) beamRig.current.getWorldPosition(lampWorld);
-    wu.uLamp.value.copy(lampWorld);
     coneDir.set(beamDir.x, 0, beamDir.z).normalize();
-    wu.uBeam.value.set(coneDir.x, coneDir.z);
     const landed = 1 - shoreSmooth(0.02, 0.3, j);
-    wu.uBeamAmt.value = 0.35 * lamp * landed * (1 - 0.75 * shoreClock.onWords);
+    if (wu) {
+      skyLow.copy(NIGHT.horizon).lerp(LIT.horizon, e);
+      wu.uSky.value.copy(skyLow);
+      if (sunRig.current) wu.uSun.value.copy(sunRig.current.position);
+      wu.uSunAmt.value = sunUp;
+      if (moonRig.current) wu.uMoon.value.copy(moonRig.current.position);
+      wu.uMoonAmt.value = rise * (1 - e * 0.8);
+      // Cone on the water only — keep wash/glare low so the vault does not brighten with the swing.
+      wu.uLamp.value.copy(lampWorld);
+      wu.uBeam.value.set(coneDir.x, coneDir.z);
+      wu.uBeamAmt.value = 0.35 * lamp * landed * (1 - 0.75 * shoreClock.onWords);
+    }
     toCam.copy(cam.position).sub(lampWorld).setY(0).normalize();
     const facing = Math.max(0, coneDir.dot(toCam));
     const glare = Math.pow(facing, 22) * landed * lamp * (1 - 0.9 * shoreClock.onWords) * 0.2;

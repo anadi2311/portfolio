@@ -904,7 +904,7 @@ export function AuthBearerJwtDiagram() {
         fontSize={18}
         fontFamily={DIAGRAM_FONT}
       >
-        Jordan's phone app
+        Jordan&apos;s phone app
       </text>
       <text
         x={150}
@@ -1157,7 +1157,7 @@ export function AuthBearerJwtDiagram() {
         fontSize={16}
         fontFamily={DIAGRAM_FONT}
       >
-        Bearer JWT (many APIs / this site's Auth.js cookie contents): server verifies the signature
+        Bearer JWT (many APIs / this site&apos;s Auth.js cookie contents): server verifies the signature
       </text>
       <text
         x={70}

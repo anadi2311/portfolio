@@ -1,6 +1,7 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
+import { useEffect } from "react";
 import * as THREE from "three";
 import { IntentScene, sceneClock } from "./IntentScene";
 
@@ -11,9 +12,11 @@ type Props = {
 };
 
 export default function IntentCanvas({ progress, pointer, reduced }: Props) {
-  sceneClock.progress = progress;
-  sceneClock.pointer = pointer;
-  sceneClock.reduced = reduced;
+  useEffect(() => {
+    sceneClock.progress = progress;
+    sceneClock.pointer = pointer;
+    sceneClock.reduced = reduced;
+  }, [progress, pointer, reduced]);
 
   return (
     <Canvas

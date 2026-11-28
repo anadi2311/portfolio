@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq, sql } from "drizzle-orm";
 import { auth } from "@/auth";

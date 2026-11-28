@@ -6,7 +6,6 @@ import type { AppDb } from "@/db/types";
 import * as schema from "@/db/schema";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __portfolio_pglite: PGlite | undefined;
 }
 

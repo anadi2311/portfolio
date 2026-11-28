@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 
 /** Diagram map passed into `getMDXComponents` (avoids MDXComponents index clash). */
-type LessonDiagrams = Record<string, ComponentType<any>>;
+type LessonDiagrams = Record<string, ComponentType<never>>;
 
 /**
  * Dynamically load only the diagram components the current lesson uses.

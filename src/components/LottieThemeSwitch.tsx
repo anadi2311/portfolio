@@ -2,7 +2,7 @@
 
 import { DotLottieReact, type DotLottie } from "@lottiefiles/dotlottie-react";
 import { useTheme } from "next-themes";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
 const LOTTIE_SRC = "/lottie/dark-mode-button.lottie";
@@ -29,24 +29,37 @@ function pinThemeFrame(player: DotLottie, dark: boolean) {
   player.setFrame(dark ? DARK_FRAME : LIGHT_FRAME);
 }
 
+const emptySubscribe = () => () => {};
+
+function subscribeReducedMotion(onStoreChange: () => void) {
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mq.addEventListener("change", onStoreChange);
+  return () => mq.removeEventListener("change", onStoreChange);
+}
+
+function getReducedMotionSnapshot() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 /**
  * Learn docs theme toggle driven by the Lottie day/night timeline.
  * Keep the button wide so the night glyph reads clearly. Home keeps ThemeSwitch.
  */
 export function LottieThemeSwitch({ className, mode = "light-dark" }: Props) {
   const { setTheme, resolvedTheme, theme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    () => false,
+  );
   const [dotLottie, setDotLottie] = useState<DotLottie | null>(null);
-  const [reducedMotion, setReducedMotion] = useState(false);
   const animatingRef = useRef(false);
   const targetDarkRef = useRef(false);
-
-  useEffect(() => {
-    setMounted(true);
-    setReducedMotion(
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    );
-  }, []);
 
   const isDark =
     mounted &&

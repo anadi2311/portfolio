@@ -1,11 +1,8 @@
 import client from "prom-client";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __portfolio_prom_register: client.Registry | undefined;
-  // eslint-disable-next-line no-var
   var __portfolio_http_requests: client.Counter<string> | undefined;
-  // eslint-disable-next-line no-var
   var __portfolio_http_duration: client.Histogram<string> | undefined;
 }
 

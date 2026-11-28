@@ -15,7 +15,7 @@ import {
  * Looser than `MDXComponents` so spreads do not trip the NestedMDXComponents
  * index vs HTML `cache` / `Component<never>` clash in current @types/mdx.
  */
-type ExtraMDX = Record<string, ComponentType<any> | undefined>;
+type ExtraMDX = Record<string, ComponentType<never> | undefined>;
 
 /** Shared MDX primitives. Lesson-specific diagrams load via `loadLessonDiagrams`. */
 export function getMDXComponents(components?: ExtraMDX) {

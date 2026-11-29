@@ -4,17 +4,59 @@ export type RateLimitResult =
   | { ok: true; remaining: number; limit: number }
   | { ok: false; remaining: 0; limit: number; retryAfterSec: number };
 
+type MemoryBucket = { count: number; resetAt: number };
+
+declare global {
+  var __portfolio_rate_limit_mem: Map<string, MemoryBucket> | undefined;
+}
+
+function allowFixedWindowInMemory(
+  redisKey: string,
+  limit: number,
+  windowSec: number,
+): RateLimitResult {
+  if (!globalThis.__portfolio_rate_limit_mem) {
+    globalThis.__portfolio_rate_limit_mem = new Map();
+  }
+  const now = Date.now();
+  const store = globalThis.__portfolio_rate_limit_mem;
+  const existing = store.get(redisKey);
+  const bucket =
+    existing && existing.resetAt > now
+      ? { count: existing.count + 1, resetAt: existing.resetAt }
+      : { count: 1, resetAt: now + windowSec * 1000 };
+  store.set(redisKey, bucket);
+
+  const retryAfterSec = Math.max(Math.ceil((bucket.resetAt - now) / 1000), 1);
+  if (bucket.count > limit) {
+    return { ok: false, remaining: 0, limit, retryAfterSec };
+  }
+  return {
+    ok: true,
+    remaining: Math.max(limit - bucket.count, 0),
+    limit,
+  };
+}
+
 /**
  * Fixed-window rate limit in Redis (shared across serverless instances).
  * First hit in a window sets EXPIRE; later hits only INCR.
+ * Falls back to an in-memory map when Upstash env vars are unset (local/CI).
  */
 export async function allowFixedWindow(
   key: string,
   limit: number,
   windowSec: number,
 ): Promise<RateLimitResult> {
-  const redis = getRedis();
   const redisKey = `rl:${key}`;
+  if (
+    !process.env.UPSTASH_REDIS_REST_URL ||
+    !process.env.UPSTASH_REDIS_REST_TOKEN
+  ) {
+    return allowFixedWindowInMemory(redisKey, limit, windowSec);
+  }
+
+  const redis = getRedis();
   const count = await redis.incr(redisKey);
   if (count === 1) {
     await redis.expire(redisKey, windowSec);

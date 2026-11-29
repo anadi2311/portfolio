@@ -111,13 +111,16 @@ export function LottieThemeSwitch({ className, mode = "light-dark" }: Props) {
     if (
       typeof document !== "undefined" &&
       document.startViewTransition &&
-      !document.hidden
+      document.visibilityState === "visible"
     ) {
       try {
         const transition = document.startViewTransition(() => flushSync(apply));
-        transition.finished.catch(() => {
+        const ignoreAbort = () => {
           // Aborted transitions (tab switch mid-toggle) are expected.
-        });
+        };
+        transition.ready.catch(ignoreAbort);
+        transition.updateCallbackDone.catch(ignoreAbort);
+        transition.finished.catch(ignoreAbort);
       } catch {
         apply();
       }

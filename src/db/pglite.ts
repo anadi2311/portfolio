@@ -15,9 +15,14 @@ declare global {
  */
 export function createEmbeddedDb(): AppDb {
   if (!globalThis.__portfolio_pglite) {
-    const dataDir = path.join(process.cwd(), ".data", "pglite");
-    fs.mkdirSync(dataDir, { recursive: true });
-    globalThis.__portfolio_pglite = new PGlite(dataDir);
+    const url = process.env.DATABASE_URL?.trim();
+    if (url === "pglite://memory") {
+      globalThis.__portfolio_pglite = new PGlite();
+    } else {
+      const dataDir = path.join(process.cwd(), ".data", "pglite");
+      fs.mkdirSync(dataDir, { recursive: true });
+      globalThis.__portfolio_pglite = new PGlite(dataDir);
+    }
   }
   return drizzlePglite(globalThis.__portfolio_pglite, { schema }) as unknown as AppDb;
 }

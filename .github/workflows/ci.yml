@@ -30,6 +30,9 @@ jobs:
       - name: ESLint
         run: npm run lint
 
+      - name: Generate Next.js route types
+        run: npx next typegen
+
       - name: TypeScript
         run: npx tsc --noEmit
 

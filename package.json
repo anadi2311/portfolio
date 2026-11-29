@@ -9,6 +9,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
     "export:diagrams": "node scripts/export-figma-diagrams.mjs",
     "db:ensure": "tsx -e \"import { ensureSchema } from './src/db/ensure-schema.ts'; ensureSchema().then(() => console.log('ok'))\"",
     "verify:grafana": "tsx scripts/verify-grafana.ts"
@@ -44,6 +48,7 @@
   },
   "devDependencies": {
     "@drawio/mcp": "^1.5.0",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
     "@types/mdx": "^2.0.14",
@@ -58,6 +63,7 @@
     "eslint-config-next": "16.3.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

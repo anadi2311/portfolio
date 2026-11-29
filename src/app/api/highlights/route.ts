@@ -106,7 +106,7 @@ export async function POST(req: Request) {
             request_id: requestId,
           },
           {
-            status: 200,
+            status: 401,
             headers: {
               "Cache-Control": "no-store",
               "X-Request-Id": requestId,

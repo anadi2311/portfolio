@@ -1,0 +1,107 @@
+name: Deploy to learn-prod (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Immutable commit SHA already verified in learn-dev (e.g. 7f7cb7c)"
+        required: true
+        type: string
+      reason:
+        description: "Short release note saved to Helm release history"
+        required: false
+        default: "Promoted after learn-dev acceptance"
+        type: string
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: anadi2311/portfolio
+  GCP_PROJECT_ID: project-e829cadf-c283-4627-9fd
+  GKE_CLUSTER: portfolio-lab
+  GKE_ZONE: us-central1-a
+  WIF_PROVIDER: projects/839812054913/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+  DEPLOYER_SA: portfolio-gke-deployer@project-e829cadf-c283-4627-9fd.iam.gserviceaccount.com
+
+jobs:
+  deploy-prod:
+    name: Promote verified SHA to learn-prod (GKE)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Reject floating tags and verify commit SHA format
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          if ! [[ "$INPUT_TAG" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error::image_tag must be a 7-to-40 character lowercase hex Git commit SHA (never 'latest'). Received: '$INPUT_TAG'"
+            exit 1
+          fi
+          echo "Verified immutable commit SHA tag: $INPUT_TAG"
+
+      - name: Check out Helm chart from private portfolio-infra
+        uses: actions/checkout@v4
+        with:
+          repository: anadi2311/portfolio-infra
+          ref: main
+          path: portfolio-infra
+          ssh-key: ${{ secrets.PORTFOLIO_INFRA_DEPLOY_KEY }}
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER_SA }}
+
+      - name: Fetch GKE cluster credentials
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ env.GKE_CLUSTER }}
+          location: ${{ env.GKE_ZONE }}
+          project_id: ${{ env.GCP_PROJECT_ID }}
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Upgrade learn-prod release via Helm
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          INPUT_REASON: ${{ inputs.reason }}
+        run: |
+          helm upgrade --install portfolio-web portfolio-infra/charts/portfolio-web \
+            --namespace learn-prod \
+            --create-namespace \
+            --values portfolio-infra/charts/portfolio-web/values-prod.yaml \
+            --set image.tag="$INPUT_TAG" \
+            --description "SHA ${INPUT_TAG}: ${INPUT_REASON}" \
+            --wait \
+            --timeout 5m
+
+      - name: Inspect learn-prod rollout and Helm history
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          INPUT_REASON: ${{ inputs.reason }}
+        run: |
+          {
+            echo "### Promoted to learn-prod"
+            echo ""
+            echo "- **Image:** \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${INPUT_TAG}\`"
+            echo "- **Namespace:** \`learn-prod\`"
+            echo "- **Reason:** ${INPUT_REASON}"
+            echo ""
+            echo "#### Helm release history"
+            echo '```text'
+            helm history portfolio-web -n learn-prod
+            echo '```'
+            echo ""
+            echo "#### Live Kubernetes objects"
+            echo '```text'
+            kubectl get externalsecret,pods,svc,ingress -n learn-prod
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

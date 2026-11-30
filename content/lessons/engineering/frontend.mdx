@@ -62,7 +62,7 @@ One Next.js Node process (our server)
 
 A **process** is one running program. On this site, pages and APIs are two doors into the same Node program: `page.tsx` returns HTML, and `route.ts` returns JSON.
 
-A site made only of static files on a CDN has no Node process of ours running when someone visits. Every visitor receives files that were made ahead of time, and Next.js calls that pattern a **static export** (`output: "export"`). This portfolio does not use it, because login sessions, comments, and `/api/...` all need a server.
+A site made only of static files on a content delivery network (CDN) has no Node process of ours running when someone visits. Every visitor receives files that were made ahead of time, and Next.js calls that pattern a **static export** (`output: "export"`). This portfolio does not use it, because login sessions, comments, and `/api/...` all need a server.
 
 One first guess is that every Next.js site is a static brochure. You can check the real mode by reading the config and by looking for a `src/app/api` folder.
 
@@ -667,7 +667,7 @@ Prefer official docs when APIs change. Use books and videos for fundamentals and
 | UI craft without heavy theory | *Refactoring UI* (Schoger & Wathan) | Hierarchy, space, color |
 | Interaction fundamentals | Norman, *The Design of Everyday Things* | Affordances and feedback |
 | HTML and CSS from zero | Duckett, *HTML and CSS: Design and Build Websites* | First two layers, visual map |
-| JavaScript deeply | Haverbeke, [*Eloquent JavaScript*](https://eloquentjavascript.net/) (free) | Language without a framework |
+| JavaScript in depth | Haverbeke, [*Eloquent JavaScript*](https://eloquentjavascript.net/) (free) | Language without a framework |
 | JavaScript mental models | Simpson, *You Don’t Know JS Yet* | Scope, closures, async |
 | Accessibility | *Inclusive Components* (Heydon Pickering); [WCAG](https://www.w3.org/WAI/standards-guidelines/wcag/) | States and semantics |
 | React mental model | [React docs: Learn React](https://react.dev/learn) | Components, props, state |
@@ -704,6 +704,6 @@ Watch with a repo open and rebuild what you see. Binge-watching does not replace
 | Next.js from the source | [Vercel / Next.js](https://www.youtube.com/@Vercel) | Align with App Router docs |
 | Visual CSS and React craft | [Josh W Comeau](https://www.youtube.com/@JoshComeau) | Animation intuition; read the essays too |
 
-A good cold-start path runs from Duckett or MDN HTML and CSS, to Eloquent JavaScript (functions and the DOM), to Kevin Powell layouts, to the React docs Learn React, and finally to one Vite or Next first viewport. Use AI only after you can read the file it generated.
+A good cold-start path runs from Duckett or MDN HTML and CSS, to Eloquent JavaScript (functions and the Document Object Model (DOM)), to Kevin Powell layouts, to the React docs Learn React, and finally to one Vite or Next first viewport. Use AI only after you can read the file it generated.
 
 Previous: [The stack for the app](/learn/engineering/why-this-stack). Next: [APIs](/learn/engineering/apis).

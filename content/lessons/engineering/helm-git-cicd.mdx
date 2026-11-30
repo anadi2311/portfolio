@@ -1,92 +1,196 @@
 ---
 title: "Helm, Git, and CI/CD"
-summary: "How a Learn fix moves from a pull request to practice, then to readers: Git nouns, live CI on this repo, Helm values stubs, and the same-image promote rule. Honest about what is wired today."
+summary: "How a Learn fix moves from a ticket to production: designing unit, integration, and end-to-end tests, running GitHub Actions CI on pull requests, packaging Kubernetes YAML with Helm, syncing secrets with External Secrets Operator, and promoting one tested image tag from dev to prod."
 audience: Both
 status: published
 order: 13
 ---
 
-Jordan tries to save a highlight. The page returns **401**. That status means the server did not accept who he is. He files a ticket.
+Jordan tries to save a highlight on a lesson, and the page returns **401**, which means the server did not accept who he is. He files a bug ticket.
 
-Maya opens a **branch**. A branch is a parallel line of commits so unfinished work stays off the shared default line. She commits a fix. She opens a **pull request**. A pull request is a request on GitHub to merge that branch after review.
+In [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud), you created the Google Cloud network, secret slots, and Kubernetes cluster in Terraform. Now the focus shifts from the infrastructure underneath to shipping the application itself: writing tests that prove Maya's fix works, running those tests on a pull request, packaging the app for Kubernetes with Helm, deploying to a practice environment (`learn-dev`), and promoting that exact tested build to production (`learn-prod`).
 
-On this Portfolio repo a robot already runs on every pull request. That robot is the workflow file `.github/workflows/ci.yml`.
+<Key>Automated tests prove that your code, APIs, and browser flows obey the ticket before merge, while human acceptance confirms the fix on a live URL. Helm packages the app once so you can deploy one tested image tag to `learn-dev` and promote that exact same tag to `learn-prod`.</Key>
 
-One of its steps is a **linter**. A linter is a program that reads your source files and flags style and common bug patterns before a human reviews the diff. On this repo the linter is **ESLint**. You start it with `npm run lint`.
+## Why tests and releases are product decisions
 
-Another step runs the **TypeScript** compiler (`tsc`). TypeScript is JavaScript with optional type checks. The flag `--noEmit` means "check the types, do not write new files."
+Suppose Jordan's highlight save stays broken for three days even though Maya's pull request shows green ESLint and TypeScript checkmarks. ESLint (a linter that checks code style and common syntax mistakes) and TypeScript (`tsc`, which checks types) only read source files as text. They never start the server, call an API route, or click Save in a browser. Support hears about the bug from Jordan first, and readers lose trust in the site.
 
-A human reviews. Someone merges to **main**. Main is the branch releases come from.
+Engineering picks the test runners and automation tools, such as Vitest, Playwright, and GitHub Actions. As the PM, you still own three product calls:
 
-That is as far as the **live app** ship path goes today.
+- **What must stay true** before a ticket counts as done (written as testable acceptance criteria).
+- **How fast checks run** on every pull request so engineers trust the Checks tab instead of bypassing it.
+- **How far a bad change can spread** before someone catches it (testing in `learn-dev` before touching `learn-prod`).
 
-The rest of this page teaches the **promote rule**. When Learn runs on the classroom cluster, you build one Docker **image** tagged with the git commit. You put that image on practice (`learn-dev`) first. A person confirms highlight save on that URL. Then you move the **same** tag to readers (`learn-prod`). The cluster story lives in [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud).
+Teams often confuse two different signals of "done":
 
-That lesson already declared a Google Kubernetes Engine (GKE) cluster in Terraform. The module folder is `modules/portfolio_gke`. A boolean flag named `enable_gke` turns the cluster on or off.
+- **Merged to `main`** means Git accepted the commits into the default branch.
+- **Accepted by a person** means someone opened the running app at the promised URL and confirmed that Jordan can save a highlight.
 
-The classroom created cluster `portfolio-lab` with reviewed plans and manual applies. Then it set `enable_gke = false` and applied again. Nodes are not billing while you study this chapter. To wake the cluster later, open a pull request that sets the flag true, then apply in platform-cloud.
+Only the second signal closes the ticket. Maya could copy files straight from her laptop using Secure Shell (SSH, an encrypted terminal connection to a remote server), yet doing so leaves almost no audit trail and breaks down as soon as a second engineer joins. Pull requests, automated tests, and repeatable Helm deploys give the team a clear record of what changed, what passed, and how to roll back.
 
-This page still does not install Learn into the cluster. **Helm** (taught below) is the package tool for that job. Chart files today are **stubs**: short values files that name namespaces and image knobs. They are not a full live install.
+## How to design automated tests from a ticket
 
-<Key>Continuous integration (CI) checks the pull request before merge. Acceptance is a person on a URL. Promote moves one tested image tag to practice first. The cluster wakes when Terraform flag `enable_gke` is true. Helm installs are still stubs.</Key>
+Before writing a single line of test code, start with what a test is. Every automated test follows the same three steps, called **Arrange, Act, Assert**:
 
-## Live today versus later
+1. **Arrange:** Set up the starting state or input (for example, a signed-out visitor or a sample lesson string).
+2. **Act:** Run the real code under test (call a function, send an HTTP request to an API route, or click a button in a browser).
+3. **Assert:** Compare the actual result against the expected product behavior. If they match, the test **passes (green)**. If they differ, the test **fails (red)** and prints expected versus actual so the engineer sees what broke.
 
-Jordan can still fail to save a highlight. Closing that ticket needs a person on a real URL, not only a green check.
+### Where tests start in a PM ticket
 
-Maya's pull request can still go green on ESLint and TypeScript. Those tools never open a browser and click Save.
+A PM does not write Vitest or Playwright code, yet you still design what gets tested by writing concrete **Acceptance Criteria** inside the ticket using **Given, When, Then**. Include both the happy path and at least one guard or failure case:
 
-Google may have no `portfolio-lab` nodes right now. On `main`, `enable_gke` is false on purpose so the cluster stays destroyed while you study. The Terraform module is still in git. The cluster is sleeping, not missing from the repo.
+> **Ticket: Save highlight on lesson page**
+> - *Given* Jordan is signed out, *when* his browser sends `POST /api/highlights`, *then* the server returns `401` (`unauthenticated`) and writes zero rows to the database.
+> - *Given* Jordan is signed in and submits an empty quote, *when* the server validates the body, *then* it returns `400` (`invalid_body`).
+> - *Given* Jordan is signed in and saves a valid quote, *when* he clicks Save, *then* the server returns `201` and the quote appears in `GET /api/highlights`.
 
-Those are three different facts. The table lists each piece on its own row so they stay separate. Left column is the piece. Right column is what this specimen already runs.
+Clear criteria do two jobs at once. Engineering translates them into automated tests that guard every future pull request, and you reuse the exact same list when verifying the feature in `learn-dev`.
 
-| Piece | Status on this specimen |
+### The four rungs of the test ladder
+
+Not every check needs a full browser. Fast tests run in milliseconds and catch math or logic mistakes early; slower tests boot more of the real stack and catch wiring bugs across routes, databases, and the user interface.
+
+| Rung | What it tests | Speed | Portfolio specimen | What a failure catches |
+|---|---|---|---|---|
+| **Unit test** | One isolated function in memory, with no database or network. | Milliseconds | `tests/unit/reading-time.test.ts` | Reading-time math or frontmatter stripping breaks after a refactor. |
+| **Integration test (auth and database)** | An API route talking to a real database and session check. | Under 1 second | `tests/integration/highlights-api.test.ts` | Someone removes the `401` sign-in guard or breaks a Postgres insert. |
+| **Integration test (API contract)** | An API route enforcing idempotency (repeating the same action yields the same result instead of double-counting), status codes, and validation rules. | Under 1 second | `tests/integration/reactions-api.test.ts` | Repeat claps double-count, or an unknown lesson slug crashes with `500`. |
+| **End-to-end (E2E) test** | A real headless browser (a real browser running in the background without opening a visible window) loading a page, clicking controls, and checking the visible screen. | Seconds | `tests/e2e/lesson-clap.spec.ts` | A broken button handler, missing API wire-up, or broken client bundle. |
+
+Human **acceptance testing** sits on top of those four automated rungs: after automated checks pass, a person opens the live `learn-dev` URL and verifies the user experience end to end.
+
+### Reading Vitest syntax for unit and integration tests
+
+When you open a Vitest file such as `tests/unit/reading-time.test.ts` or `tests/integration/highlights-api.test.ts`, six building blocks explain almost everything on the screen:
+
+| Syntax | What it does | Why it matters |
+|---|---|---|
+| `describe("...", () => { ... })` | Groups related test cases under one readable heading. | When a check fails in CI, you see which feature group broke. |
+| `it("...", () => { ... })` | Defines one single scenario (one Arrange, Act, Assert check). | Each `it` block prints its own green checkmark or red cross. |
+| `expect(actual).toBe(expected)` | Compares what the code returned against the expected answer. | Fails the test and prints expected versus received when they differ. |
+| `beforeAll` and `beforeEach` | Setup hooks that run once before the group, or before every `it` case. | Lets integration tests create database tables once and reset rows between cases so tests do not interfere with each other. |
+| `vi.mock("@/auth", ...)` | Replaces one external helper (like sign-in cookies) with a controlled fake. | Lets Test 2 simulate Jordan signed out (`null`) or signed in without needing a live third-party login screen (OAuth, such as Sign in with Google). |
+| `DATABASE_URL = "pglite://memory"` | Points Drizzle at an in-memory Postgres engine inside Node.js. | Runs real Structured Query Language (SQL) inserts and unique constraints in milliseconds without touching production Neon rows or needing cloud secrets on a PR. |
+
+Here is the real unit test shape from `tests/unit/reading-time.test.ts`:
+
+```ts
+import { describe, expect, it } from "vitest";
+import { countWords, stripFrontmatter } from "@/lib/reading-time";
+
+describe("reading-time (Unit Test 1)", () => {
+  it("ignores YAML frontmatter when counting lesson words", () => {
+    // Arrange: sample MDX with frontmatter and 5 body words
+    const mdx = "---\ntitle: Sample\n---\nJordan clicks save on highlights.";
+
+    // Act: run the real helper functions
+    const words = countWords(stripFrontmatter(mdx));
+
+    // Assert: only the 5 body words are counted
+    expect(words).toBe(5);
+  });
+});
+```
+
+Integration tests follow the same syntax, adding `async` and calling a real Next.js API route handler (`POST(req)`):
+
+```ts
+it("returns 401 and writes no row when Jordan is signed out", async () => {
+  // Arrange: simulate no active session
+  mockAuth.mockResolvedValue(null);
+  const req = new Request("http://localhost/api/highlights", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lessonSlug: "engineering/helm-git-cicd", quote: "CI checks before merge." }),
+  });
+
+  // Act: call the real route handler against in-memory Postgres
+  const res = await POST(req);
+
+  // Assert: rejected with 401 and zero rows written
+  expect(res.status).toBe(401);
+});
+```
+
+### Reading Playwright syntax for browser tests
+
+Vitest runs inside Node.js and never renders CSS, clicks a button, or runs client React hooks. **Playwright** launches a real headless Chromium browser and drives it like a human reader. In `playwright.config.ts`, the `webServer` block starts the built Next.js server on `http://127.0.0.1:3100` with `DATABASE_URL=pglite://memory` before any browser test begins.
+
+| Syntax | What it does | Why it matters |
+|---|---|---|
+| `test("...", async ({ page }) => { ... })` | Starts one isolated browser tab (`page`) with fresh cookies and storage. | Guarantees a clean visitor session on every run. |
+| `await page.goto("/learn/...")` | Navigates the browser to a real route on the running server. | Proves the server returns valid HTML and starts interactive React code in the browser without crashing. |
+| `page.getByRole("heading", ...)` or `page.locator(...)` | Finds an element on screen by its accessible role or CSS selector. | Encourages accessible markup and breaks if the button disappears. |
+| `await expect(el).toBeVisible()` | Waits until the element appears on screen (retrying up to the timeout). | Avoids flaky timing bugs while React finishes loading data. |
+| `await clapButton.click()` | Fires a real browser click event, triggering the client `fetch` call. | Exercises the full path from browser button to API route to database and back. |
+| `await page.reload()` | Refreshes the page inside the same browser context. | Proves cookies and database state persist across a real reload. |
+
+Here is the core flow from `tests/e2e/lesson-clap.spec.ts`:
+
+```ts
+test("Jordan opens a lesson, clicks Clap, and sees the count update", async ({ page }) => {
+  // Arrange: open a real lesson and wait for the Clap button to load at 0
+  await page.goto("/learn/product/how-pm-begins");
+  const clapButton = page.locator("#lesson-reaction button");
+  await expect(clapButton).toContainText("Clap");
+  await expect(clapButton).toContainText("0");
+
+  // Act: click Clap as a real browser visitor
+  await clapButton.click();
+
+  // Assert: visible UI updates to Clapped (1) and survives a reload
+  await expect(clapButton).toContainText("Clapped");
+  await expect(clapButton).toContainText("1");
+  await page.reload();
+  await expect(clapButton).toContainText("Clapped");
+});
+```
+
+### Walking through the four real Portfolio tests
+
+This repository ships two standard tools: **Vitest** runs unit and integration tests in Node.js (`npm test`), and **Playwright** drives a real headless Chromium browser (`npm run test:e2e`). Integration tests use an in-memory **PGlite** Postgres instance (`DATABASE_URL=pglite://memory`), so every test runs real SQL queries without touching production Neon data or requiring cloud credentials on a pull request.
+
+**Test 1 (Unit):** `tests/unit/reading-time.test.ts` imports `stripFrontmatter`, `countWords`, and `readingTimeFromWordCount` from `src/lib/reading-time.ts`. It passes sample markdown with YAML frontmatter, asserts the metadata words are ignored, checks that 450 words format as `2–3 min`, and verifies that 0 words clamp to `1 min`.
+
+**Test 2 (Integration: auth and Postgres):** `tests/integration/highlights-api.test.ts` calls the real `POST` and `GET` handlers in `src/app/api/highlights/route.ts`. It runs three cases against real in-memory Postgres tables: signed out returns `401` with zero rows written, signed in with an empty quote returns `400`, and signed in with a valid quote returns `201` and reads the same quote back through `GET /api/highlights`.
+
+**Test 3 (Integration: API contract and idempotency):** `tests/integration/reactions-api.test.ts` calls `POST` and `GET` in `src/app/api/lessons/[track]/[lesson]/reactions/route.ts`. The first clap from a visitor returns `201` (`created: true`, `count: 1`). A second clap from the same visitor returns `200` (`created: false`, still `count: 1`), proving the unique database constraint prevents double-counting. An unknown lesson slug returns `400` (`unknown_lesson`).
+
+**Test 4 (End-to-End browser):** `tests/e2e/lesson-clap.spec.ts` starts the built Next.js server on port `3100` with in-memory Postgres, opens `/learn/product/how-pm-begins` in Chromium, waits for the Clap button to load at `0`, clicks it, asserts the button switches to `Clapped` with count `1` and the accessibility attribute `aria-pressed="true"`, then reloads the page to confirm the browser cookie keeps the state.
+
+<TechDepth>
+
+Notice what a real failure looks like when an engineer breaks the contract. Suppose someone removes the `if (!session?.user?.id)` guard in `src/app/api/highlights/route.ts`. ESLint and TypeScript still pass, and Test 1 still passes, while Test 2 fails with an explicit diff:
+
+```text
+FAIL  tests/integration/highlights-api.test.ts
+  × returns 401 and writes no row when Jordan is signed out
+    AssertionError: expected 500 to be 401 // Object.is equality
+```
+
+That diff tells the author both which product promise broke and which file to fix before any human reviews the pull request.
+
+</TechDepth>
+
+## Git, pull requests, and continuous integration
+
+Once the four tests pass on Maya's laptop, she needs a shared workflow to propose changes, run those checks on a clean machine, and merge into `main`. That workflow pairs basic Git commands with GitHub Actions.
+
+### Basic Git workflow
+
+**Git** tracks snapshots of a project on your laptop and on GitHub, giving the team a shared version history.
+
+| Term | What it means |
 |---|---|
-| Git branch, pull request, merge | Live. You do this on GitHub. |
-| App CI: ESLint + TypeScript (`tsc`) | Live in Portfolio `.github/workflows/ci.yml`. |
-| Infra CI: Terraform **plan** on pull requests | Live in [portfolio-infra](https://github.com/anadi2311/portfolio-infra). The job acts as service account `portfolio-tf-runner`. Workload Identity Federation (WIF) is the GitHub-to-Google handshake taught in platform-cloud. |
-| Infra CI: Terraform **apply** | Live. You start it by hand from the Actions tab on `main`. Merge alone does not change Google. |
-| Platform floor: virtual private cloud (VPC), runner, secret slot | Live under `terraform/envs/platform` ([platform-cloud](/learn/engineering/platform-cloud)). |
-| GKE module `portfolio_gke` | Live in Terraform. Stage 9 pull requests created it once. **`enable_gke = false` on `main` now**, so `portfolio-lab` is destroyed until a wake pull request and apply. |
-| Unit / browser tests on Actions | Not wired yet. |
-| Docker image build → GitHub Container Registry (GHCR) | Not wired yet. |
-| Helm chart templates + `helm upgrade` / Argo CD | **Stubs** in `portfolio-infra/charts/portfolio-web/`. Namespaces and image knobs only. No live Learn pods. |
-| Branded DNS / TLS at the edge | [CDN, DNS, and the edge](/learn/engineering/cdn-edge). |
+| **Repository (repo)** | The project folder tracked by Git, such as `Portfolio` or `portfolio-infra`. |
+| **Branch** | A separate line of commits that keeps work in progress off `main`. |
+| **Commit** | One saved snapshot of file changes with a message explaining why. |
+| **Pull request (PR)** | A request on GitHub to review a branch, run automated checks, and merge it. |
+| **main** | The shared default branch that releases come from. |
 
-[Docker](/learn/engineering/docker) builds the image when that job exists. [Kubernetes](/learn/engineering/kubernetes-networking) is where Pods and namespaces live once a cluster is awake. On this page you learn the robots and the promote rule. You do not leave with Learn already installed in Google Cloud.
-
-## Why the ship path is a product decision
-
-Jordan's highlight save stays broken for three days. Maya's pull request still shows green ESLint and green TypeScript. Those tools never open a browser and click Save. Support hears from Jordan first. Readers lost learning time.
-
-Engineering picks GitHub Actions or another runner. You still own how long that wait lasts. You also own how wide a bad merge spreads.
-
-Teams mix two different "done" signals:
-
-- **Merged to `main`** means Git accepted the commits.
-- **Jordan can save a highlight on the URL you promised** means a person opened that URL and checked.
-
-Only the second one closes the ticket. On this site today, that check is a preview URL or a local run. When Learn is installed on the classroom cluster, check practice (`learn-dev`) first.
-
-Maya can also copy files over SSH from a laptop. That leaves almost no audit trail. It collapses when a second engineer joins. A pull request with review and robots leaves a trail.
-
-The **Checks** tab on a pull request is where GitHub shows each workflow's green or red result. If continuous integration takes forty minutes on every copy fix, people skip that tab. Short jobs that catch real mistakes earn trust.
-
-May we merge while this check is red? If it is green, what have we still not proved?
-
-## Enough Git to follow a change
-
-**Git** stores snapshots of the project on a laptop and on GitHub. Shared undo history for the whole codebase.
-
-| Word | Plain job |
-|---|---|
-| **Repository (repo)** | The project folder Git tracks (this Portfolio site, or `portfolio-infra`) |
-| **Branch** | A parallel line of commits so unfinished work stays off `main` |
-| **Commit** | One saved snapshot plus a message |
-| **Pull request (PR)** | Ask to merge a branch; run CI; collect review |
-| **main** | The branch releases come from |
-
-For instance, take the highlight 401 again. Maya creates a branch off `main`, makes commits, and opens a PR. CI runs. A reviewer approves. Someone **merges**. `main` moves forward.
+When Maya fixes the highlight 401 bug, she creates a branch off `main`, commits her code and tests, and opens a pull request. Automated checks run on that pull request, a teammate reviews and approves the diff, and someone **merges** the branch so `main` moves forward.
 
 <GitPrPathDiagram />
 
@@ -97,44 +201,38 @@ main  ──●──●──●───────────────�
               fix/highlight-401
 ```
 
-**Clone** copies the repo to a laptop. **Pull** downloads the latest `main`. **Push** uploads your branch commits to GitHub.
+Three daily commands move commits between your laptop and GitHub: **clone** copies a repository for the first time, **pull** fetches the latest `main`, and **push** uploads your branch commits to GitHub.
 
-Interactive rebase and bisect help when history went sideways. A normal PR review almost never needs them. Stay on branch → PR → merge.
+### Continuous integration on GitHub Actions
 
-## Continuous integration on this repo
+**Continuous integration (CI)** is the habit of running automated checks on every proposed change so broken code fails before merge. **GitHub Actions** is GitHub's hosted runner that executes those checks. A **workflow** is a YAML file (a human-readable, indented configuration format) stored under `.github/workflows/`, and a **job** is a list of steps running on a fresh virtual machine.
 
-**Continuous integration (CI)** is the habit of running automated checks on every proposed change (usually every pull request) so broken rules fail before merge. The checks ask whether this branch already breaks the repo's shared rules.
+Every key in `.github/workflows/ci.yml` has a clear job:
 
-For instance, take a pull request that renames a column in code and forgets the matching TypeScript type. CI runs `tsc` and fails before a reviewer spends twenty minutes on the wrong diff.
-
-**GitHub Actions** is GitHub's hosted robot that runs those checks. A **workflow** is a YAML file under `.github/workflows/`. A **job** is a set of steps on a virtual machine that GitHub starts for you.
-
-This Portfolio repo ships `.github/workflows/ci.yml`.
-
-**When it runs**
-
-- Every pull request
-- Every push to `main`
-
-**What it does after checkout** (checkout means the job copies the branch's files onto the virtual machine)
-
-1. Install Node.js 22 and dependencies with `npm ci` (install exactly from the lockfile)
-2. Run the linter: ESLint via `npm run lint`
-3. Run TypeScript with no emit: `npx tsc --noEmit`
-
-When the Checks tab is green today, this branch introduced no ESLint findings under that Node version. It also introduced no TypeScript type errors.
-
-Green still leaves several things unproved. Jordan might still fail to save a highlight in a browser. Redis (the cache used for rate limits and clap counts) might be down. Neon (the hosted Postgres database) might be unhealthy. Readers on `learn-prod` might still run an old image, because no image-build job exists yet.
+| YAML key | What it controls | In this Portfolio repo |
+|---|---|---|
+| `on:` | Events that start the workflow. | `pull_request` and `push` to `main`. |
+| `concurrency:` | Cancels an older in-progress run when you push a newer commit to the same PR. | Saves runner minutes when you fix a typo right after pushing. |
+| `jobs:` | Named virtual machines that run steps. | Two jobs: `check` (fast) and `e2e` (browser). |
+| `runs-on:` | Operating system image for the runner. | `ubuntu-latest`, a fresh Linux machine with none of your laptop's hidden state. |
+| `needs:` | Orders one job after another. | `e2e` sets `needs: check`, so a failed lint or Vitest run skips the slower Chromium build. |
+| `uses:` | Runs a prebuilt reusable action from GitHub. | `actions/checkout@v4` copies the repo; `actions/setup-node@v4` installs Node 22. |
+| `run:` | Runs an ordinary shell command inside the runner. | `npm ci`, `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run test:e2e`. |
+| `env:` | Sets environment variables for that step only. | Supplies build-time placeholders for `npm run build` without storing real secrets in Git. |
 
 ```yaml
-# Shape of .github/workflows/ci.yml (abbreviated)
+# .github/workflows/ci.yml
 name: ci
 on:
   pull_request:
   push:
     branches: [main]
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
+    name: Lint, typecheck, and Vitest
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -144,117 +242,121 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npx next typegen
       - run: npx tsc --noEmit
+      - run: npm test
+  e2e:
+    name: End-to-end browser test (Playwright)
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - env:
+          NODE_OPTIONS: "--max-old-space-size=6144"
+          DATABASE_URL: "postgresql://build:build@127.0.0.1:5432/build"
+          AUTH_SECRET: "build-time-placeholder-not-for-runtime"
+        run: npm run build
+      - run: npm run test:e2e
 ```
 
-Open a pull request and watch the **Checks** tab. Red can block merge when branch protection requires green checks. Eng configures GitHub; you decide whether green is non-negotiable for `main`.
+Notice two details inside the workflow. First, `npx next typegen` runs before `npx tsc --noEmit` because `.next/types/` is gitignored; on a laptop `npm run dev` already generated `LayoutProps<"/">`, while a fresh Ubuntu CI machine fails TypeScript without that generation step. That is why running CI on a clean virtual machine catches hidden laptop state. Second, fast checks (`lint`, `typegen`, `tsc`, and `npm test`) finish in under two minutes. If a developer breaks Jordan's `401` guard in `src/app/api/highlights/route.ts`, ESLint and TypeScript pass, Test 2 fails red in `check`, and GitHub Actions skips `e2e` rather than spending extra minutes installing Chromium.
 
-App CI (this file) and infra CI (`portfolio-infra` Terraform workflows) are separate. A red Terraform plan should not block a Learn copy fix. A red ESLint run should not block an infra identity and access management (IAM) change unless you wire them together on purpose.
+### Reading a red check and turning it green
 
-**Continuous delivery** and **continuous deployment** both shorten to **CD**. They cover what happens after merge. With continuous delivery, `main` stays releasable and a human or a click promotes the build. With continuous deployment, every green merge goes live with no manual gate. Write down which meaning your team uses.
+When a check turns red on a pull request, the **Checks** tab shows a red cross next to the failing job (`Lint, typecheck, and Vitest`). Clicking that job opens the terminal log and jumps straight to the failed step (`Unit and integration tests (Vitest)`), where you see the exact `AssertionError` diff (`expected 200 to be 401`).
 
-A **cron** workflow wakes on a clock (for example `0 9 * * *` = 09:00 UTC daily). Teams use it for a nightly report. That is not CI. A red cron should page the report owner, not the designer who opened a CSS pull request.
+You do not open a new pull request to fix a red check. You fix the bug on the same local branch, commit, and `git push` again. GitHub Actions starts a fresh run on the new commit, runs `check` and then `e2e`, and flips the pull request to green once every step passes. With branch protection enabled on `main`, GitHub disables the Merge button until required checks pass.
 
-The **test ladder** ranks what green proves:
+Keep application CI (`Portfolio`) separate from infrastructure CI (`portfolio-infra` Terraform workflows). A failing Terraform plan should not stop a Learn copy edit from merging, and an ESLint error in Next.js should not block an identity and access management (IAM) fix in `portfolio-infra`.
 
-| Rung | What it proves | Who owns it | On this site today |
+**Continuous delivery** and **continuous deployment** both shorten to **CD**, and both describe what happens after code merges to `main`. With continuous delivery, `main` stays releasable and a human click promotes a verified build to production. With continuous deployment, every green merge goes live to production without a manual gate. A **cron** workflow wakes on a fixed schedule (such as `0 9 * * *` for 09:00 UTC daily) for tasks like nightly reports; it is not CI and should alert the report owner instead of blocking pull requests.
+
+## Helm from scratch: packaging Kubernetes YAML once
+
+In [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking), you applied raw manifest files (`deployment.yaml`, `service.yaml`, `ingress.yaml`) with `kubectl apply`. That works for one local cluster. Now Maya needs to run Learn in two isolated environments on the same Google Kubernetes Engine (GKE) cluster: `learn-dev` for practice and `learn-prod` for readers.
+
+Copy-pasting all three YAML files into a `dev/` folder and a `prod/` folder fails fast: someone adds a health probe or environment variable to `dev/deployment.yaml` and forgets to update `prod/deployment.yaml`. **Helm** is the package manager for Kubernetes that eliminates that drift.
+
+### Anatomy of a Helm chart
+
+A **chart** is a folder of reusable Kubernetes templates plus default configuration values. In `portfolio-infra/charts/portfolio-web/`, each file has one clear job:
+
+| File | What it does |
+|---|---|
+| `Chart.yaml` | Names the chart (`portfolio-web`), its version, and metadata. |
+| `values.yaml` | Shared default settings (container port `3000`, health probe paths, image repository). |
+| `values-dev.yaml` | Overrides for `learn-dev` (1 replica, dev hostname, dev ExternalSecret mapping). |
+| `values-prod.yaml` | Overrides for `learn-prod` (2 replicas, prod hostname, prod ExternalSecret mapping). |
+| `templates/deployment.yaml` | Template describing the Pods and container image using `{{ .Values.* }}` placeholders. |
+| `templates/service.yaml` | Template describing the stable internal Kubernetes Service. |
+| `templates/ingress.yaml` | Template routing external HTTP/HTTPS requests to the Service. |
+| `templates/external-secret.yaml` | Template telling External Secrets Operator which Google Secret Manager keys to sync into this namespace. |
+
+### Environment choices in values files
+
+Just like Terraform create forms in Chapter 12, Helm values files record deliberate product and operations choices per environment:
+
+| Setting | `values-dev.yaml` (`learn-dev`) | `values-prod.yaml` (`learn-prod`) | Why they differ |
 |---|---|---|---|
-| **Unit** | One function behaves | Eng | Not on Actions yet |
-| **Integration** | Two pieces together (route + database) | Eng | Not on Actions yet |
-| **End-to-end (E2E)** | A browser clicks the real flow | Eng | Not on Actions yet |
-| **Acceptance** | The ticket's promise is true on a URL | **PM** (with eng support) | You open a URL and check |
-
-ESLint and TypeScript catch whole classes of mistakes in the text of the code. They never click Save highlight. Acceptance still closes the ticket.
-
-<TechDepth>
-
-This workflow cancels in-progress runs on the same ref when a newer push arrives.
-
-`npm ci` installs from the lockfile exactly. Prefer it in CI over `npm install`.
-
-Deploy tokens and staging `DATABASE_URL` belong in GitHub Secrets or Secret Manager, not in committed YAML.
-
-</TechDepth>
-
-## Soft wall: two installs on one cluster
-
-A **soft wall** means practice and readers share one Google Cloud project and one cluster. You isolate them with namespaces, databases, and secrets. You do not open a second project bill.
-
-[Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud) left you that shape. There is one virtual private cloud (VPC). There is one Google Kubernetes Engine (GKE) cluster named `portfolio-lab` when Terraform flag `enable_gke` is true. Practice traffic and reader traffic share that **one cluster** as two **installs**.
-
-```text
-One GKE (soft wall)  # enable_gke false on main today (slept)
-  namespace learn-dev   ← practice; safe to break
-  namespace learn-prod  ← readers; update after acceptance
-```
-
-An **install** is one complete app place inside that cluster. It needs four things:
-
-- A Kubernetes **namespace**: a named drawer so objects do not collide
-- A Helm **values** file: knobs for that drawer
-- Its own database URL and secret ids
-- Its own hostname (a temporary nip.io name or load balancer IP until branded DNS exists)
-
-Terraform owns the shared floor: the VPC, the runner service account, the secret slots, and the cluster when the flag is on. Helm will own the app installs. **Argo CD** is an optional tool that syncs git to the cluster; same product rule either way. Platform Terraform does not create Learn Deployment pods. The chart stubs only name the drawers.
-
-To wake Ready nodes before a Helm lab, use the Stage 9 path in platform-cloud:
-
-1. Open a pull request that sets `enable_gke = true`.
-2. Read the Actions plan. It must show a cluster create.
-3. Merge.
-4. Run **Terraform apply** by hand from the Actions tab.
-
-When the lab ends, set `enable_gke = false` the same way so node charges stop.
-
-A **hard wall** means a second Google Cloud project for readers. Platform-cloud teaches that option. Free-credit labs stay soft wall.
-
-<EnvToolsConnectDiagram />
-
-## What Helm is
-
-Maya needs the same Learn app shape in `learn-dev` and `learn-prod`. She does not want two full copies of Kubernetes YAML by hand. **Helm** is the package manager that solves that for Kubernetes.
-
-A **chart** is a folder of templates plus default values. Those templates usually describe a **Deployment** (how many copies of the app to run) and a **Service** (how other objects reach those copies). You fill the blanks with a **values** file. That is how one chart describes two namespaces and two image tags.
-
-| Piece | What it is | Where in this specimen |
-|---|---|---|
-| **Chart** | Templates + `Chart.yaml` | `portfolio-infra/charts/portfolio-web/` |
-| **values-dev.yaml** | Knobs for practice | `namespace: learn-dev`, image tag |
-| **values-prod.yaml** | Knobs for readers | `namespace: learn-prod`, image tag |
-| **Release** | One installed copy of a chart in a cluster | Appears when someone runs `helm upgrade` or Argo CD sync. **Not live yet on this specimen.** |
-
-Today the chart is a **stub**: the committed files name namespaces and image knobs only. Full Deployment templates ship when you first run `helm upgrade` (or an Argo CD sync) against an awake `portfolio-lab`. The promote rule stays the same either way: same image tag, practice first.
+| `namespace` | `learn-dev` | `learn-prod` | Isolates Pods, Services, and Secrets so test deploys never touch readers. |
+| `replicaCount` | `1` | `2` (or `1` on a tiny lab node) | Production keeps a spare Pod during rolling updates; practice minimizes node cost. |
+| `image.tag` | Updated on every merge to `main` | Updated only after human acceptance on `learn-dev` | Readers only receive an immutable commit SHA already verified in practice. |
+| `secrets.prefix` | Dev secret IDs in Secret Manager | Prod secret IDs in Secret Manager | A test database migration in dev must never touch production reader rows. |
+| `ingress.host` | `dev.<ip>.nip.io` (or `dev.anadi.space`) | `prod.<ip>.nip.io` (or `anadi.space`) | Gives reviewers and readers separate URLs. |
 
 <HelmChartValuesDiagram />
 
-```yaml
-# values-dev.yaml (specimen stub)
-namespace: learn-dev
-replicaCount: 1
-image:
-  repository: ghcr.io/anadi2311/portfolio
-  tag: "replace-me"
+### Reading Helm template syntax and override order
+
+When you open `templates/deployment.yaml` or `templates/external-secret.yaml`, five Go-template expressions handle almost all the work:
+
+| Syntax | What it does | Why it matters |
+|---|---|---|
+| `{{ .Values.replicaCount }}` | Reads a key from the merged values files and prints it into the YAML. | One template can run 1 Pod in `learn-dev` and 2 Pods in `learn-prod`. |
+| `{{- if .Values.ingress.enabled }}` | Includes a YAML block only when a boolean or string is truthy; the `-` trims stray blank lines. | Lets you turn Ingress or ExternalSecret on or off without deleting files. |
+| `{{- range $key, $val := .Values.env }}` | Loops over every key/value pair in a map. | Adds environment variables from `values.yaml` without hardcoding each one in the template. |
+| `{{ include "portfolio-web.labels" . \| nindent 4 }}` | Reuses a named helper block from `_helpers.tpl` and indents it by 4 spaces. | Guarantees Deployment, Service, Ingress, and ExternalSecret always share matching labels. |
+| `{{- toYaml .Values.resources \| nindent 12 }}` | Converts a nested values block straight into indented YAML. | Keeps CPU and memory requests clean in `values.yaml`. |
+
+Helm merges values in a strict **last-wins** order:
+
+1. `values.yaml` (chart defaults) loads first.
+2. `-f values-dev.yaml` or `-f values-prod.yaml` overrides environment-specific fields (namespace, hostname, secret keys).
+3. `--set image.tag=<git-sha>` overrides everything else at deploy time.
+
+That precedence rule is what makes CI/CD promotion clean: `values-dev.yaml` and `values-prod.yaml` stay stable in Git, while GitHub Actions injects the exact commit SHA with `--set image.tag=<git-sha>` during each release.
+
+### Render locally before touching a cluster
+
+Helm lets you inspect the exact Kubernetes YAML it will generate before any cluster sees it:
+
+```bash
+helm lint charts/portfolio-web -f charts/portfolio-web/values-dev.yaml --set image.tag=deadbeef
+helm template portfolio-web charts/portfolio-web -f charts/portfolio-web/values-dev.yaml --set image.tag=deadbeef
+helm template portfolio-web charts/portfolio-web -f charts/portfolio-web/values-prod.yaml --set image.tag=deadbeef
 ```
 
-```yaml
-# values-prod.yaml (specimen stub)
-namespace: learn-prod
-replicaCount: 1
-image:
-  repository: ghcr.io/anadi2311/portfolio
-  tag: "replace-me"
-```
+`helm lint` checks template syntax and chart structure (`1 chart(s) linted, 0 chart(s) failed`). `helm template` fills every `{{ .Values.* }}` placeholder and prints the full Kubernetes manifests (`Service`, `Deployment`, `Ingress`, and `ExternalSecret`) to your terminal. Comparing the dev and prod renders side by side shows the same container image (`ghcr.io/anadi2311/portfolio:deadbeef`) paired with separate namespaces (`learn-dev` versus `learn-prod`) and separate Google Secret Manager keys (`portfolio-dev-database-url` versus `portfolio-prod-database-url`).
 
-Both files point at the same image repository. On promote you set the **tag** on prod to the same git commit **SHA** (the short id of that commit, for example `a1b2c3d`) you already ran on dev. Namespace and secrets stay different.
+### Releases, upgrades, and rollbacks
 
-`kubectl apply -f deployment.yaml` pastes one whole object. Helm keeps one template and two shopping lists (the values files).
+One installed copy of a chart inside a namespace is a **release**. Three commands manage its full lifecycle:
+
+- `helm upgrade --install portfolio-web charts/portfolio-web -n learn-dev --create-namespace -f values-dev.yaml --set image.tag=<sha>` creates the release on first run and performs a rolling update on every later deploy.
+- `helm history portfolio-web -n learn-prod` lists every numbered revision deployed to production, along with timestamps and status.
+- `helm rollback portfolio-web <revision> -n learn-prod` restores the previous revision right away if a release breaks production.
 
 <TechDepth>
 
-A chart template might look like this (abbreviated). `{{ .Values… }}` is Helm's fill-in-the-blank.
+A `templates/deployment.yaml` file reads values through Go-template syntax (`{{ .Values.* }}`):
 
 ```yaml
-# templates/deployment.yaml (shape; not fully shipped in the stub yet)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -267,156 +369,638 @@ spec:
       containers:
         - name: web
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.containerPort }}
           envFrom:
             - secretRef:
-                name: portfolio-web-env
+                name: {{ .Values.secretName }}
 ```
 
-**Argo CD** watches git and keeps the cluster matching the charts. **GitOps** means the desired install lives in git. You can also run `helm upgrade` from Actions. Same product rule either way.
+Teams can run `helm upgrade --install` from GitHub Actions (as this lab does) or install **Argo CD** in the cluster to watch Git and sync charts through **GitOps**. Both approaches enforce the same product rule: one chart, two values files, and one immutable commit SHA promoted from dev to prod.
 
 </TechDepth>
 
-## Same image tag from practice to readers
+## Soft wall, image promotion, and secrets
 
-[Docker](/learn/engineering/docker) builds an **image** (a packaged filesystem the cluster can run). A **registry** stores images so a cluster can pull them by name. **GitHub Container Registry (GHCR)** sits next to GitHub Actions at hostnames like `ghcr.io/…`.
+A **soft wall** runs both `learn-dev` and `learn-prod` on one Google Cloud project and one GKE cluster (`portfolio-lab`) inside one virtual private cloud (VPC). You keep a single cluster bill while isolating namespaces, databases, hostnames, and secrets. A **hard wall** opens a second Google Cloud project for production when compliance or company scale requires separate billing and IAM boundaries.
 
-Teams that promote safely often set the image **tag** to the git commit SHA (example: `a1b2c3d`). Avoid promoting on the floating name `latest`; that label can move to a different build without anyone noticing.
+<EnvToolsConnectDiagram />
 
-```text
-# Future job shape (not wired on Actions yet)
-docker build -t ghcr.io/anadi2311/portfolio:a1b2c3d .
-docker push ghcr.io/anadi2311/portfolio:a1b2c3d
-```
+### One immutable image tag from dev to prod
 
-For instance, take Maya after the highlight fix merges and CI is green. When the deploy path exists, a build pushes `…/portfolio:a1b2c3d`. A robot sets `values-dev.yaml` to that tag and syncs **learn-dev**. Maya opens the practice URL and confirms highlight save. Someone then sets `values-prod.yaml` to the **same** `a1b2c3d` and syncs **learn-prod**.
+[Docker](/learn/engineering/docker) builds a container **image**, and a **registry** stores it so the cluster can pull it by name and tag. **GitHub Container Registry (GHCR)** lives beside GitHub Actions under `ghcr.io/anadi2311/portfolio`.
+
+Every merge to `main` builds one Docker image tagged with the Git commit **SHA** (the unique commit ID, such as `a1b2c3d`) and pushes it to GHCR. Never promote the floating `latest` tag, because `latest` can point to a different build between when you test in `learn-dev` and when you deploy to `learn-prod`.
 
 <PromotePathDiagram />
 
 ```text
-1. Ticket with acceptance criteria
-2. Branch + PR → CI (ESLint / tsc today)
-3. Merge to main
-4. Build + push image tagged with git SHA     ← later
-5. Helm/Argo: learn-dev gets that SHA         ← later
-6. Human acceptance on practice URL
-7. Helm/Argo: learn-prod gets the same SHA    ← later
-8. Rollback = redeploy previous SHA on learn-prod
+1. Ticket with Given/When/Then acceptance criteria
+2. Branch + PR → CI (ESLint, TypeScript, Vitest, Playwright)
+3. Human code review → Merge to main
+4. GitHub Actions builds & pushes ghcr.io/anadi2311/portfolio:<sha>
+5. Auto-deploy: Helm upgrades learn-dev with image.tag=<sha>
+6. Human PM verifies Jordan's flow on the live learn-dev URL
+7. Manual prod release: workflow_dispatch runs Helm upgrade on learn-prod with the SAME <sha>
+8. Rollback: redeploy the previous good <sha> or run helm rollback
 ```
 
-Both installs stay up. Promote updates the prod values tag. Deleting learn-dev is not how you create prod. Rebuilding a second image "for production" ships bits nobody accepted on practice.
+Both environments stay running side by side. Promoting a release updates `learn-prod` to the exact `<sha>` already verified in `learn-dev`. Rebuilding a fresh image "for production" would ship bits nobody tested.
 
-Right now `enable_gke` is false, and Helm has not installed Learn yet. Readers may still open this site from a simpler host, for example Vercel from `main`. The promote path above is what you will use on the classroom cluster. It is not a claim that Learn pods are already running in Google Cloud.
+### Injecting secrets with External Secrets Operator
 
-## Secrets into the pod
+The Next.js server reads `DATABASE_URL` and `AUTH_SECRET` from environment variables. On a laptop those values live in `.env.local`, which Git ignores. Inside Kubernetes, secrets must never enter Git, a Docker image, Terraform state, or a Helm values file.
 
-The Next app reads `DATABASE_URL` and `AUTH_SECRET` from the process environment. Those are the name/value pairs the running process sees. On a laptop they often come from a local file named `.env.local`. On a cluster they must not sit in the Docker image. They must not sit in a committed values file either.
-
-**Google Secret Manager** holds the values in Google Cloud. Terraform may create the empty **slot** (the named secret container). That pattern is taught in [platform-cloud](/learn/engineering/platform-cloud).
-
-**External Secrets Operator** is a cluster add-on. It copies a value from Secret Manager into a Kubernetes Secret object. The Pod then mounts that Secret with `envFrom`. The app still sees ordinary environment variables.
+Production clusters use **External Secrets Operator (ESO)** to bridge a cloud secret vault into Kubernetes:
 
 ```text
-Secret Manager → External Secrets → Kubernetes Secret → Pod env
+Google Secret Manager (GSM) → External Secrets Operator (ESO) → Kubernetes Secret → Pod envFrom
 ```
 
-Practice and readers get **different** secret ids on a soft wall. A bad migration against the practice Neon URL must not wipe reader rows. Keep Neon connection strings out of git and out of chat. Full External Secrets YAML is still to harden in `portfolio-infra`. In review, confirm each install has its own database and that secret values never appear in a pull request diff.
+Kubernetes ships with built-in object kinds like `Deployment`, `Service`, and `Secret`. When you install External Secrets Operator via Helm, it registers **Custom Resource Definitions (CRDs)**, which teach the Kubernetes API server two new object kinds:
 
-## Practice lab: read the robots and the stubs
+| Object kind | Scope | What it configures |
+|---|---|---|
+| `ClusterSecretStore` | Cluster-wide (shared across all namespaces) | Tells External Secrets Operator which cloud vault to call (here Google Secret Manager in project `project-e829cadf-c283-4627-9fd`) and which identity to use when authenticating. |
+| `ExternalSecret` | Namespace-scoped (`learn-dev` or `learn-prod`) | Lists the specific Google Secret Manager key names for one environment and names the Kubernetes `Secret` (`portfolio-web-env`) where External Secrets Operator should write them. |
 
-This lab is reading and sketching. You need the Portfolio repo and, for the stubs, **portfolio-infra**.
+Here is the four-step path from the vault into your running Next.js container:
 
-### Open the app CI workflow
+1. **Google Secret Manager** stores the encrypted secret values in Google Cloud, with separate named entries for dev (`portfolio-dev-database-url`, `portfolio-dev-auth-secret`) and prod (`portfolio-prod-database-url`, `portfolio-prod-auth-secret`).
+2. **External Secrets Operator** runs as a controller inside the `external-secrets` namespace and authenticates to Google Cloud through **GKE Workload Identity**. Historically, letting a program outside Google Cloud log into a Google service account meant downloading a **JSON key file**: a plain text file containing a permanent private key (essentially a master password that never expires on its own). If someone accidentally committed that file to Git, pasted it in chat, or lost a laptop, anyone holding the file could log into Google Cloud until someone noticed and manually revoked it. With Workload Identity, you create zero JSON key files: Kubernetes mints a temporary identity token for its `external-secrets` ServiceAccount in memory, and Google Cloud trades that token for short-lived permission (about an hour) to act as the least-privilege Google service account `portfolio-eso-reader` (which holds only `roles/secretmanager.secretAccessor`).
+3. An `ExternalSecret` inside `learn-dev` (and a separate one inside `learn-prod`) reads those GSM keys on a schedule (`refreshInterval: 1h`) and writes them into a standard Kubernetes `Secret` named `portfolio-web-env`.
+4. The Next.js `Deployment` mounts `portfolio-web-env` through `envFrom`, so the app reads `process.env.DATABASE_URL` and `process.env.AUTH_SECRET` without any Google Cloud client library or awareness of Google Secret Manager.
+
+Notice also how databases are isolated between environments. In this classroom lab, `learn-dev` connects to a separate Postgres database named `portfolio_dev` while `learn-prod` connects to `neondb` on the same Neon cluster, keeping dev and prod tables completely separate without paying for a second database bill. In a real production company, staging and production run on separate database instances with separate hostnames, credentials, and network boundaries so a heavy staging query or migration test can never degrade production traffic.
+
+When you rotate a Neon password or `AUTH_SECRET` in Google Secret Manager, External Secrets Operator refreshes the Kubernetes Secret automatically without rebuilding the Docker image or editing Git. Custom domains with Domain Name System (DNS) records and Transport Layer Security (TLS) certificates in front of that Ingress are covered in [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
+
+## Practice lab: test, package, and promote
+
+Work through these eight stages in order across `Portfolio` and `portfolio-infra`. Each stage verifies one link in the chain before moving to the next.
+
+### Stage 1: Run the four automated tests locally
+
+In `Portfolio`, run Vitest (unit and integration) and Playwright (end-to-end browser) locally:
 
 ```bash
 cd Portfolio
-sed -n '1,80p' .github/workflows/ci.yml
+npm test
+npm run lint && npx tsc --noEmit
 ```
 
-Write three lines in your notes: when it runs, which steps run after checkout, and one thing green leaves unproved.
+Build the app and run the real Chromium browser test:
 
-### Watch Checks on a PR
+```bash
+NODE_OPTIONS="--max-old-space-size=8192" \
+  DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build" \
+  AUTH_SECRET="build-time-placeholder-not-for-runtime" \
+  npm run build
+npm run test:e2e
+```
 
-On GitHub, open a recent pull request (or a tiny docs PR). Find the **Checks** tab. Note the job name, green or red, and duration.
+Confirm all three Vitest files (8 assertions) pass in about 2 seconds, and Playwright clicks Clap on `/learn/product/how-pm-begins`, sees the count update from `0` to `1`, and verifies persistence after reload.
 
-### Read the chart stubs
+### Stage 2: Wire CI and test a PR
+
+Update `.github/workflows/ci.yml` to run `npx next typegen`, `npm test`, and `npm run test:e2e` alongside ESLint and TypeScript. Open a pull request from a feature branch (for example `feat/add-automated-tests`), watch the GitHub Actions **Checks** tab catch a real failure on a clean Ubuntu runner, read the failing step log, push the fix to the same branch, watch both `Lint, typecheck, and Vitest` and `End-to-end browser test (Playwright)` turn green, and merge the pull request to `main`.
+
+Live specimen from this repository:
+
+- Pull request: [PR #1: Add Vitest and Playwright automated tests to CI](https://github.com/anadi2311/portfolio/pull/1)
+- Red run (clean runner caught missing `.next/types` before `next typegen`, and skipped `e2e`): [Actions run #46227607710](https://github.com/anadi2311/portfolio/actions/runs/46227607710)
+- Green run (ESLint, `next typegen`, TypeScript, Vitest 8/8, Next.js build, and Playwright Chromium 1/1): [Actions run #46227932880](https://github.com/anadi2311/portfolio/actions/runs/46227932880)
+
+<PrCiChecksGreenScreenshot />
+
+### Stage 3: Build and dry-run the Helm chart
+
+In `portfolio-infra/charts/portfolio-web/`, replace the starter files with a full Helm chart:
+
+```text
+charts/portfolio-web/
+  Chart.yaml                 # chart name and version (0.1.0)
+  values.yaml                # shared defaults (port 3000, probes, CPU/RAM limits)
+  values-dev.yaml            # learn-dev namespace and dev GSM secret keys
+  values-prod.yaml           # learn-prod namespace and prod GSM secret keys
+  templates/
+    _helpers.tpl             # shared labels for all objects
+    deployment.yaml          # Next.js Pod spec, probes, and envFrom Secret mount
+    service.yaml             # ClusterIP Service on port 80 -> 3000 (Google Cloud Network Endpoint Group enabled)
+    ingress.yaml             # GKE HTTP(S) Load Balancer routing rule
+    external-secret.yaml     # ESO ExternalSecret pulling GSM keys into K8s Secret
+```
+
+Notice how `values-dev.yaml` and `values-prod.yaml` stay short and readable because shared defaults live in `values.yaml`:
+
+```yaml
+# values-dev.yaml
+namespace: learn-dev
+replicaCount: 1
+image:
+  repository: ghcr.io/anadi2311/portfolio
+  tag: "replace-me"
+externalSecret:
+  enabled: true
+  data:
+    - secretKey: DATABASE_URL
+      remoteRef:
+        key: portfolio-dev-database-url
+    - secretKey: AUTH_SECRET
+      remoteRef:
+        key: portfolio-dev-auth-secret
+```
+
+Validate and render the chart locally before touching Google Cloud:
 
 ```bash
 cd portfolio-infra
-cat charts/portfolio-web/Chart.yaml
-cat charts/portfolio-web/values-dev.yaml
-cat charts/portfolio-web/values-prod.yaml
+helm lint charts/portfolio-web -f charts/portfolio-web/values-dev.yaml --set image.tag=deadbeef
+helm lint charts/portfolio-web -f charts/portfolio-web/values-prod.yaml --set image.tag=deadbeef
+helm template portfolio-web charts/portfolio-web -f charts/portfolio-web/values-dev.yaml --set image.tag=deadbeef
+helm template portfolio-web charts/portfolio-web -f charts/portfolio-web/values-prod.yaml --set image.tag=deadbeef \
+  | grep -E "kind:|namespace:|image:|key:"
 ```
 
-Namespaces differ. Image repository matches. Tags are placeholders until a build job writes SHAs.
+Example verified output from this specimen:
 
-### Sketch one promote
+```text
+==> Linting charts/portfolio-web
+1 chart(s) linted, 0 chart(s) failed
 
-On paper, pick a fake SHA `deadbeef`. Write the `image.tag` line for values-dev after deploy, the acceptance sentence Maya checks, and the values-prod line after promote. Both tags must be `deadbeef`.
+# Prod render grep (compare with learn-dev):
+kind: Service
+  namespace: learn-prod
+kind: Deployment
+  namespace: learn-prod
+          image: "ghcr.io/anadi2311/portfolio:deadbeef"
+kind: Ingress
+  namespace: learn-prod
+kind: ExternalSecret
+  namespace: learn-prod
+    kind: ClusterSecretStore
+        key: portfolio-prod-database-url
+        key: portfolio-prod-auth-secret
+```
 
-### Optional: infra Actions and the GKE flag
+Check three things in that output: the rendered image tag is `deadbeef` (proving `--set` overrode `"replace-me"`), every object carries the target namespace (`learn-dev` or `learn-prod`), and dev and prod point at different Google Secret Manager keys.
 
-Open `anadi2311/portfolio-infra` → Actions. Confirm **Terraform plan** runs on pull requests for `envs/platform`, and **Terraform apply** is manual only.
+### Stage 4: Wake GKE and install ESO
+
+Before Kubernetes can pull secrets from Google Cloud, you need four pieces wired together: a live GKE cluster with Workload Identity enabled, four populated secret slots in Google Secret Manager, a least-privilege IAM binding linking the cluster to those secrets, and External Secrets Operator running inside the cluster.
+
+First, wake `portfolio-lab` and create the four empty secret containers in `portfolio-infra` through a Terraform pull request:
+
+- Set `enable_gke = true` in `envs/platform/terraform.tfvars` and add `workload_identity_config` (`workload_pool = "${var.project_id}.svc.id.goog"`) plus `workload_metadata_config { mode = "GKE_METADATA" }` on the node pool so pods can exchange Kubernetes tokens for Google Cloud credentials.
+- Declare four `google_secret_manager_secret` resources (`portfolio-dev-database-url`, `portfolio-dev-auth-secret`, `portfolio-prod-database-url`, and `portfolio-prod-auth-secret`). Terraform creates only the empty named containers; you never put real passwords into `.tf` files because Terraform stores values in plain text inside its state file.
+- Open a PR, verify the Terraform plan adds the cluster, node pool, and four secret slots, merge, and trigger **Terraform apply** from the GitHub Actions tab.
+
+Live specimen from `portfolio-infra`:
+
+- Pull request: [PR #4: Add portfolio-web Helm chart, ESO manifest, and wake GKE with Workload Identity](https://github.com/anadi2311/portfolio-infra/pull/4)
+- Terraform plan (`Plan: 6 to add, 0 to change, 0 to destroy`): [Actions run #46229873944](https://github.com/anadi2311/portfolio-infra/actions/runs/46229873944)
+- Terraform apply (cluster plus four GSM slots created in 7 minutes 38 seconds): [Actions run #46230133063](https://github.com/anadi2311/portfolio-infra/actions/runs/46230133063)
+
+Next, connect `kubectl` to the newly created cluster and confirm the node is `Ready`:
 
 ```bash
-cd portfolio-infra
-grep enable_gke terraform/envs/platform/ci.auto.tfvars
+gcloud container clusters get-credentials portfolio-lab \
+  --zone=us-central1-a \
+  --project=project-e829cadf-c283-4627-9fd
+kubectl get nodes -o wide
 ```
 
-On `main` after the sleep apply you should see `enable_gke = false`. Google then has no `portfolio-lab` until someone wakes it. Platform-cloud Stage 9 has the specimen pull requests and apply links for create and destroy.
+Verified node output from `portfolio-lab`:
 
-This page covers app CI and the promote rule. The Learn image-build job is still to wire.
+```text
+NAME                                           STATUS   ROLES    AGE     VERSION               INTERNAL-IP
+gke-portfolio-lab-default-pool-d6e231c7-3mqd   Ready    <none>   4m52s   v1.36.4-gke.2377000   10.0.0.8
+```
+
+Now load the real secret values **out of band** (meaning loaded straight from your terminal into Google Secret Manager instead of written into Git or Terraform files, so passwords never enter version history). Give `learn-dev` its own Postgres database (`portfolio_dev` on Neon in this lab, or a dedicated staging database server in a company setup) and a freshly generated random 32-byte `AUTH_SECRET` so dev and prod login cookies can never cross:
+
+```bash
+# Pipe each value from stdin (--data-file=-) so secrets never appear in shell history
+printf '%s' "$DEV_DATABASE_URL" | gcloud secrets versions add portfolio-dev-database-url --data-file=- --project=project-e829cadf-c283-4627-9fd
+printf '%s' "$DEV_AUTH_SECRET"  | gcloud secrets versions add portfolio-dev-auth-secret  --data-file=- --project=project-e829cadf-c283-4627-9fd
+printf '%s' "$PROD_DATABASE_URL" | gcloud secrets versions add portfolio-prod-database-url --data-file=- --project=project-e829cadf-c283-4627-9fd
+printf '%s' "$PROD_AUTH_SECRET"  | gcloud secrets versions add portfolio-prod-auth-secret  --data-file=- --project=project-e829cadf-c283-4627-9fd
+```
+
+Next, connect External Secrets Operator inside Kubernetes to Google Secret Manager outside Kubernetes without downloading a permanent service account JSON key file (the old static password file pattern that stays valid forever if leaked). Beginners often wonder why this takes three commands instead of one. The reason is that **two separate identity systems** have to agree on each other:
+
+- **Google Cloud IAM** only understands **Google service accounts** (such as `portfolio-eso-reader@project-e829cadf-c283-4627-9fd.iam.gserviceaccount.com`).
+- **Kubernetes** only understands **Kubernetes ServiceAccounts** (such as `external-secrets` inside the `external-secrets` namespace).
+
+GKE Workload Identity links those two worlds through a **two-way handshake**:
+
+1. **Create the Google-side identity with least privilege:** `portfolio-eso-reader` receives only `roles/secretmanager.secretAccessor`. Even if External Secrets Operator had a bug, this identity could never delete the cluster, change firewall rules, or touch billing; it can only read Secret Manager payloads.
+2. **Tell Google Cloud which exact Kubernetes pod may use that identity:** The IAM binding on `portfolio-eso-reader` names the cluster's Workload Identity pool (`project-e829cadf-c283-4627-9fd.svc.id.goog`) and the exact `[namespace/service-account]` pair (`[external-secrets/external-secrets]`). Every other namespace and pod in the cluster is rejected.
+3. **Install External Secrets Operator via Helm and stamp the matching annotation on the Kubernetes side:** Passing `--set installCRDs=true` registers `ClusterSecretStore` and `ExternalSecret` with Kubernetes, while `serviceAccount.annotations.iam\.gke\.io/gcp-service-account=...` tells GKE's node metadata server which Google service account to trade for at runtime.
+
+Once both sides point at each other, Google issues a short-lived token in memory (valid for about an hour, never saved to disk or Git) whenever External Secrets Operator fetches a secret:
+
+```bash
+# 1. Create a Google service account with read-only access to Secret Manager
+gcloud iam service-accounts create portfolio-eso-reader \
+  --project=project-e829cadf-c283-4627-9fd
+gcloud projects add-iam-policy-binding project-e829cadf-c283-4627-9fd \
+  --member="serviceAccount:portfolio-eso-reader@project-e829cadf-c283-4627-9fd.iam.gserviceaccount.com" \
+  --role="roles/secretmanager.secretAccessor"
+
+# 2. Allow the Kubernetes ServiceAccount external-secrets/external-secrets to impersonate it
+gcloud iam service-accounts add-iam-policy-binding \
+  portfolio-eso-reader@project-e829cadf-c283-4627-9fd.iam.gserviceaccount.com \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="serviceAccount:project-e829cadf-c283-4627-9fd.svc.id.goog[external-secrets/external-secrets]" \
+  --project=project-e829cadf-c283-4627-9fd
+
+# 3. Install External Secrets Operator with the GKE Workload Identity annotation
+helm repo add external-secrets https://charts.external-secrets.io && helm repo update
+helm upgrade --install external-secrets external-secrets/external-secrets \
+  -n external-secrets --create-namespace \
+  --set installCRDs=true \
+  --set 'serviceAccount.annotations.iam\.gke\.io/gcp-service-account=portfolio-eso-reader@project-e829cadf-c283-4627-9fd.iam.gserviceaccount.com' \
+  --wait
+```
+
+Check which CRD API version the installed operator serves (`kubectl api-resources --api-group=external-secrets.io`). External Secrets Operator v2.15 serves the stable `external-secrets.io/v1` API (replacing the older `v1beta1` examples still common online), so both `k8s/cluster-secret-store.yaml` and `charts/portfolio-web/templates/external-secret.yaml` use `apiVersion: external-secrets.io/v1`.
+
+Apply the cluster-wide `ClusterSecretStore` and confirm Google Cloud validates the Workload Identity link:
+
+```bash
+kubectl apply -f portfolio-infra/k8s/cluster-secret-store.yaml
+kubectl get clustersecretstore gcp-secret-manager
+```
+
+Verified output from `portfolio-lab`:
+
+```text
+NAME                 AGE   STATUS   CAPABILITIES   READY
+gcp-secret-manager   17s   Valid    ReadWrite      True
+```
+
+When `STATUS` reads `Valid` and `READY` reads `True`, your cluster can pull secrets from Google Secret Manager using temporary Workload Identity tokens instead of any permanent downloaded JSON key file. When Stage 6 installs the Helm chart into `learn-dev`, the `ExternalSecret` object will sync `portfolio-dev-database-url` and `portfolio-dev-auth-secret` automatically into `portfolio-web-env`.
+
+### Stage 5: Publish the Docker image to GHCR
+
+A Kubernetes cluster running in Google Cloud cannot pull a Docker image from your laptop. You need a **container registry** holding one immutable image per merged commit so `learn-dev` and `learn-prod` pull the exact same build.
+
+In `Portfolio`, add `.github/workflows/publish-image.yml` so every merge to `main` builds [Dockerfile](https://github.com/anadi2311/portfolio/blob/main/Dockerfile) and pushes the image to **GitHub Container Registry (GHCR)**:
+
+```yaml
+name: Publish container image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: anadi2311/portfolio
+```
+
+Each workflow block enforces a specific release safety rule:
+
+| Workflow setting | What it does and why it matters |
+|---|---|
+| `on: push: branches: [main]` + `workflow_dispatch` | Publishes a container image only after a pull request passes CI and merges to `main`, never from an unreviewed feature branch, while keeping a manual trigger available in the Actions UI. |
+| `concurrency: cancel-in-progress: false` | Unlike pull request checks (which cancel outdated runs to save runner minutes), an in-flight release publish on `main` runs to completion instead of leaving a half-published commit. |
+| `permissions: contents: read, packages: write` | Follows least privilege using GitHub Actions' automatic short-lived `GITHUB_TOKEN`, so you never store a long-lived personal access token in repository secrets. |
+| `SHORT_SHA="${GITHUB_SHA::7}"` + dual `tags:` | Pushes both a readable 7-character tag (`ghcr.io/anadi2311/portfolio:86c43ef`) and the full 40-character commit SHA. Intentionally skips any floating `latest` tag so dev and prod always pin one exact build. |
+| `platforms: linux/amd64` | Builds natively for the `amd64` architecture of our GKE `e2-medium` node on GitHub's `ubuntu-latest` runner. |
+| `labels: org.opencontainers.image.source=...` | Links the published GHCR package automatically back to the `anadi2311/portfolio` repository in GitHub's Packages tab. |
+| `cache-from / cache-to: type=gha` | Stores Docker build layers in GitHub Actions cache so future merges rebuild much faster than the first cold build. |
+
+Notice one useful security check that BuildKit (Docker's modern build engine) prints in the build log (`SecretsUsedInArgOrEnv` on `ENV AUTH_SECRET` inside the discarded `builder` stage). BuildKit flags any `ENV` or `ARG` line whose name looks like a secret, even when the value is a dummy build-time placeholder. Real secrets must never enter a `Dockerfile`; they enter only at runtime through External Secrets Operator and `envFrom`.
+
+Open a pull request containing `.github/workflows/publish-image.yml`, wait for PR CI checks to pass, merge to `main`, and watch **Publish container image** build and push the first commit-SHA image.
+
+Live specimen from `Portfolio`:
+
+- Pull request: [PR #2: Add GitHub Actions workflow to publish GHCR image on main](https://github.com/anadi2311/portfolio/pull/2)
+- First GHCR publish run (`4m49s`, `success`): [Actions run #46288771896](https://github.com/anadi2311/portfolio/actions/runs/46288771896)
+- Published immutable image tags and digest:
+
+```text
+Short SHA tag: ghcr.io/anadi2311/portfolio:86c43ef
+Full SHA tag:  ghcr.io/anadi2311/portfolio:86c43ef49f7805d34684619947af6559c5f75c7a
+Digest:        sha256:b5be5dfbe29a66aad5b033a32690cf94c090b67d8e28889706d4f9b905d78632
+Platform:      linux/amd64
+```
+
+By default, brand-new personal GHCR packages start as **Private** even when the Git repository is public. Keeping `ghcr.io/anadi2311/portfolio` private prevents strangers from pulling your built site image, while still letting `portfolio-lab` pull it cleanly:
+
+1. Create a read-only GitHub classic personal access token scoped strictly to `read:packages` (zero write access to code or pull requests).
+2. Wrap that username and token into the small login JSON file Docker expects (`{"auths":{"ghcr.io":{"auth":"<base64(username:token)>"}}}`), and store it out of band in Google Secret Manager under `portfolio-ghcr-pull-secret`. (Base64 is simply an encoding that turns `username:token` into plain text safe inside JSON.)
+3. Add a second `ExternalSecret` template (`charts/portfolio-web/templates/ghcr-pull-secret.yaml`) that syncs `portfolio-ghcr-pull-secret` into a special Kubernetes Secret of type `kubernetes.io/dockerconfigjson` (the format Kubernetes requires for private container registry logins) named `ghcr-pull-secret` in both `learn-dev` and `learn-prod`, referenced by `imagePullSecrets` in `templates/deployment.yaml`.
+
+Because External Secrets Operator manages `ghcr-pull-secret` from Google Secret Manager, sleeping and waking the cluster later restores private image pulls automatically with zero manual `kubectl create secret` commands.
+
+### Stage 6: Auto-deploy to `learn-dev` and verify acceptance
+
+After Stage 5, merging to `main` pushes an immutable container image to GitHub Container Registry, yet the `learn-dev` namespace inside GKE is still empty. Wiring automatic deployment from GitHub Actions requires solving two security boundaries cleanly:
+
+1. **Cloud boundary:** GitHub Actions must authenticate to Google Cloud and run `helm upgrade --install` on `portfolio-lab` without storing any downloaded Google Cloud JSON key file (a permanent service account private key that never expires if leaked), and Google Cloud must reject any pull request branch that tries to deploy before merge.
+2. **Private chart boundary:** Our Helm chart lives in the **private** `portfolio-infra` repository (`charts/portfolio-web/`). GitHub Actions running inside `Portfolio` needs read-only access to pull that chart without copying files into two places or storing a broad personal access token.
+
+First, create a third least-privilege Google service account (`portfolio-gke-deployer`) rather than reusing `portfolio-tf-runner`. Limiting each robot identity to one narrow job limits how much damage a single mistake or misconfigured workflow can cause:
+
+| Google service account | Used by | Granted role and boundary |
+|---|---|---|
+| `portfolio-tf-runner` | Terraform workflows in `portfolio-infra` | Provisions VPC, GKE, IAM bindings, and empty Secret Manager containers. |
+| `portfolio-eso-reader` | External Secrets Operator inside GKE | Holds `roles/secretmanager.secretAccessor` only; can read secret payloads and nothing else. |
+| `portfolio-gke-deployer` | Release workflows on `Portfolio` `main` | Holds `roles/container.admin` only; can run Helm upgrades in GKE but cannot read Secret Manager, edit VPCs, or touch IAM. |
+
+Create `portfolio-gke-deployer` and lock its **Workload Identity Federation (WIF)** trust strictly to the `main` branch of `anadi2311/portfolio`:
+
+```bash
+# 1. Create the dedicated GKE deployer identity
+gcloud iam service-accounts create portfolio-gke-deployer \
+  --display-name="Portfolio GKE Helm deployer" \
+  --project=project-e829cadf-c283-4627-9fd
+
+# 2. Grant GKE cluster deployment permissions only (no Secret Manager or VPC access)
+gcloud projects add-iam-policy-binding project-e829cadf-c283-4627-9fd \
+  --member="serviceAccount:portfolio-gke-deployer@project-e829cadf-c283-4627-9fd.iam.gserviceaccount.com" \
+  --role="roles/container.admin"
+
+# 3. Allow ONLY workflows running on anadi2311/portfolio main branch to impersonate it
+gcloud iam service-accounts add-iam-policy-binding \
+  portfolio-gke-deployer@project-e829cadf-c283-4627-9fd.iam.gserviceaccount.com \
+  --project=project-e829cadf-c283-4627-9fd \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principal://iam.googleapis.com/projects/839812054913/locations/global/workloadIdentityPools/github-pool/subject/repo:anadi2311/portfolio:ref:refs/heads/main"
+```
+
+Notice the exact subject string at the end (`repo:anadi2311/portfolio:ref:refs/heads/main`). When a GitHub Actions job asks for a short-lived **OpenID Connect (OIDC)** token via `id-token: write`, GitHub mints a digitally signed, temporary identity badge for that single workflow run stating which repository and branch started it. Google Cloud verifies GitHub's signature and immediately rejects any pull request branch because its branch ref is not `refs/heads/main`.
+
+Second, grant `Portfolio`'s release workflow read-only access to the private `portfolio-infra` Helm chart using a **read-only SSH deploy key**. An SSH keypair consists of two linked cryptographic files: a **public key** you can safely give to GitHub (acting like a lock mounted on `portfolio-infra`), and a matching **private key** kept secret inside `Portfolio` (acting like the key that opens read-only cloning):
+
+- Generate a modern `ed25519` SSH keypair in a temporary directory (`ssh-keygen -t ed25519`).
+- Register the public key as a **read-only** deploy key on `anadi2311/portfolio-infra` (`gh repo deploy-key add ...`, without `--allow-write`).
+- Save the private key as a GitHub Actions secret named `PORTFOLIO_INFRA_DEPLOY_KEY` on `anadi2311/portfolio` (`gh secret set PORTFOLIO_INFRA_DEPLOY_KEY`), then immediately delete the temporary files from disk.
+
+Unlike a personal access token (which can expose other repositories under your account) or copying the Helm chart into `Portfolio` (which causes dev and infra templates to drift), a read-only deploy key unlocks only `portfolio-infra` and can never push commits.
+
+Third, extend `.github/workflows/publish-image.yml` in `Portfolio` so `build-and-push` outputs its newly pushed `short_sha` and hands off to a second job named `deploy-dev`:
+
+```yaml
+  deploy-dev:
+    name: Auto-deploy to learn-dev (GKE)
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out Helm chart from private portfolio-infra
+        uses: actions/checkout@v4
+        with:
+          repository: anadi2311/portfolio-infra
+          ref: main
+          path: portfolio-infra
+          ssh-key: ${{ secrets.PORTFOLIO_INFRA_DEPLOY_KEY }}
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER_SA }}
+
+      - name: Fetch GKE cluster credentials
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ env.GKE_CLUSTER }}
+          location: ${{ env.GKE_ZONE }}
+          project_id: ${{ env.GCP_PROJECT_ID }}
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Upgrade learn-dev release via Helm
+        run: |
+          helm upgrade --install portfolio-web portfolio-infra/charts/portfolio-web \
+            --namespace learn-dev \
+            --create-namespace \
+            --values portfolio-infra/charts/portfolio-web/values-dev.yaml \
+            --set image.tag="${{ needs.build-and-push.outputs.short_sha }}" \
+            --wait \
+            --timeout 5m
+```
+
+Here is what each part of `deploy-dev` guarantees:
+
+| Job setting or step | What it does |
+|---|---|
+| `needs: build-and-push` | Waits until the Docker build and GHCR push succeed; a failed build never touches the cluster. |
+| Per-job `permissions` (`id-token: write` only here) | Keeps `packages: write` isolated to `build-and-push` and `id-token: write` isolated to `deploy-dev`. |
+| `actions/checkout@v4` with `ssh-key` | Clones the single source of truth `charts/portfolio-web/` from private `portfolio-infra`. |
+| `google-github-actions/auth@v2` + `get-gke-credentials@v2` | Trades GitHub's short-lived OIDC identity badge for `portfolio-gke-deployer` credentials and writes a temporary `kubeconfig` file (the connection file telling `kubectl` and Helm the cluster address and login token) for `portfolio-lab`. |
+| `helm upgrade --install ... --set image.tag=... --wait` | Creates the `learn-dev` namespace on first deploy, overrides `"replace-me"` with the exact commit SHA just pushed, and waits until External Secrets Operator syncs `portfolio-web-env` and `ghcr-pull-secret`, Kubernetes pulls the private image, and `/about` passes its readiness probe (the health check confirming Next.js is ready for live traffic). |
+
+Live specimen from `Portfolio`:
+
+- Pull request: [PR #3: Auto-deploy merged GHCR image to GKE learn-dev](https://github.com/anadi2311/portfolio/pull/3)
+- Live auto-deploy run (`Build and push GHCR image`: `2m39s` with Docker layer cache; `Auto-deploy to learn-dev`: `1m15s`): [Actions run #46353721447](https://github.com/anadi2311/portfolio/actions/runs/46353721447)
+
+Once `deploy-dev` finishes, inspect the live `learn-dev` objects (`kubectl get externalsecret,pods,svc,ingress -n learn-dev`):
+
+```text
+NAME                                                   STORE                STATUS         READY
+externalsecret.external-secrets.io/ghcr-pull-secret    gcp-secret-manager   SecretSynced   True
+externalsecret.external-secrets.io/portfolio-web-env   gcp-secret-manager   SecretSynced   True
+
+NAME                                 READY   STATUS    RESTARTS   AGE   IP
+pod/portfolio-web-6856dd6d5b-xgjm9   1/1     Running   0          53s   10.4.0.17
+```
+
+Both `ExternalSecret` objects synced from Google Secret Manager (`SecretSynced`), Kubernetes pulled the private image `ghcr.io/anadi2311/portfolio:7f7cb7c`, and Next.js passed its `/about` readiness check with zero restarts.
+
+Once the Pod is running, trace how public browser traffic reaches it on Google Kubernetes Engine. Beginners often ask why Kubernetes needs an `Ingress` in front of a `Service`, and what `cloud.google.com/neg: '{"ingress": true}'` does:
+
+1. **Why you need an `Ingress` in front of a `Service`:**
+   - Your Next.js Pod runs on a private cluster-only IP address (`10.4.0.17:3000`), which nobody on the public internet can reach.
+   - Your `ClusterIP` Service (`10.8.2.95:80`) gives Pods a stable internal address inside the cluster, still completely private.
+   - An **`Ingress`** is the public front door: it tells Google Cloud to create an external **Google Cloud HTTP Load Balancer** with a real public IP address and route incoming `/` requests to `portfolio-web:80`.
+2. **What a Network Endpoint Group (NEG) is (`cloud.google.com/neg: '{"ingress": true}'` in `templates/service.yaml`):**
+   - **Older way (without NEG):** Google's Load Balancer sends traffic to a GKE virtual machine node first, and Kubernetes' internal proxy forwards it a second time to whichever node hosts the Pod (an extra network hop).
+   - **Modern GKE way (container-native load balancing with NEG):** GKE maintains a **Network Endpoint Group (NEG)**, which is a live address list of the exact Pod IPs (`10.4.0.17:3000`). Google's HTTP Load Balancer sends requests straight to the Pod IP and health-checks `/about` directly on the Pod.
+3. **Two real GKE Ingress quirks to debug with `kubectl describe ingress portfolio-web -n learn-dev`:**
+   - **`kubernetes.io/ingress.class: "gce"` versus `spec.ingressClassName: gce`:** Kubernetes supports many Ingress controllers (such as NGINX, Traefik, and GKE's built-in Google Cloud Load Balancer controller). Newer controllers register a cluster `IngressClass` object and read `spec.ingressClassName`. GKE's built-in `gce` controller does not create a `gce` `IngressClass` (`kubectl get ingressclass` returns `No resources found`), so it silently ignores an Ingress unless `metadata.annotations` includes `kubernetes.io/ingress.class: "gce"`. Moving that setting into `ingress.annotations` in `values.yaml` (`bf00aa4`) woke up `loadbalancer-controller` right away (`Normal Sync Scheduled for sync`).
+   - **Explicit `spec.defaultBackend` prevents `default-http-backend` 404 errors:** Every Google Cloud HTTP Load Balancer needs a fallback target for unmatched paths. Leaving `spec.defaultBackend` blank makes GKE look for a built-in `kube-system/default-http-backend` NEG, which can fail with `404 notFound`. Pointing `spec.defaultBackend` straight at `portfolio-web:80` in `templates/ingress.yaml` (`4d8d236`) removes that fallback dependency completely.
+
+Once Google Cloud finishes provisioning the external HTTP Load Balancer IP (about 2 to 4 minutes after the first sync), verify the live endpoint (`Via: 1.1 google` confirms traffic passed through Google's HTTP Load Balancer):
+
+```text
+NAME            CLASS   HOSTS   ADDRESS          PORTS   AGE
+portfolio-web   gce     *       136.68.120.117   80      102s
+
+GET http://136.68.120.117/about           -> HTTP 200
+POST http://136.68.120.117/api/highlights -> HTTP 401 Unauthorized
+Via: 1.1 google
+{"error":{"code":"unauthenticated","message":"Sign in to save a highlight."}}
+```
+
+Then complete **Human PM Acceptance** on the live `learn-dev` URL before approving any production release:
+
+1. Open `http://<learn-dev-ip>/learn/product/how-pm-begins` in a real browser and verify the lesson loads with clean formatting.
+2. Click **Clap**, confirm the count increments, and reload the page to verify the write persisted into the isolated `portfolio_dev` database on Neon without touching production `neondb`.
+3. Confirm signed-out highlight writes return HTTP `401 Unauthorized` as shown above.
+
+### Stage 7: Run manual prod release and rollback
+
+Once a human verifies `learn-dev` in a real browser, you are ready to promote that exact build to readers in `learn-prod`. Unlike `learn-dev` (which deploys automatically on every merge to `main`), production uses a **manual release gate**: nothing touches `learn-prod` until a human opens GitHub Actions, types the verified commit SHA (for example `7f7cb7c`), and clicks **Run workflow**.
+
+Notice what `.github/workflows/deploy-prod.yml` intentionally leaves out: there is **no Docker build step**. Rebuilding the image for production could pull a different dependency or ship bits nobody tested in `learn-dev`. Instead, the workflow reuses the exact immutable image already in GHCR (`ghcr.io/anadi2311/portfolio:<image_tag>`) and pairs it with `values-prod.yaml`, which switches the target namespace to `learn-prod` and switches External Secrets Operator to `portfolio-prod-database-url` (`neondb`) and `portfolio-prod-auth-secret`.
+
+```yaml
+name: Deploy to learn-prod (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Immutable commit SHA already verified in learn-dev (e.g. 7f7cb7c)"
+        required: true
+        type: string
+      reason:
+        description: "Short release note saved to Helm release history"
+        required: false
+        default: "Promoted after learn-dev acceptance"
+        type: string
+```
+
+Each guardrail inside `deploy-prod.yml` protects production from human mistakes:
+
+| Workflow step or setting | What it prevents or guarantees |
+|---|---|
+| `on: workflow_dispatch:` only | Prevents merges or pull requests from touching production automatically; every prod change requires a deliberate human click. |
+| `concurrency: cancel-in-progress: false` | Prevents two engineers from running overlapping production upgrades at the same time. |
+| Pattern check `^[0-9a-f]{7,40}$` on `image_tag` | Rejects floating tags like `latest` or accidental typos before authenticating to Google Cloud. |
+| Passing inputs through step `env:` (`INPUT_TAG`, `INPUT_REASON`) | Avoids pasting manual text straight into a shell command string, preventing shell injection (where special characters in typed text accidentally run as commands). |
+| `--values .../values-prod.yaml --set image.tag="$INPUT_TAG"` | Promotes the exact tested image SHA while isolating `learn-prod`'s namespace, Load Balancer, and production Neon database credentials. |
+| `--description "SHA ${INPUT_TAG}: ${INPUT_REASON}"` | Records the commit SHA and human reason right inside `helm history portfolio-web -n learn-prod` for audit and rollback. |
+
+Live specimen from `Portfolio`:
+
+- Pull request: [PR #4: Add manual workflow_dispatch release pipeline for learn-prod](https://github.com/anadi2311/portfolio/pull/4)
+- Live manual production promotion (`31s`, `success`, zero Docker rebuild): [Actions run #46358473872](https://github.com/anadi2311/portfolio/actions/runs/46358473872)
+- Simulated bad release (`86c43ef`, Revision 2, `46s`) followed by live `helm rollback portfolio-web 1 -n learn-prod --wait`: [Actions run #46359996229](https://github.com/anadi2311/portfolio/actions/runs/46359996229)
+
+After merging PR #4 to `main`, open the **Actions** tab in GitHub, select **Deploy to learn-prod (manual)**, click **Run workflow**, enter the verified commit SHA (`7f7cb7c`), and watch Helm create Revision 1 inside `learn-prod` in about 30 seconds while `learn-dev` continues running untouched beside it.
+
+Verified side-by-side soft-wall and live rollback output from `portfolio-lab`:
+
+```text
+NAMESPACE    NAME                                      ADDRESS          PORTS
+learn-dev    ingress.networking.k8s.io/portfolio-web   136.68.120.117   80
+learn-prod   ingress.networking.k8s.io/portfolio-web   136.110.208.69   80
+
+# After deploying Revision 2 (86c43ef) and running: helm rollback portfolio-web 1 -n learn-prod --wait
+Rollback was a success! Happy Helming!
+REVISION  STATUS      CHART                DESCRIPTION
+1         superseded  portfolio-web-0.1.0  SHA 7f7cb7c: Promoted exact learn-dev verified SHA 7f7cb7c
+2         superseded  portfolio-web-0.1.0  SHA 86c43ef: Simulated bad release to practice rollback
+3         deployed    portfolio-web-0.1.0  Rollback to 1
+Running image: ghcr.io/anadi2311/portfolio:7f7cb7c
+
+# Live learn-prod smoke checks after rollback
+GET  http://136.110.208.69/about           -> HTTP 200
+POST http://136.110.208.69/api/highlights  -> HTTP 401 Unauthorized (Via: 1.1 google)
+```
+
+Notice that both environments run the exact same `ghcr.io/anadi2311/portfolio:7f7cb7c` container image on one GKE cluster while keeping completely separate Kubernetes namespaces, separate Google Secret Manager credentials (`portfolio_dev` versus `neondb`), and separate Google Cloud HTTP Load Balancer IPs.
+
+Once `learn-prod` is live, verify isolation and run a live rollback drill so you have practiced recovery before a real incident ever happens:
+
+1. **Isolation check:** Run `kubectl get externalsecret,pods,svc,ingress -n learn-prod` to confirm External Secrets Operator synced `portfolio-prod-database-url` and `portfolio-prod-auth-secret`, the Pod runs the exact same `ghcr.io/anadi2311/portfolio:7f7cb7c` image, and `learn-prod` receives its own separate external HTTP Load Balancer IP serving production `neondb` data.
+2. **Live rollback drill:** Practice how Helm recovers from a bad production release in three commands:
+   - On a tiny single-node `e2-medium` lab cluster, free CPU headroom for the temporary extra Pod created during a rolling update by scaling `learn-dev` to zero (`kubectl scale deployment portfolio-web -n learn-dev --replicas=0`). In a multi-node production cluster, spare nodes absorb that surge automatically.
+   - Trigger **Deploy to learn-prod (manual)** with an older commit SHA (`86c43ef`) and reason `"Simulated bad release to practice rollback"` so Helm creates Revision 2.
+   - Restore Revision 1 immediately and verify the running container image plus live HTTP `200`:
+     ```bash
+     helm rollback portfolio-web 1 -n learn-prod --wait
+     helm history portfolio-web -n learn-prod
+     kubectl get pods -n learn-prod -o jsonpath='Running image: {.items[0].spec.containers[0].image}{"\n"}'
+     curl -sS -o /dev/null -w "HTTP %{http_code}\n" http://136.110.208.69/about
+     ```
+3. **Two production rollback paths to know:**
+   - **Fast incident rollback (`helm rollback portfolio-web <revision> -n learn-prod`):** Restores the previous numbered Helm revision right away from the terminal during an active outage, recording a new Revision 3 (`Rollback to 1`) in `helm history`.
+   - **Audited workflow rollback (re-running `Deploy to learn-prod (manual)` with the previous good `<git-sha>`):** Creates a new forward Helm revision pointing at the older verified container image while keeping a complete GitHub Actions audit trail of who rolled back and why.
+
+### Stage 8: Sleep the cluster after proof
+
+When your proof logs and URLs are verified, shut down the billable cloud compute in **two exact steps** so nothing keeps charging credits in the background:
+
+1. **Uninstall both Helm releases first so Google Cloud deletes both HTTP Load Balancers:** Each Kubernetes `Ingress` asked Google Cloud to create an external Load Balancer and forwarding rule (`136.68.120.117` and `136.110.208.69`). If you destroy the GKE cluster in Terraform first, GKE's Load Balancer controller disappears before it can clean up those Google Cloud resources, leaving orphaned Load Balancers behind. Uninstalling both releases first gives GKE about 60 seconds to delete every forwarding rule cleanly:
+   ```bash
+   helm uninstall portfolio-web -n learn-dev
+   helm uninstall portfolio-web -n learn-prod
+   gcloud compute forwarding-rules list --project=project-e829cadf-c283-4627-9fd
+   ```
+   Wait until `gcloud compute forwarding-rules list` prints `Listed 0 items.` before destroying the cluster.
+2. **Sleep `portfolio-lab` through Terraform (`enable_gke = false`):** In `portfolio-infra/terraform/envs/platform/ci.auto.tfvars`, set `enable_gke = false`, open a pull request, confirm the Terraform plan destroys **only** the GKE cluster and node pool (keeping your VPC network, Workload Identity Federation pool, and all five Google Secret Manager secrets safely intact for next time), merge, and trigger **Terraform apply** from the Actions tab. Confirm `gcloud container clusters list --project=project-e829cadf-c283-4627-9fd` prints `Listed 0 items.` so ongoing cluster billing is zero.
+
+Live specimen from `portfolio-infra`:
+
+- Sleep pull request: [PR #5: Sleep portfolio-lab GKE cluster after Chapter 13 lab](https://github.com/anadi2311/portfolio-infra/pull/5)
+- Terraform sleep apply (`success`, `gcloud container clusters list` and `gcloud compute forwarding-rules list` both return `Listed 0 items.`): [Actions run #46362289283](https://github.com/anadi2311/portfolio-infra/actions/runs/46362289283)
 
 ## What the PM owns
 
-<ProductDecisions intro="Use these cards when you wire robots to the merge line and the soft-wall promote path.">
+<ProductDecisions intro="Use these guidelines when setting up automated tests, pull request checks, Helm packaging, and dev-to-prod promotion.">
 
-<ProductDecision title="CI on every pull request">
+<ProductDecision title="CI with real tests on every pull request">
 
-- **Used in:** GitHub Actions (or similar) that run ESLint, TypeScript checks, tests, and later image build on each PR before merge to `main`.
-- **Prefer when:** more than one person merges and a regression hurts readers. A red check on the PR is cheaper than a red site after merge.
-- **Avoid when:** the only workflow is a forty-minute warehouse job that blocks unrelated Learn PRs. Split jobs and owners.
+- **Used in:** GitHub Actions running ESLint, TypeScript, unit/integration tests (Vitest), and browser E2E tests (Playwright) before merge to `main`.
+- **Prefer when:** regressions hurt readers or break auth/data contracts. Catching a broken `401` guard on a pull request is far cheaper than discovering it in production.
+- **Avoid when:** one slow workflow bundles a forty-minute warehouse job with routine app checks, blocking unrelated Learn pull requests.
 
 </ProductDecision>
 <ProductDecision title="Preview or practice URL before calling the ticket done">
 
-- **Used in:** Vercel preview per PR, or learn-dev after merge, so acceptance is a click.
-- **Prefer when:** someone must see the real page. Green ESLint does not prove Save highlight works.
-- **Avoid when:** every tiny docs PR pays for a preview environment nobody opens.
-
-</ProductDecision>
-<ProductDecision title="Split workflows by job">
-
-- **Used in:** separate pipelines for app CI, image publish, Terraform, and long analytics jobs.
-- **Prefer when:** a failure in one domain must not block merges in another.
-- **Avoid when:** one mega-workflow gates every PR and also runs a forty-minute job.
+- **Used in:** `learn-dev` after merge (or a preview deployment per PR) so a human verifies the real page before production sees it.
+- **Prefer when:** visual layout, auth flows, or database state must be checked in a real browser.
+- **Avoid when:** tiny internal tooling edits spin up costly environments nobody opens.
 
 </ProductDecision>
 <ProductDecision title="Soft-wall promote with the same image SHA">
 
-- **Used in:** learn-dev then learn-prod on one GKE; values-dev / values-prod in portfolio-infra.
-- **Prefer when:** you need practice and readers without a second cluster bill.
-- **Avoid when:** auditors require a second GCP project, or you still share one Neon URL across installs.
+- **Used in:** running `learn-dev` and `learn-prod` on one GKE cluster with separate namespaces, databases, and secrets, promoting one immutable `<sha>` tag.
+- **Prefer when:** you need isolated staging and production environments without paying for a second cluster.
+- **Avoid when:** compliance or auditors require a separate Google Cloud Platform (GCP) project, or the two environments still share one database URL.
 
 </ProductDecision>
-<ProductDecision title="Helm chart plus values per install">
+<ProductDecision title="Helm chart plus values per environment">
 
-- **Used in:** packaging Kubernetes YAML for Learn; bumping image tags per namespace.
-- **Prefer when:** more than one install shares templates.
-- **Avoid when:** a one-hour sandbox will never be recreated and a single `kubectl apply` already ends the experiment.
-
-</ProductDecision>
-<ProductDecision title="Secrets out of git and out of the image">
-
-- **Used in:** Secret Manager → External Secrets → Pod env; GitHub Secrets for CI tokens.
-- **Prefer when:** values must rotate without rebuilding the image.
-- **Avoid when:** Neon lands in a committed values file or Dockerfile `ENV`.
+- **Used in:** one reusable chart in `portfolio-infra/charts/portfolio-web/` paired with `values-dev.yaml` and `values-prod.yaml`.
+- **Prefer when:** two or more environments share the same Kubernetes resource templates and only differ in configuration.
+- **Avoid when:** you are running a throwaway one-hour sandbox where a single `kubectl apply` is faster.
 
 </ProductDecision>
-<ProductDecision title="Rollback = previous SHA">
+<ProductDecision title="External Secrets Operator from Google Secret Manager">
 
-- **Used in:** learn-prod values tag set back to the last known good commit.
-- **Prefer when:** images were published by SHA.
-- **Avoid when:** only `latest` exists and nobody can name the prior commit.
+- **Used in:** syncing separate dev and prod secrets from Google Secret Manager into per-namespace Kubernetes Secrets mounted via `envFrom`.
+- **Prefer when:** credentials must stay out of Git and Docker images and rotate without rebuilding the app.
+- **Avoid when:** secrets are committed in values files or baked into Dockerfile `ENV` lines.
+
+</ProductDecision>
+<ProductDecision title="Manual production gate and SHA rollback">
+
+- **Used in:** auto-deploying merges to `learn-dev`, then triggering `learn-prod` via manual `workflow_dispatch` with the verified `<sha>`.
+- **Prefer when:** a human PM or engineer must confirm acceptance before readers see the release, and rollbacks must target a known commit SHA.
+- **Avoid when:** images are tagged only as `latest`, leaving nobody sure which commit ran before an outage.
 
 </ProductDecision>
 </ProductDecisions>
@@ -425,37 +1009,31 @@ This page covers app CI and the promote rule. The Learn image-build job is still
 
 | Mistake | What goes wrong |
 |---|---|
-| Green CI = ticket done | Acceptance never checked; Jordan still broken |
-| Waiting on CI until "later" | Regressions land on `main` and surprise a demo |
-| One mega-workflow for PR gates and a long warehouse extract-transform-load (ETL) job | Unrelated failures block merges |
-| Deploy by laptop from memory | No audit trail; hard rollback |
-| Secrets in workflow YAML or values files | Token or Neon URL in git history |
-| Skip practice; test only on learn-prod | Readers find the bug first |
-| Rebuild a new image "for production" | Prod runs bits never accepted on learn-dev |
-| Tag everything `latest` | Cannot say which commit is live |
-| Expect Terraform to create learn-dev pods | Platform TF owns the floor; Helm owns installs |
-| Share one DATABASE_URL across learn-dev and learn-prod | Practice migration wipes reader data |
-| Assume this lesson left a GKE cluster running | `enable_gke` sleeps the cluster on purpose; wake it in platform-cloud before a Helm install lab |
-| Expect merge of a Terraform PR to create or delete GKE | Apply is manual dispatch; plan on the PR is the review, not the bill |
+| Treating green ESLint and TypeScript as "ticket done" | Automated syntax checks pass without running the app or verifying Jordan's bug in a browser. |
+| Writing only unit tests and skipping API integration or E2E tests | Individual helper functions pass while an auth `401` guard or database insert is broken. |
+| Running tests against the production Neon database | Test runs pollute or delete real reader data instead of using an isolated in-memory or ephemeral database. |
+| Mixing pull request checks and a long warehouse extract-transform-load (ETL) job in one workflow | Unrelated analytics failures block routine app pull requests from merging. |
+| Copy-pasting separate raw Kubernetes YAML folders for dev and prod | Environment configs drift until production breaks on a missing environment variable or probe. |
+| Putting secrets in workflow YAML, Dockerfiles, or Helm values files | API tokens or Neon database URLs end up recorded in Git history. |
+| Skipping `learn-dev` and deploying straight to `learn-prod` | Readers hit broken flows before the team catches them. |
+| Building a second Docker image "for production" | Production runs a fresh build that nobody ever verified in `learn-dev`. |
+| Tagging every image as `latest` | Nobody can tell which Git commit is live in production or roll back to the previous build with confidence. |
+| Sharing one `DATABASE_URL` across `learn-dev` and `learn-prod` | A test database migration in practice can corrupt or wipe production reader data. |
 
 ## Exercise
 
-1. Write acceptance criteria for one ticket (one sentence Jordan can verify on a URL).
-2. Sketch branch → PR → CI → merge → first human URL for that ticket.
-3. Open `.github/workflows/ci.yml`. List the steps after checkout.
-4. Say what green proves, and name two things it leaves unproved.
-5. Map unit / integration / E2E / acceptance to the highlight-save bug. Which rung catches it?
-6. Explain CI vs a nightly cron in three sentences. Use "pipeline" at most once.
-7. Open `portfolio-infra/charts/portfolio-web/values-dev.yaml` and `values-prod.yaml`. How do namespaces differ, and how should image tags relate after a safe promote?
-8. Sketch rollback if Tuesday's learn-prod deploy breaks login (previous SHA vs revert the merge).
-9. Draw Secret Manager → External Secrets → Pod env for learn-dev. Mark where the Neon URL must never appear.
-10. Write who may promote to learn-prod, and whether that is automatic after acceptance.
-11. Write one line for a future ticket: which test rung this repo should add next on Actions, and why.
-12. Grep `enable_gke` in `portfolio-infra`. Say what value is on `main` today, what that means for `gcloud container clusters list`, and the three steps to wake `portfolio-lab` before a Helm install lab.
+1. Write three Given/When/Then acceptance criteria for a new feature on this site (two happy paths and one failure or guard case) that an engineer could turn into automated tests.
+2. Run `npm test` in `Portfolio`. Break one expectation in `tests/unit/reading-time.test.ts` on purpose, read the red Vitest diff, and revert the change so it passes again.
+3. Read `tests/integration/highlights-api.test.ts` and explain why using `DATABASE_URL=pglite://memory` lets the integration test run in GitHub Actions without cloud secrets.
+4. Explain what `tests/e2e/lesson-clap.spec.ts` catches that Vitest unit and integration tests cannot catch.
+5. Sketch the path of a bug fix from branch, PR, CI checks, merge, GHCR image build, `learn-dev` deploy, human acceptance, and manual `learn-prod` release.
+6. Run `helm template` with both `values-dev.yaml` and `values-prod.yaml` using a sample tag `deadbeef`, and list three fields that change between dev and prod and one field that must stay identical.
+7. Draw the secret path from Google Secret Manager through External Secrets Operator to the Kubernetes Secret and Pod environment variables for `learn-dev`, and mark where the Neon URL must never appear.
+8. Explain how you would roll back `learn-prod` if a Tuesday deploy broke login, comparing `helm rollback` versus re-running the production workflow with the previous commit SHA.
 
 ## Check
 
-> Branch and PR do ___. CI proves ___. Acceptance is owned by ___. This repo's Actions run ___. Green leaves ___ unproved. Soft wall shares ___ and splits ___. Helm chart is ___; values files are ___. Promote moves the same ___ from learn-dev to learn-prod. Rollback means ___. Secrets belong in ___, not in git. GKE is owned by Terraform flag ___; on main today that flag is ___. Infra apply runs how? ___.
+> Every automated test follows the three steps ___, ___, and ___. A PM contributes to testing by writing ___ inside the ticket. On this repo, Vitest runs ___ and ___ tests, while Playwright runs ___ tests in a real browser. Continuous integration checks a pull request before merge, while acceptance happens when ___. A Helm chart holds ___, while values files hold ___. Promoting a release moves the exact same ___ from `learn-dev` to `learn-prod`. Production secrets flow from ___ through ___ into a Kubernetes Secret mounted via `envFrom`. Rolling back means ___.
 
 <InlineLessonQuiz slug="engineering/helm-git-cicd" />
 
@@ -463,16 +1041,15 @@ This page covers app CI and the promote rule. The Learn image-build job is still
 
 | Learning goal | Start here | What it adds beyond this lesson |
 |---|---|---|
-| Actions on this specimen | `.github/workflows/ci.yml` in the Portfolio repo | Exact triggers and commands |
-| GitHub Actions docs | [GitHub Actions](https://docs.github.com/en/actions) | Workflow syntax |
-| Helm docs | [Helm](https://helm.sh/docs/) | Charts, values, releases |
-| Argo CD | [Argo CD](https://argo-cd.readthedocs.io/) | GitOps sync |
-| GHCR | [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) | Image tags |
-| Container image | [Docker](/learn/engineering/docker) | What CD often ships |
-| Cluster objects | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Pods, Services, namespaces |
-| Soft wall, GKE flag, plan/apply | [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud) | Stage 9 PRs, `enable_gke`, manual apply, sleep/wake |
-| Specimen infra repo | [portfolio-infra](https://github.com/anadi2311/portfolio-infra) | Charts stubs, `portfolio_gke`, Terraform CI |
-| External Secrets | [External Secrets Operator](https://external-secrets.io/) | GSM → Kubernetes Secret |
-| Public DNS and edge | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | Domain, TLS, CDN |
+| Vitest docs | [Vitest](https://vitest.dev/guide/) | Mocking, test runners, and assertions for unit and integration tests |
+| Playwright docs | [Playwright](https://playwright.dev/docs/intro) | Browser automation, locators, and traces for E2E tests |
+| GitHub Actions docs | [GitHub Actions](https://docs.github.com/en/actions) | Workflow triggers, jobs, and `workflow_dispatch` manual gates |
+| Helm docs | [Helm](https://helm.sh/docs/) | Chart templates, values precedence, upgrades, and rollbacks |
+| External Secrets Operator | [External Secrets Operator](https://external-secrets.io/) | Syncing Google Secret Manager into Kubernetes Secrets |
+| GHCR | [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) | Hosting container images tagged by commit SHA |
+| Container image | [Docker](/learn/engineering/docker) | Building the multi-stage Next.js image that CI pushes |
+| Cluster objects | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Pods, Deployments, Services, Ingress, and namespaces |
+| Cloud platform and GKE | [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud) | VPC, Terraform WIF runner, and waking or sleeping `portfolio-lab` |
+| Public DNS and edge | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | Custom domains, TLS certificates, and CDN caching |
 
 Previous: [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud). Next: [CDN, DNS, and the edge](/learn/engineering/cdn-edge).

@@ -48,7 +48,7 @@ Five things happen between the browser and the server before any HTTP is sent ov
 | Place | What happens there |
 |---|---|
 | Browser or app | Opens `https://…` and runs the TLS handshake before it sends any HTTP. |
-| Your host or CDN edge | Usually terminates TLS, which means it unwraps the tunnel and forwards plain HTTP to your app over the private network. |
+| Your host or content delivery network (CDN) edge | Usually terminates TLS, which means it unwraps the tunnel and forwards plain HTTP to your app over the private network. |
 | Your Next route handlers | Receive ordinary HTTP after the edge. Nobody writes OpenSSL code under `src/app/api`. |
 
 For a public site you own, the work is a checklist: register a domain, turn on HTTPS at the host, and set the `https://` address in configuration (Auth.js reads it from `AUTH_URL`). Local `http://localhost` has no TLS, and that is fine for development but not for production.
@@ -245,7 +245,7 @@ The flag changes what page scripts can see.
 
 Picture a jar the browser can carry on every request while page scripts are not allowed to look inside. In DevTools, under Application then Cookies, you still see the cookie. In the Console, `document.cookie` does not include it.
 
-#### Why HttpOnly matters (XSS)
+#### Why HttpOnly matters
 
 A cookie flag only makes sense once you have seen the attack it shrinks.
 
@@ -665,7 +665,7 @@ Write down where `AUTH_SECRET` and the client secrets are stored, and what the r
 |---|---|---|
 | Auth orchestration | Auth.js (NextAuth v5) | Passport, Lucia, Better Auth, Clerk SDK |
 | Password hash | bcryptjs | argon2, scrypt |
-| ORM and adapter | Drizzle plus `@auth/drizzle-adapter` | Prisma adapter, raw SQL |
+| Object-relational mapper (ORM) and adapter | Drizzle plus `@auth/drizzle-adapter` | Prisma adapter, raw SQL |
 | Database | Postgres or embedded PGlite | Neon, Supabase, RDS |
 | Email (magic link) | Resend provider | Postmark, SendGrid, SES |
 | OAuth apps | Google environment client | Apple, Microsoft, Slack, GitHub |

@@ -20,7 +20,7 @@ Airflow, Superset, and chart craft continue in [Orchestration and BI](/learn/eng
 
 Engineering picks Postgres, MongoDB, or a warehouse product. You own who gets hurt when that choice fails and how late a report copy may be. Four questions come up in almost every review.
 
-- Which job needs the store? Reading a free lesson usually does not need a database write. Saving a highlight across devices does. Charging a card needs a must-keep store on the click path.
+- Which job needs the store? Reading a free lesson usually does not need a database write. Saving a highlight across devices does need a database write. Charging a card needs a must-keep store on the click path.
 - Who may see the raw fact? For instance, take an intern who exports every highlight row (quote, email, user id) into a company Google Sheet titled "Lesson engagement." Leadership likes the chart. Legal sees personal data in a file half the company can open, and that is a privacy incident.
 - How late may the copy be? Support answering "did my highlight save?" needs seconds. A weekly author email can wait until Monday. A team that streams data because Kafka looks good on a resume ends up with an always-on pager for a nightly job.
 - What does a wrong schema cost? Renaming `lessonSlug` after a thousand rows exist means a migration, a dual-write window, and a support script. The PM decides whether the change is worth that week.
@@ -435,7 +435,7 @@ For instance, take two analysts who each paste a "highlights per lesson" query i
 
 <TechDepth>
 
-**Orchestration (short).** Something has to press `dbt run` on a timer. This specimen's runner is **Airflow** in the `portfolio-data` Compose lab (DAG `portfolio_dbt_hourly`, UI at `:8088`, paused by default). [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) has the full menu and the lab steps. You can still run `run-dbt.sh` by hand on the host.
+**Orchestration (short).** Something has to press `dbt run` on a timer. This specimen's runner is **Airflow** in the `portfolio-data` Compose lab (directed acyclic graph (DAG) `portfolio_dbt_hourly`, UI at `:8088`, paused by default). [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) has the full menu and the lab steps. You can still run `run-dbt.sh` by hand on the host.
 
 **CI/CD is a different job from data pipelines.** For instance, take an engineer merging a fix to highlight save. **Continuous integration (CI)** is the robot that runs tests on that pull request. **Continuous delivery or deployment (CD)** is the robot that ships a release to a host after the merge. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) teaches that craft. A **data** pipeline reshapes finishes for the author chart, and green CI does not prove the chart is correct.
 
@@ -634,7 +634,7 @@ If ClickHouse is down for ten minutes, Redpanda keeps the messages until retenti
 | `superset/` + Compose `superset*` | Runs BI on marts (`:8089`), and `bootstrap-superset.sh` seeds the dataset. |
 | `scripts/run-dbt.sh` | Runs dbt from the host against `localhost:8123`. |
 
-**Compose network and mounts.** Services join the network `lab` (Docker name `portfolio-data-lab`), so DNS names like `redpanda` resolve. ClickHouse mounts its SQL with this volume:
+**Compose network and mounts.** Services join the network `lab` (Docker name `portfolio-data-lab`), so Domain Name System (DNS) names like `redpanda` resolve. ClickHouse mounts its SQL with this volume:
 
 ```yaml
 volumes:

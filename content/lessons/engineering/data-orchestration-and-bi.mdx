@@ -49,8 +49,8 @@ Both tools are runners, and both can press `dbt run`. Both can draw a job graph,
 
 Suppose you promise an hourly finish-rate refresh. A GitHub Actions workflow with `schedule:` runs `dbt run`, draws its jobs as boxes (through `needs:`), lets you re-run the failed job, and calls Slack on failure. For this specimen's single mart that is enough, because a graph, a retry, and a ping do not require Airflow. In concrete terms the two tools line up like this:
 
-- To start `dbt run` on a clock, Actions uses `on.schedule` and Airflow uses the DAG schedule.
-- To show job order as boxes, Actions draws workflow jobs joined by `needs:` and Airflow draws a DAG, a directed acyclic graph, which is a set of tasks joined by arrows that never loop back.
+- To start `dbt run` on a clock, Actions uses `on.schedule` and Airflow uses the schedule on a **directed acyclic graph (DAG)**, which is a set of tasks joined by arrows that never loop back.
+- To show job order as boxes, Actions draws workflow jobs joined by `needs:` and Airflow draws that DAG.
 - To retry, Actions re-runs failed jobs and Airflow retries tasks or clears them and re-runs.
 - To alert on failure, Actions uses a Slack or email action or a webhook, and Airflow uses a Slack or email operator or a callback.
 - To call Spark later, either tool runs a step or task that submits the Spark job.
@@ -155,7 +155,7 @@ Several Docker pieces make that DAG work.
 - `airflow/Dockerfile` builds the image: Airflow plus `pip install dbt-clickhouse`.
 - The Compose mount `../airflow/dags:/opt/airflow/dags` puts the DAG Python from your Mac straight into the container.
 - The Compose mount `../dbt:/opt/airflow/dbt` does the same for the dbt project, so Airflow uses the same models as `run-dbt.sh`.
-- `CLICKHOUSE_HOST=clickhouse` is the Compose DNS name that reaches the warehouse.
+- `CLICKHOUSE_HOST=clickhouse` is the Compose Domain Name System (DNS) name that reaches the warehouse.
 - `<<: *airflow-common` is YAML reuse, so the web server, scheduler, and init container share one build, environment, and set of volumes.
 - `airflow-postgres` is Airflow's own metadata database, which stores run history. It is not Neon.
 - The web server on `:8088` is the UI you watch, and the scheduler is the process that starts tasks.

@@ -102,7 +102,7 @@ Maya's first Portfolio Pod restarts. A cluster listing showed it at something li
 
 An **IP address** (Internet Protocol address) is the network address other machines use to send packets to a machine. **IPv4** is the common form with four numbers, such as `203.0.113.10` or `10.4.2.17`, and this lesson sticks to IPv4. The table separates the two kinds you meet most.
 
-| Kind of IPv4 address | Who can reach it | Example in this lesson |
+| Kind of IPv4 address | Who can reach it | Example |
 |---|---|---|
 | Public | Hosts anywhere on the internet, as long as routing and firewalls allow it | The load balancer in front of Learn |
 | Private | Only hosts inside the same private network | A Pod's address, or a database that should never sit on a casual public port |
@@ -111,7 +111,7 @@ A Pod's private IP usually changes when the Pod is replaced. The **Service** kee
 
 People remember a hostname such as `dev.portfolio.app`, and DNS maps it to an address at the edge ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)). Inside the cluster, the Service name plays that role for Pods.
 
-**IPv6** is a newer, longer address form, and some networks run it beside IPv4 (**dual-stack**). You do not need IPv6 math to review a Learn Deployment. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers turning IPv6 on for a load balancer or VPC.
+**IPv6** is a newer, longer address form, and some networks run it beside IPv4 (**dual-stack**). You do not need IPv6 math to review a Learn Deployment. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers turning IPv6 on for a load balancer or virtual private cloud (VPC).
 
 ```text
 Public IP on load balancer
@@ -125,7 +125,7 @@ Public IP on load balancer
 
 `10.4.2.17:3000` means that address plus the port the process listens on. The public load balancer may show `:443` while the container still listens on `3000`.
 
-Engineers group private addresses into ranges, for example `10.0.0.0/8`. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers how GCP carves VPC subnets and firewalls.
+Engineers group private addresses into ranges, for example `10.0.0.0/8`. [Cloud accounts, Terraform, and secrets](/learn/engineering/platform-cloud) covers how Google Cloud Platform (GCP) carves VPC subnets and firewalls.
 
 </TechDepth>
 
@@ -752,7 +752,7 @@ Two more names are worth remembering for later reviews, and you will not apply e
 
 ### Where desire is stored (etcd)
 
-`kubectl apply` on a Deployment or Secret sends the request to the **API server**. On most clusters the control plane saves that object in **etcd**, a key-value store that holds the desired and reported state. On GKE you do not operate etcd yourself, because the provider does. On kind, the node does. The saved object outlives any single Pod. If you delete a Pod, the Deployment object is still there, so a replacement starts. If you delete the Deployment object, nothing restores those replicas.
+`kubectl apply` on a Deployment or Secret sends the request to the **API server**. On most clusters the control plane saves that object in **etcd**, a key-value store that holds the desired and reported state. On GKE the cloud provider operates etcd for you, and on kind the single container node runs it. The saved object outlives any single Pod. If you delete a Pod, the Deployment object is still there, so a replacement starts. If you delete the Deployment object, nothing restores those replicas.
 
 You cannot usefully run `kubectl get etcd` as a daily habit on kind. Instead, you prove the store by listing objects that survived after you created them:
 

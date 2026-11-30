@@ -626,7 +626,7 @@ This site's rate limits use a **Redis fixed window** (shared across serverless i
 
 The live code is in `src/lib/api/rate-limit.ts` and `POST .../reactions`. In-memory maps only work on one process, and they give wrong answers under multiple instances.
 
-At the edge or load balancer, tools such as Cloudflare, API Gateway, and NGINX `limit_req` can add a coarse ceiling before your code runs. Keep the app and Redis limit for the product contract that students can curl. On GKE later, an Ingress or load balancer can add an outer layer without changing the JSON.
+At the edge or load balancer, tools such as Cloudflare, API Gateway, and NGINX `limit_req` can add a coarse ceiling before your code runs. Keep the app and Redis limit for the product contract that students can curl. On Google Kubernetes Engine (GKE) later, an Ingress or load balancer can add an outer layer without changing the JSON.
 
 Before launch, pick the limit key (IP, API key, user, or tenant), put the numbers in the docs, define a stable 429 body with `X-Request-Id`, and build a dashboard for the 429 rate.
 

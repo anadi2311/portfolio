@@ -93,7 +93,7 @@ The live path is small on purpose, and self-hosted scrapers can wait until the t
 
 The environment variable names live in `.env.template`: `GRAFANA_WRITE_TOKEN` and `GRAFANA_READ_TOKEN`, the Loki and Prometheus URLs with their instance ids, `SENTRY_DSN`, and `METRICS_BEARER_TOKEN`. The pattern matches Neon and Upstash, with secrets staying on the server and out of the browser bundle. Production injects them from Secret Manager into the pod environment, as described in the [data lesson](/learn/engineering/data-and-databases) and the later platform lessons.
 
-This classroom stops at the habit: emit logs and metrics from the app, push them to Grafana Cloud, and page on a named rule. Scraping every GKE pod with ServiceMonitor YAML, wiring Alertmanager Helm values, and frontend real-user monitoring belong to the infra and platform lessons, once the habit is clear.
+This classroom stops at the habit: emit logs and metrics from the app, push them to Grafana Cloud, and page on a named rule. Scraping every Google Kubernetes Engine (GKE) pod with ServiceMonitor YAML, wiring Alertmanager Helm values, and frontend real-user monitoring belong to the infra and platform lessons, once the habit is clear.
 
 Product events stay in Postgres. `lesson_start` and `lesson_finish` are product records, so they are not Prometheus counters of HTTP 200 responses. Finish rate is a product question, and you chart it from SQL or a warehouse copy and never from API p95.
 
@@ -180,6 +180,7 @@ The numbers leave the process by one of two exits, and this lesson teaches both.
 After each `recordHttpMetric`, the app schedules a debounced remote write (`src/lib/observability/remote-write.ts`). It waits a few seconds, packages the registry, and POSTs it to the Prometheus remote-write URL with basic auth, the same outbound idea as Loki. Grafana Cloud cannot scrape your `localhost`, so remote write is what fills the Prometheus charts from a laptop.
 
 Support searches by id in the log line, and the counter answers "how many clap POSTs in five minutes."
+
 ## Alerts and charts
 
 A dashboard with no owner turns into wallpaper that nobody trusts, and an alert with no runbook pages people without telling them what to do next.
@@ -197,12 +198,12 @@ Grafana Cloud can host alert rules against Prometheus, and the cluster path of A
 
 ## What stays elsewhere
 
-This lesson stays inside its own fence. The table below sends each neighboring topic to the lesson that owns it.
+Several neighboring topics live in other lessons on this track:
 
 | Topic | Owner |
 |---|---|
 | Contract, Network tab, rate limits, "what to measure" | [APIs](/learn/engineering/apis) |
-| Product start/finish, warehouses, ETL | [Data and databases](/learn/engineering/data-and-databases) |
+| Product start/finish, warehouses, extract-transform-load (ETL) | [Data and databases](/learn/engineering/data-and-databases) |
 | Column scans for product analytics | [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store) |
 | Images, rollouts, Terraform, Helm scrape YAML | Docker, Kubernetes, Terraform, Helm, infra repo |
 | Stage-based product analytics and Goodhart | [Product analytics and GTM](/learn/product/product-analytics-gtm) |

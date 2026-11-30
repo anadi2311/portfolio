@@ -206,7 +206,7 @@ Before you design, write down the daily volume and the shape of the peak. Work o
 | Queue and workers | They do slow work off the click path. | Fairness, delay, and what the user sees while they wait. |
 | Object storage | It holds files, images, video, and exports that do not belong in a database row. | Large files cost money to store and send, and a missing file breaks the job even when the database is healthy. |
 | Search or analytics store | It is a specialized read copy for finding or summarizing data. | Relevance, freshness, and a second bill. |
-| CDN or edge | It copies static assets onto machines near the user. | First paint, and whether a global launch feels local. |
+| Content delivery network (CDN) or edge | It copies static assets onto machines near the user. | First paint, and whether a global launch feels local. |
 
 ### Load balancer
 
@@ -492,14 +492,14 @@ Each place that holds the data has its own idea of "fresh."
 
 | Where the data sits | What "fresh" means there |
 |---|---|
-| Primary database | The write just landed. |
+| Primary database | The write landed moments ago. |
 | Replica | The copy may lag by milliseconds to seconds. |
 | Cache or CDN | The copy may lag until invalidation or until its time-to-live (TTL) runs out. |
 | Downstream consumer such as email or the warehouse | The copy may lag until the pipeline catches up. |
 
 Without a named rule, engineering picks a default and support discovers the mismatch in tickets. No universal right answer exists, so each path gets its own freshness rule:
 
-- Checkout, permissions, and "did I already pay?" need the write the user just made. That is **read-your-writes**: the screen that just wrote must read from a place that already has the write, often the primary.
+- Checkout, permissions, and "did I already pay?" need the write the user completed. That is **read-your-writes**: the screen that completed the write must read from a place that already has the write, often the primary.
 - A lesson catalog, a feed, or "how many people joined today?" can lag by seconds. That is eventual consistency, where copies catch up and the product is honest about the delay.
 - Analytics can lag by minutes or hours when the promise is a daily number and not a live ticker.
 

@@ -94,7 +94,7 @@ GCP nests resources so permissions and bills have a place to attach.
 
 | Layer | What it is | Why Maya cares |
 |---|---|---|
-| Organization (optional) | A company-wide root that owns every project and can set company-wide IAM rules | Freelancers often skip it when there is no company admin. The project is still required. |
+| Organization (optional) | A company-wide root that owns every project and can set company-wide identity and access management (IAM) rules | Freelancers often skip it when there is no company admin. The project is still required. |
 | Folder (optional) | A group of projects, for example clients versus labs, so IAM and bills can treat them as a set | Skip it until you have more than one family of projects. |
 | Project | The boundary for APIs, IAM, and billing | Almost every resource lives in one, and `gcloud config set project` selects it. |
 | Resource | A VPC, VM, cluster, secret, or address | Resources are what burn money and what Terraform declares later. |
@@ -208,7 +208,7 @@ Three questions belong in the platform review. Decide the monthly ceiling that p
 
 ## Carve a VPC for the app
 
-Maya has one Next app image and needs a private network on GCP for the VMs and GKE nodes that will run it. The [Kubernetes](/learn/engineering/kubernetes-networking) lesson already covered what a VPC is, the difference between public and private IPs, and Pod IP versus Service IP. In this section she chooses the ranges and create options she will attach VMs and GKE to.
+Maya has one Next app image and needs a private network on GCP for the VMs and GKE nodes that will run it. The [Kubernetes](/learn/engineering/kubernetes-networking) lesson already covered what a VPC is, the difference between public and private IPs, and Pod IP versus Service IP. Next, she chooses the ranges and create options she will attach VMs and GKE to.
 
 The console, `gcloud`, and later Terraform all ask for the same fields: subnet mode, CIDR size, machine type, external IP, firewall sources, and more. For each resource below you will see what the create form asks, what this classroom picks, and when a company would pick differently. Leave optional enterprise settings alone until the specimen needs them.
 
@@ -498,7 +498,7 @@ Base64 in a Kubernetes Secret only encodes the bytes, and it does not encrypt th
 
 ## Hostnames without a domain, then with one
 
-After Ingress, readers need a public address for Learn. For the first GKE lab, open the load balancer IP or a temporary nip.io hostname. A branded domain comes later, once DNS and TLS are worth the setup ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)).
+After Ingress, readers need a public address for Learn. For the first GKE lab, open the load balancer IP or a temporary nip.io hostname. A branded domain comes later, once Domain Name System (DNS) records and Transport Layer Security (TLS) certificates are worth the setup ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)).
 
 ### Load balancer (created with Ingress)
 
@@ -523,7 +523,7 @@ Use that hostname for acceptance tests and then discard it. It proves the load b
 
 ### Real domain later
 
-Once you own a domain (this product plans `anadi.space`), you create DNS records at the registrar, for example Hostinger, or at a DNS host such as Cloudflare. They point `dev.anadi.space` and `anadi.space` at the load balancer, or later at a PaaS origin. Choose separate hostnames for dev and prod, separate secrets, and the same image SHA. The difference between A and CNAME records, the rules for the apex domain, and TLS at the edge are in [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
+Once you own a domain (this product plans `anadi.space`), you create DNS records at the registrar, for example Hostinger, or at a DNS host such as Cloudflare. They point `dev.anadi.space` and `anadi.space` at the load balancer, or later at a PaaS origin. Choose separate hostnames for dev and prod, separate secrets, and the same image SHA. The difference between A records and canonical name (CNAME) records, the rules for the apex domain, and TLS at the edge are in [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
 
 Moving the host later, from GKE to Vercel or the reverse, means changing DNS targets and re-checking TLS. Billing, IAM, and Secret Manager still matter after the hostname string moves.
 
@@ -675,7 +675,7 @@ GCS remote state (notebook; Stage 8)
 |---|---|
 | `envs/platform/versions.tf` | The pins for Terraform and the Google provider, plus the GCS `backend` block with its bucket and prefix. |
 | `envs/platform/providers.tf` | The connection to Google, with project and region taken from variables. Authentication comes from ADC or CI, and no password string sits in this file. |
-| `envs/platform/variables.tf` | The catalog of knobs: `project_id`, CIDRs, and enable flags. |
+| `envs/platform/variables.tf` | The declared input variables: `project_id`, CIDRs, and feature flags. |
 | `envs/platform/ci.auto.tfvars` | Non-secret classroom answers committed for CI. A local `terraform.tfvars` (gitignored) can override them. |
 | `envs/platform/main.tf` | The `module` blocks that call shared modules when flags are true. |
 | `modules/portfolio_network/` | The VPC, the primary subnet, and the optional lab subnet. |
@@ -830,11 +830,11 @@ Import binds the two together and does not invent a VPC. If `.tf` and Google dis
 
 After the import is clean, you can flip `create_lab_extra_subnet = true` and create `portfolio-subnet-tf-lab` from files on `10.0.16.0/20`. That second subnet gives you the greenfield experience inside the same project. Maya sees `+ create` on the plan, types `yes`, and `gcloud … describe` shows the new CIDR.
 
-State also decides who owns the shared floor. The next section covers practice versus readers, meaning a soft wall on one cluster, and when companies open a hard wall instead.
+State also decides who owns the shared infrastructure underneath. The next section covers separating a practice environment from production on one cluster (a soft wall), and when companies create a second project (a hard wall) instead.
 
 ### Dev and prod: what you isolate
 
-For instance, take Maya shipping a Learn change. She needs a practice URL she can break and a reader URL that stays stable. Both can share one GCP project and one cluster if each install gets its own namespace, database URL, and secret ids. That setup is a soft wall: one bill for the cluster, and two separate drawers for the app.
+For instance, take Maya shipping a Learn change. She needs a practice URL she can break safely and a production URL that stays stable for readers. Both can share one GCP project and one cluster if each install gets its own namespace, database URL, and secret IDs. That setup is a soft wall: one cluster bill, with two isolated environments for the app.
 
 An environment here is a place you can break without taking the other place down with it. On Portfolio that means app installs (`learn-dev` and `learn-prod`), and does not mean a second empty Terraform twin.
 
@@ -1284,7 +1284,7 @@ The classroom check requires stages 1 through 5, which end with an empty plan af
 
 ### Stage 1: install Terraform and open terraform/
 
-Confirm the Terraform program exists, enter the folder that holds the specimen files, and then create a local knobs file.
+Confirm Terraform is installed, enter the folder that holds the specimen files, and create a local variables file (`terraform.tfvars`).
 
 ```bash
 terraform version
@@ -1775,7 +1775,7 @@ Maya already has a Google identity for software: the service account `portfolio-
 
 **The path this specimen uses.** GitHub starts a job for `anadi2311/portfolio-infra`. GitHub issues a short statement that says, in effect, "this job is running for that repository right now." Google checks that statement against a small allow-list you configured once. If it matches, Google hands the job a **short-lived token** that lets the job act as `portfolio-tf-runner`. When the job ends, that token expires. Nothing permanent was pasted into GitHub secrets for this handshake.
 
-That whole pattern is called **Workload Identity Federation (WIF)**: an outside system (here, GitHub Actions) proves who it is, and Google temporarily lets it use a service account. It is related to, but not the same as, the GKE create-form toggle named Workload Identity earlier in this lesson. That toggle maps a **Pod** inside the cluster to a Google service account. WIF here maps a **GitHub Actions job** to `portfolio-tf-runner`.
+That whole pattern is called **Workload Identity Federation (WIF)**: an outside system (here, GitHub Actions) proves who it is, and Google temporarily lets it use a service account. It is related to, but not the same as, the GKE create-form toggle named Workload Identity above. That toggle maps a **Pod** inside the cluster to a Google service account. WIF here maps a **GitHub Actions job** to `portfolio-tf-runner`.
 
 Picture a hotel desk. GitHub is the guest. The short statement is a day pass with the repo name on it. Google is the desk. `portfolio-tf-runner` is the room key. The desk only issues the room key when the day pass matches the guest list. Tomorrow the day pass is useless.
 
@@ -1796,13 +1796,13 @@ workload_identity_provider: projects/…/locations/global/workloadIdentityPools/
 service_account: portfolio-tf-runner@….iam.gserviceaccount.com
 ```
 
-The first line says which trust setup to use. The second line says which jacket to wear after Google accepts the proof.
+The first line tells Google which identity provider trust setup to use. The second line names the service account the job will impersonate after Google accepts the proof.
 
 | Piece you may see in the console or docs | Plain language | In this specimen |
 |---|---|---|
 | Workload identity **pool** | A folder that holds "we trust this kind of outside login." | Named `github-pool`. |
 | **Provider** inside that pool | The rule for one outside system (GitHub). It tells Google how to read GitHub's short-lived proof. | Named `github-provider`. The long path in the workflow points at this provider. |
-| **OIDC** | OpenID Connect: a common way for one website to prove "this request is really from us" to another system, without sharing a permanent password. GitHub and Google both speak it for this handshake. | You do not configure OIDC by hand in the Learn app. The provider uses it under the hood. |
+| **OIDC** | OpenID Connect: a common way for one website to prove "this request comes from us" to another system, without sharing a permanent password. GitHub and Google both speak it for this handshake. | You do not configure OIDC by hand in the Learn app. The provider uses it under the hood. |
 | Binding on the service account | A stamp that says which outside identities may **act as** this service account. | Role `roles/iam.workloadIdentityUser` on `portfolio-tf-runner`, limited to jobs whose repository attribute is `anadi2311/portfolio-infra`. |
 | JSON key in GitHub secrets | A downloaded permanent key file for the service account. | Not used for this Terraform CI path. |
 
@@ -1833,11 +1833,11 @@ Here, Git and CI mean a private infra repo, a pull request that triggers plan, a
 
 Wire `anadi.space` only after DNS is ready ([CDN, DNS, and the edge](/learn/engineering/cdn-edge)). External Secrets Operator YAML still hardens later in `portfolio-infra`. Stage 9 is the GKE-as-code path on the same CI loop.
 
-### Stage 9 (optional): GKE module on a reviewed PR
+### Stage 9: GKE module on PR
 
-Stage 8 left you with remote state, a plan on every pull request, and a manual apply workflow on `main`. Stage 9 adds the classroom cluster as Terraform, without creating nodes until someone flips a flag on purpose.
+Stage 8 left you with remote state, a plan on every pull request, and a manual apply workflow on `main`. Stage 9 is optional and adds the classroom cluster as Terraform, without creating nodes until someone flips a flag on purpose.
 
-Maya needs one GKE on the soft-wall VPC so later chapters can install Helm into `learn-dev` and `learn-prod`. Creating that cluster from a laptop apply skips the review trail Stage 8 just taught. The company-shaped move is: put the module in git, keep the create flag off until credits are intentional, open a branch, let Actions print the plan, merge only after a human accepts that plan, then run **Terraform apply** from the Actions tab when you are ready for Google to change.
+Maya needs one GKE on the soft-wall VPC so later chapters can install Helm into `learn-dev` and `learn-prod`. Creating that cluster from a laptop apply skips the review trail from Stage 8. The company-shaped move is: put the module in git, keep the create flag off until credits are intentional, open a branch, let Actions print the plan, merge only after a human accepts that plan, then run **Terraform apply** from the Actions tab when you are ready for Google to change.
 
 #### What landed in the specimen
 
@@ -1900,7 +1900,7 @@ At this point `gcloud container clusters list` should still show **no** `portfol
 
 #### Pull request #2: turn enable_gke on
 
-Branch `feat/enable-gke-portfolio-lab` shipped as [pull request #2](https://github.com/anadi2311/portfolio-infra/pull/2) (`Enable GKE: create portfolio-lab`). The only classroom knob change is:
+Branch `feat/enable-gke-portfolio-lab` shipped as [pull request #2](https://github.com/anadi2311/portfolio-infra/pull/2) (`Enable GKE: create portfolio-lab`). The only configuration change is:
 
 ```hcl
 enable_gke = true
@@ -2094,7 +2094,7 @@ Delete or stop the cluster when the lab sleeps. Node and control-plane charges c
 - **Avoid when:** auto mode VPC with unexplained ranges, or a subnet in every region with no owner.
 
 </ProductDecision>
-<ProductDecision title="VM and GKE create forms share the same knobs">
+<ProductDecision title="VM and GKE create forms share the same options">
 
 - **Used in:** practice VM proof and Standard node pools (machine type, disk, Spot, public IP, network).
 - **Prefer when:** the review can say why each selected option exists (for example no external IP on the lab VM).
@@ -2130,7 +2130,7 @@ The handoff to the next lessons looks like this:
 
 | Mistake | What goes wrong underneath |
 |---|---|
-| Running `gcloud config set project PROJECT_ID` literally | The configuration rejects the placeholder. Use the real id from `projects list`. |
+| Running `gcloud config set project PROJECT_ID` with the placeholder text | The configuration rejects the placeholder. Use the real id from `projects list`. |
 | Mixing employer and classroom accounts | Resources land on the wrong bill. |
 | Running a credit project with no budget alert | Idle GKE nodes drain the credits overnight. |
 | Using one Neon URL for dev and prod | A dev migration harms readers. |
@@ -2156,8 +2156,8 @@ The handoff to the next lessons looks like this:
 | Reviewing GCP SKUs without an app path | The ticket cannot say how this Next image gets a VPC, a VM, and a cluster. |
 | Shipping default VPC CIDRs you cannot recalculate | Peering or growing the network later becomes a guess. |
 | Creating GKE before an IP proof on a subnet | A failure at cluster create is harder to blame on network, quota, or YAML. |
-| Calling two namespaces on one GKE a hard wall | A soft wall does isolate data and secrets, but RBAC or Ingress mistakes can still couple the traffic. |
-| Expecting Terraform `envs/platform` to create learn-dev and learn-prod | Those drawers come from Helm and Argo, and the platform Terraform owns the VPC and the slots under them. |
+| Calling two namespaces on one GKE a hard wall | A soft wall does isolate data and secrets, but role-based access control (RBAC) or Ingress mistakes can still couple the traffic. |
+| Expecting Terraform `envs/platform` to create `learn-dev` and `learn-prod` | Those application environments are deployed by Helm and Argo CD, while platform Terraform manages the VPC, cluster, and secret slots underneath. |
 | Merging `enable_gke = true` without reading the Actions plan | Node charges start on apply while the review only glanced at the diff list. |
 | Treating a green plan with only IAM creates as "cluster is up" | Flagged-off Stage 9 prepares the runner; Ready nodes wait for a flag-on apply. |
 

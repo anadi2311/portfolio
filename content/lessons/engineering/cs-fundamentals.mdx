@@ -595,7 +595,7 @@ The shape creates product constraints:
 <ProductDecision title="General tree">
 
 - **Used in:** course outlines, file folders, product categories, threaded comments, organisation charts, menus, and sorted database indexes.
-- **Prefer a general tree when:** each item has one clear parent and the feature needs to preserve or navigate that hierarchy.
+- **Prefer a general tree when:** each item has one clear parent and the feature needs to preserve or walk that hierarchy.
 - **Prefer a balanced search tree when:** values must stay sorted while the application frequently adds, removes, and searches them.
 - **Avoid a tree when:** an item can have several parents, relationships form loops, or the feature mainly needs direct lookup by key. Those cases point to a graph or hash map.
 
@@ -778,7 +778,7 @@ Caches live at several layers, and each layer does a different job:
 
 - App memory, which this section covers, keeps hot values next to the code that needs them.
 - A shared cache such as Redis does the same thing across many app instances (see [system design](/learn/engineering/system-design)).
-- A browser or CDN keeps copies of HTTP responses, which is a different job from keeping product state in Redis.
+- A browser or content delivery network (CDN) keeps copies of HTTP responses, which is a different job from keeping product state in Redis.
 - The database or origin server stays the durable source when the cache misses.
 
 A small desk can hold only five documents while a filing cabinet holds hundreds. You keep recently used documents on the desk. If a sixth document arrives, you return the document untouched for the longest time to the cabinet. The desk is the cache, and the filing cabinet remains the original source.
@@ -1928,7 +1928,7 @@ The Learn product provides a final example. It already uses several structures e
 |---|---|---|---|
 | Lessons within a track | An ordered array keeps lesson one before lesson two. | The interface renders a short sequence and often moves to the next position. | A clear sequence helps a reader continue instead of deciding where to go next. |
 | Lesson page identified by its URL slug | A keyed lookup maps a **slug**, the short text identifying a page in its web address, such as `cs-fundamentals`, to one lesson. | The page URL already provides the key, so scanning all lessons would waste work. | The requested page resolves quickly and reliably. |
-| Sidebar table of contents | A tree represents headings and their nested subheadings. | Parent and child headings already form a hierarchy. | Readers can understand and navigate a long lesson. |
+| Sidebar table of contents | A tree represents headings and their nested subheadings. | Parent and child headings already form a hierarchy. | Readers can understand and move through a long lesson. |
 | Quiz answer check | A map connects each answer ID to its label and correctness. | The selected ID directly identifies the answer record. | Feedback appears immediately after selection. |
 | Waitlist signup | A normalized email plus a uniqueness check behaves like a set. | Membership answers whether that address already exists. | The demand count does not include accidental duplicates. |
 | Future trending-lessons list | A heap can retain the lessons with the highest start counts. | The page needs only the top few lessons rather than a complete ranking. | Readers find popular material without recalculating every position. |

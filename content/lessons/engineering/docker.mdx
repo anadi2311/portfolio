@@ -114,7 +114,7 @@ The final image keeps only the standalone server, the static assets, and `public
 
 <TechDepth>
 
-A multi-stage build exists because the builder needs compilers and devDependencies, and the runner does not. It copies only the runtime output forward, so the final image is smaller and exposes less to an attacker.
+A multi-stage build exists because the builder needs compilers and devDependencies, while the runner needs only the compiled output. It copies only the runtime output forward, so the final image is smaller and exposes less to an attacker.
 
 The runner uses a non-root user. Running as `nextjs` (uid 1001) limits the damage if someone compromises the app process. Kubernetes keeps the same habit.
 
@@ -158,7 +158,7 @@ These three tools sit at different scales, and each fits a different moment.
 |---|---|---|
 | `docker build` and `docker run` | Builds one image and runs it as one process. | You are learning the Dockerfile or packing this Next app. |
 | Compose | Starts many containers on one network with a single up or down command. | You are testing the app with its dependencies, or running the change-data-capture lab. |
-| Kubernetes (next lesson) | Schedules the same images across a cluster and keeps them in the desired state. | You need a shared or production-shaped deploy, first on kind or k3s and then on GKE. |
+| Kubernetes (next lesson) | Schedules the same images across a cluster and keeps them in the desired state. | You need a shared or production-shaped deploy, first on kind or k3s and then on Google Kubernetes Engine (GKE). |
 
 Compose is a good way to test on your machine. Running Learn at scale on Google Kubernetes Engine (GKE) still needs a cluster that pulls the same image you build here, and Compose does not replace that image. It usually runs images you already built.
 

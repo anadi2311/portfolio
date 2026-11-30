@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LessonFigure } from "./LessonFigure";
 
 const PAPER = "#FCFAF2";
 const INK = "#2E2B29";
@@ -307,8 +308,21 @@ export function HelmChartValuesDiagram() {
       </text>
 
       <text x={460} y={370} textAnchor="middle" fill={INK} fontSize={13} fontFamily={DIAGRAM_FONT} opacity={0.8}>
-        Terraform built the floor. Helm fills the drawers.
+        Terraform builds the cluster. Helm deploys each environment.
       </text>
     </PaperFigure>
+  );
+}
+
+/** Real GitHub PR #1 screenshot showing red commits followed by green Vitest + Playwright CI checks. */
+export function PrCiChecksGreenScreenshot() {
+  return (
+    <LessonFigure
+      src="/learn/diagrams/cicd/pr-ci-checks-green.png"
+      alt="GitHub pull request #1 showing two red commits followed by a green commit passing both Lint, typecheck, and Vitest and End-to-end browser test (Playwright)"
+      caption="Portfolio PR #1 on GitHub: two red commits caught before merge, followed by a green commit passing both Vitest and Playwright jobs."
+      width={2000}
+      height={1100}
+    />
   );
 }

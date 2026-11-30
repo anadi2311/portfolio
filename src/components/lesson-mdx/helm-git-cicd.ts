@@ -2,6 +2,7 @@ import type { MDXComponents } from "mdx/types";
 import {
   GitPrPathDiagram,
   HelmChartValuesDiagram,
+  PrCiChecksGreenScreenshot,
   PromotePathDiagram,
 } from "@/components/lesson-diagrams/HelmCicdDiagrams";
 import {
@@ -11,6 +12,7 @@ import {
 export const components = {
   GitPrPathDiagram,
   HelmChartValuesDiagram,
+  PrCiChecksGreenScreenshot,
   PromotePathDiagram,
   EnvToolsConnectDiagram,
 } satisfies MDXComponents;

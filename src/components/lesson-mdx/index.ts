@@ -42,6 +42,8 @@ export async function loadLessonDiagrams(
       return diagramsFrom(() => import("./platform-cloud"));
     case "engineering/helm-git-cicd":
       return diagramsFrom(() => import("./helm-git-cicd"));
+    case "engineering/cdn-edge":
+      return diagramsFrom(() => import("./cdn-edge"));
     case "product/business-objective":
       return diagramsFrom(() => import("./business-objective"));
     case "product/design-vision-branding":

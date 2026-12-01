@@ -770,6 +770,40 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
     readAgainHint:
       "Re-read CI vs CD, soft-wall promote (same SHA), Helm values stubs, and what .github/workflows/ci.yml proves today.",
   },
+  "engineering/cdn-edge": {
+    lessonHeading: "Eng 14 · CDN, DNS, and the edge",
+    question:
+      "You put Cloudflare in front of anadi.space on GKE. Which setup protects private highlights while speeding up public lesson pages?",
+    options: [
+      {
+        id: "boundary",
+        label:
+          "Use Full (Strict) TLS, cache static assets and public GET counts at the edge, and keep private or cookie-scoped API routes on private, no-store",
+      },
+      {
+        id: "cache-all",
+        label:
+          "Enable a wildcard Cache Everything rule across anadi.space/* so /api/highlights returns from Cloudflare too",
+      },
+      {
+        id: "pages-dropin",
+        label:
+          "Upload the Next.js standalone server directly to Cloudflare Pages so no Node process or GKE origin is needed",
+      },
+      {
+        id: "flexible",
+        label:
+          "Use Flexible TLS so Cloudflare sends plain HTTP to the origin while forcing HTTPS redirects inside the cluster",
+      },
+    ],
+    correctOptionId: "boundary",
+    successMessage: "Great. Next is monitoring and observability.",
+    nextLessonHref: "/learn/engineering/observability",
+    nextLessonLabel: "Eng 15 · Monitoring and observability",
+    readAgainHref: "/learn/engineering/cdn-edge#lesson-top",
+    readAgainHint:
+      "Re-read TLS modes (Flexible vs Full Strict), the shared edge cache boundary, and why this standalone Next.js app stays on a Node origin.",
+  },
   "engineering/observability": {
     lessonHeading: "Eng 15 · Monitoring and observability",
     question:

@@ -1,0 +1,642 @@
+---
+title: "CDN, DNS, and the edge"
+summary: "How a reader reaches your cluster by name over HTTPS: Domain Name System records from Hostinger to Cloudflare, two-hop TLS certificates, Content Delivery Network cache boundaries, Web Application Firewall protection, Next.js standalone limits on Cloudflare Pages, and a 7-stage live lab wiring anadi.space to GKE."
+audience: Both
+status: published
+order: 14
+---
+
+Jordan opens a Learn lesson at `http://203.0.113.10/learn/product/how-pm-begins` after Maya finishes deploying `learn-prod`. The browser address bar flashes **Not Secure**, his password manager refuses to autofill his email, and he cannot read four dotted numbers out loud to a teammate over coffee.
+
+In [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd), you packaged this Next.js application with Helm and deployed the same immutable image tag to `learn-dev` and `learn-prod` behind two Google Cloud Hypertext Transfer Protocol (HTTP) Load Balancers. That work proved the application runs inside Google Kubernetes Engine (GKE), yet readers still need a memorable public name, encrypted connections, fast delivery far from your single cloud region, and basic firewall rules before traffic reaches your cluster.
+
+<Key>Domain Name System (DNS) turns a memorable hostname into a network address, Transport Layer Security (TLS) encrypts both the browser-to-edge and edge-to-origin connections, and a Content Delivery Network (CDN) caches public bytes near readers while keeping cookie-scoped Application Programming Interface (API) routes off the shared edge.</Key>
+
+## From raw IP to branded front door
+
+A raw Internet Protocol (IP) address like `203.0.113.10` breaks product trust and engineering flexibility at the same time. Browsers hide or warn against plain HTTP logins, third-party identity providers such as Google Open Authorization (OAuth, the protocol behind Sign in with Google) reject unencrypted raw IP callback Uniform Resource Locators (URLs), and browser cookies marked `Secure` (a cookie flag telling the browser to send the cookie only over encrypted connections) do not transmit over plain HTTP at all.
+
+A raw IP also locks every bookmark and newsletter link to one single piece of cloud hardware. Suppose Maya replaces the GKE Load Balancer next month, or you decide to move hosting from GKE to a Platform as a Service (PaaS, a managed application host such as Vercel or Railway). Without a domain name in front of that host, every link readers saved breaks overnight.
+
+To fix both problems, you place an **edge** layer in front of your cluster. The **edge** is a global fleet of servers positioned near readers in dozens of cities. Your **origin** is the real server running your application code, which in this specimen is the Next.js Node.js process inside GKE. Putting Cloudflare at the edge puts four jobs in one place: authoritative DNS, Hypertext Transfer Protocol Secure (HTTPS, meaning HTTP wrapped in TLS encryption), CDN caching, and a Web Application Firewall (WAF, a filter that blocks hostile HTTP traffic before it reaches your server).
+
+<EdgeRequestPathDiagram />
+
+Trace one visit from Jordan in Toronto to `https://anadi.space/learn/product/how-pm-begins`:
+
+1. Jordan types `https://anadi.space/learn/product/how-pm-begins` in his browser.
+2. His browser asks DNS which IP address answers for `anadi.space` and receives a nearby Cloudflare edge IP.
+3. His browser completes an encrypted TLS handshake with that Cloudflare node in Toronto.
+4. Cloudflare checks WAF rules, then checks if a fresh cached copy of the requested asset already sits in Toronto.
+5. Static files such as compiled JavaScript (JS) bundles or lesson diagram images return from Toronto in milliseconds without waking your cluster or adding Google Cloud Platform (GCP) outbound bandwidth charges.
+6. Requests that need live server logic, such as saving a highlight or checking a signed-in session, continue over a second encrypted connection to your GKE Load Balancer, through the Kubernetes `Ingress` and Network Endpoint Group (NEG, the live list of Pod IPs GKE routes to), into your Next.js Pod, and on to Neon Postgres or Upstash Redis.
+
+The obvious shortcut is to point a domain straight at your GKE Load Balancer IP over plain HTTP, or to try uploading the entire site to a static edge host so you can delete GKE. Plain HTTP leaves passwords and session cookies exposed on café Wi-Fi and breaks `Secure` auth cookies. Uploading the entire repository to a static-only host breaks server-side API routes, Auth.js sessions, and Postgres drivers. Keeping Cloudflare as the front door in front of a real Node origin gives you speed, HTTPS, and the freedom to swap the origin IP later without changing a single reader bookmark.
+
+## Domain Name System from name to IP
+
+Readers type names like `anadi.space` and `dev.anadi.space`, while routers across the internet forward packets using numeric IP addresses. **Domain Name System (DNS)** is the distributed directory that maps a human-readable domain name to the IP address (or another hostname) that serves it. Three mechanics decide whether your launch works without errors: separating your registrar from your DNS host, picking the right DNS record fields at creation time, and debugging propagation or targeting mistakes with real lookups.
+
+### Registrar versus DNS host
+
+Buying a domain and serving its live DNS records are two separate jobs, even though registrars bundle both by default. A **domain registrar** (such as Hostinger, Namecheap, or Cloudflare Registrar) is the store where you lease the right to own `anadi.space` for a year and pay renewal bills. An **authoritative DNS host** (such as Cloudflare DNS) is the server that holds your routing records and answers lookups from the internet.
+
+Opening `anadi.space` for the first time triggers a short lookup chain on Jordan's laptop:
+
+1. His browser checks its own local memory cache first.
+2. If absent, his operating system asks a **recursive resolver** (a lookup helper run by his Internet Service Provider (ISP) or a public resolver such as `1.1.1.1`).
+3. If the resolver does not hold a cached answer, it asks the global root servers where `.space` domains live, asks the `.space` Top-Level Domain (TLD, the ending segment of a domain name) registry which Name Servers (NS) own `anadi.space`, and then asks Cloudflare's authoritative nameservers for the exact record.
+4. Cloudflare returns the IP address along with a **Time to Live (TTL)** number in seconds, telling the resolver how long it may reuse that answer before asking again.
+
+<DnsLookupChainDiagram />
+
+<Key>Keep domain registration at your registrar and delegate authoritative DNS via Name Server (NS) pointers</Key> so Cloudflare serves every live lookup without transferring your billing contract. Replace Hostinger's default NS entries with the two NS hostnames Cloudflare assigns (for example `ada.ns.cloudflare.com` and `bob.ns.cloudflare.com`). Once the `.space` registry publishes those two NS records, every resolver on earth sends queries for `anadi.space` to Cloudflare.
+
+### DNS record types and create-time choices
+
+Inside Cloudflare's DNS dashboard, your domain's **zone** is a table of routing rules called **DNS records**. Each row is one simple instruction: if someone asks for this hostname and this record type, hand back this answer.
+
+Before filling out the form, two basics make every row easier to read:
+
+- **What `@` means in the Name box:** DNS dashboards use `@` as shorthand for the bare root domain (**apex**) with no prefix in front (`anadi.space`). Typing `dev` creates the subdomain `dev.anadi.space`, and typing `www` creates `www.anadi.space`.
+- **Why there are two numeric IP formats (`A` versus `AAAA`):** The original internet used **Internet Protocol version 4 (IPv4)** addresses, which are 32-bit numbers written as four groups like `203.0.113.10` (about 4.3 billion total addresses worldwide). Because phones, laptops, and cloud servers exhausted IPv4 space, the internet added **Internet Protocol version 6 (IPv6)**, which uses 128-bit addresses written with colons like `2606:4700:3030::6815:1001`. An **`A` record** (Address) points a name to a 32-bit IPv4 address. An **`AAAA` record** ("quad-A", named with four A's because 128 bits is four times 32 bits) points a name to a 128-bit IPv6 address.
+
+Picture your DNS zone as an office building directory in the lobby. `A` and `AAAA` records list the exact street-and-suite numbers (old numbering and new numbering), `CNAME` says "see the listing for another office," `MX` points to the mailroom, `TXT` pins verification letters on the notice board, and `CAA` lists which badge office may print ID cards for the building.
+
+Opening the Cloudflare **Add record** form presents record type, name, target, TTL, and proxy toggle:
+
+| Form field or option | What it means | Specimen choice (`anadi.space`) | When to choose another option |
+|---|---|---|---|
+| **Type: `A` record (IPv4 Address)** | Maps a hostname to a 32-bit numeric IPv4 address such as `203.0.113.10`. Every root apex domain (`anadi.space`) needs an IP answer when a browser looks it up. | `A` for `@` (`anadi.space`) pointing to the `learn-prod` Load Balancer IP, and `A` for `dev` (`dev.anadi.space`) pointing to the `learn-dev` Load Balancer IP. | Use `CNAME` instead when pointing a subdomain at a PaaS hostname whose IP changes on its own. |
+| **Type: `AAAA` record (IPv6 Address)** | Maps a hostname to a 128-bit IPv6 address such as `2606:4700:3030::6815:1001`. It does the exact same job as an `A` record, but for modern IPv6 networks; Cloudflare calls it `AAAA` because an IPv6 address is four times wider than an IPv4 address. | Not required on the GKE origin in this lab because your GKE Load Balancer uses IPv4; Cloudflare still serves IPv6 to readers at the edge on its own. | Add an `AAAA` record alongside `A` whenever your cloud Load Balancer or server also has a public IPv6 address. |
+| **Type: `CNAME` record (Canonical Name)** | Aliases one hostname to another hostname instead of a numeric IP (for example `www.anadi.space` pointing to `anadi.space`, or `dev.anadi.space` pointing to a Vercel hostname). Because a `CNAME` tells DNS to forward every question about that name to the target domain, DNS forbids placing a raw `CNAME` on the same name as other records. | `CNAME` for `www` pointing to `anadi.space` (paired with a `301` permanent redirect rule so every reader lands on one canonical URL). | Point an apex at a PaaS hostname on Cloudflare using **CNAME flattening**, where Cloudflare looks up the target hostname at the edge and hands back an `A` IP to browsers. |
+| **Type: `NS` record (Name Server)** | Lists the authoritative DNS servers that own your domain's zone (for example `ada.ns.cloudflare.com`). Set these at your registrar (Hostinger) to hand DNS control to Cloudflare. | Two Cloudflare NS hostnames configured at Hostinger; you do not add extra `NS` rows inside Cloudflare for `anadi.space`. | Add child `NS` records inside Cloudflare only if you delegate a subdomain (such as `docs.anadi.space`) to a separate DNS provider. |
+| **Type: `MX` record (Mail Exchange)** | Directs incoming email addressed to `you@anadi.space` to your email provider's mail servers. Web traffic ignores `MX` records, and email ignores `A` records. | Keep any existing Hostinger or Google Workspace `MX` records intact when moving DNS to Cloudflare so inbox delivery never pauses. | Leave `MX` blank if you never plan to receive email on that domain. |
+| **Type: `TXT` record (Text)** | Stores plain text strings attached to your domain. Services read `TXT` records to confirm you control the domain (Google Search Console, Resend email setup) and to check anti-spam mail rules such as Sender Policy Framework (SPF, a list of mail servers authorized to send from `@anadi.space`). | Keep existing Resend and domain-verification `TXT` records intact during migration. | Add new `TXT` records whenever you connect a transactional email sender or search analytics tool. |
+| **Type: `CAA` record (Certification Authority Authorization)** | Whitelists which Certificate Authorities (CAs, trusted organizations that sign HTTPS certificates) may issue TLS certificates for your domain. | Omit at first or allow Let's Encrypt and Google Trust Services so Cloudflare Universal SSL can issue certificates. | Restrict `CAA` to one approved issuer in regulated companies so outside issuers cannot mint certificates. |
+| **TTL (Time to Live)** | Number of seconds recursive resolvers cache the DNS answer. A low TTL (60 to 300 seconds) lets you switch IPs fast during a migration; a high TTL (3600+ seconds) cuts lookup queries for stable addresses. | `Auto` (300 seconds on proxied records) during active labs and migrations. | Raise TTL to 3600 seconds on DNS-only records that almost never change. |
+| **Proxy status (Orange vs Grey cloud)** | **Orange cloud (Proxied):** Cloudflare returns its own edge Anycast IP (an address shared across global edge data centers that routes readers to the closest city) and runs TLS, CDN caching, and WAF. **Grey cloud (DNS-only):** Cloudflare returns your raw origin IP, turning off CDN and WAF for that hostname. | Orange cloud enabled on `anadi.space`, `www`, and `dev.anadi.space`. | Use Grey cloud for non-HTTP protocols (SSH, direct Postgres connections, or mail servers) or while debugging whether an error comes from Cloudflare or GKE. |
+
+That `CNAME` rule trips up teams moving a root domain to a PaaS like Vercel or Railway. A `CNAME` means "forward every lookup for this name to that other name instead," so no other record can live beside it. Your bare root domain (`anadi.space`) must hold mandatory `NS` records (naming Cloudflare as the DNS host) and a **Start of Authority (`SOA`)** record (an automatic housekeeping row storing the primary nameserver and zone version number), plus any `MX` email records and `TXT` verification records. Suppose you put a raw `CNAME` on `anadi.space` pointing to `myapp.vercel.app`. A mail server asking where to deliver email for `you@anadi.space` would follow that `CNAME` to Vercel instead of reading your `MX` record, breaking email delivery and DNS authority. On Cloudflare, **CNAME flattening** solves this behind the scenes: in the DNS form, you add a `CNAME` record with `@` (shorthand for `anadi.space` itself) in the Name box and the host's target (such as `cname.vercel-dns.com`) in the Target box. Cloudflare looks up that target's IP address on its own servers, and browsers receive a standard `A` record while your `NS`, `SOA`, `MX`, and `TXT` records stay intact.
+
+Every one of those fields maps straight to arguments in the `cloudflare_record` Terraform resource if you later manage DNS as code inside `portfolio-infra`. Governance stays lightweight on a solo or small-team site: restrict Cloudflare zone edits to owners, document which Load Balancer or PaaS owns each subdomain, and keep `dev.anadi.space` and `anadi.space` on distinct targets so a practice deploy never serves production traffic.
+
+### Fixing wrong records and propagation delays
+
+DNS bugs look baffling in a browser because browsers hide which IP answered and hold stale answers in cache for minutes or hours. Three concrete failure modes account for almost every DNS support ticket:
+
+- **Wrong CNAME or swapped origin IP:** Maya edits `dev.anadi.space` during a late-night check and pastes the `learn-prod` IP by mistake. Testing a destructive migration on `dev.anadi.space` now hits production `neondb`. Checking `kubectl get ingress -A` beside the Cloudflare DNS table before applying changes prevents cross-environment routing mistakes.
+- **Apex versus `www` mismatch:** A user visits `www.anadi.space` from a LinkedIn link and hits `DNS_PROBE_FINISHED_NXDOMAIN` (Non-Existent Domain, meaning DNS found no record for that hostname) because only the apex `anadi.space` had a record. Adding a proxied `www` record plus a `301` permanent redirect to `https://anadi.space` ensures both spellings land on one canonical origin and prevents split analytics or broken OAuth callbacks.
+- **Stale TTL cache after a cutover:** Suppose an old `A` record had a 24-hour TTL (`86400` seconds) before you moved from GKE to Vercel. Your laptop sees the new site right away, while Jordan's ISP resolver keeps sending him to the shut-down IP for another 18 hours. Lowering TTL to 60 seconds one day before a planned origin move eliminates that drift.
+
+Verify live DNS answers from your terminal with **`dig`** (Domain Information Groper, a built-in macOS and Linux command that queries DNS servers straight from your shell, skipping browser cache). Passing `+short` prints only the answer lines without extra metadata:
+
+```bash
+dig NS anadi.space +short
+dig A anadi.space +short
+dig A dev.anadi.space +short
+```
+
+With Cloudflare proxy active (orange cloud), `dig A anadi.space +short` prints two Cloudflare edge IPs (such as `104.21.x.x` and `172.67.x.x`), confirming your raw GKE Load Balancer IP stays hidden from public DNS queries.
+
+<TechDepth>
+
+Anycast routing allows Cloudflare to announce the exact same IP prefix (such as `104.21.0.0/16`) from hundreds of edge data centers worldwide using Border Gateway Protocol (BGP, the routing system that directs traffic between internet networks). Internet routers steer Jordan's Transmission Control Protocol (TCP) packets from Toronto to the nearest healthy Cloudflare Point of Presence (PoP) without needing separate DNS records per continent. Inside Cloudflare, DNS records update across the global edge within seconds; any delay you still see after an edit comes from external recursive resolvers honoring the previous record's TTL.
+
+</TechDepth>
+
+## HTTPS and TLS certificates at the edge
+
+Encrypting traffic between Jordan's browser and your server prevents anyone on a shared café network from reading session cookies or altering lesson pages in flight. As covered in [Auth, SSL/TLS, and identity](/learn/engineering/auth-identity), **Transport Layer Security (TLS)** (still called Secure Sockets Layer (SSL) in many dashboard menus) verifies the server's identity with a signed certificate and negotiates a shared encryption key before any HTTP data travels across the network. Without a proxy, Jordan's browser opens one encrypted connection straight to your server. Putting Cloudflare in front of GKE splits that path into two separate connections: one between Jordan's browser and Cloudflare, and a second between Cloudflare and your GKE Load Balancer.
+
+### Two encrypted connections from browser to origin
+
+With orange-cloud proxying active, Jordan's browser connects to Cloudflare instead of connecting straight to your GKE Load Balancer. Two separate TLS connections carry each request:
+
+1. **First connection (Browser to Cloudflare Edge):** Jordan's browser connects to Cloudflare on port `443`, receives Cloudflare's Universal SSL certificate for `anadi.space`, checks that a trusted public Certificate Authority signed it, and encrypts his HTTP request to Cloudflare.
+2. **Edge processing:** Cloudflare decrypts the request in memory so it can inspect WAF rules, check if the URL is cached, and attach three forwarding headers so your app knows who connected: `X-Forwarded-Proto: https` (tells Next.js the browser used HTTPS), `X-Forwarded-Host: anadi.space` (tells Next.js which public domain Jordan typed), and `CF-Connecting-IP` (carries Jordan's real IP address instead of Cloudflare's proxy IP).
+3. **Second connection (Cloudflare Edge to GKE Origin):** On a cache miss or API call, Cloudflare opens a second connection to your GKE Load Balancer, verifies your origin certificate, and forwards the request into your Next.js Pod.
+4. **Application awareness:** Your Next.js app does not implement TLS cryptography inside `src/app/api/**`. Because `portfolio-infra/charts/portfolio-web/values.yaml` sets `AUTH_TRUST_HOST: "true"` and `src/auth.ts` sets `trustHost: true`, Auth.js reads `X-Forwarded-Proto` and `X-Forwarded-Host` so OAuth redirects and `Secure` cookies use `https://anadi.space` instead of `http://10.4.0.17:3000`.
+
+<CloudflareTlsModesDiagram />
+
+<Key>Run Cloudflare in Full (Strict) mode so both the browser-to-edge and edge-to-origin connections stay encrypted and verified.</Key> Selecting the encryption mode in Cloudflare's **SSL/TLS** settings decides whether the second connection to your origin is safe or fragile:
+
+| Cloudflare TLS option | What it means | Specimen choice | When to choose another option |
+|---|---|---|---|
+| **Off** | Disables HTTPS across the zone; browsers connect over plain HTTP and display security warnings. | Never used. | Never pick this for any public web app. |
+| **Flexible** | Encrypts the first connection (Browser to Cloudflare), then sends plain unencrypted HTTP on port `80` to your origin. If your origin redirects HTTP to HTTPS, Cloudflare sends HTTP again, causing an infinite `ERR_TOO_MANY_REDIRECTS` browser crash. | Avoid in production; use for a five-minute smoke test before an origin cert exists. | Legacy read-only origins that cannot bind port `443` and never handle logins or cookies. |
+| **Full** | Encrypts both connections, yet Cloudflare accepts any certificate on the origin (even expired or self-signed) without checking who signed it. | Temporary stepping stone only. | Short-lived internal labs before installing a verified origin certificate. |
+| **Full (Strict)** | Encrypts both connections and requires the origin to present a valid, unexpired certificate signed by a trusted public CA or a Cloudflare Origin Certificate matching `anadi.space`. | **Production standard** for `anadi.space` and `dev.anadi.space`. | Keep enabled on every production environment handling user sessions. |
+| **Always Use HTTPS** | Tells Cloudflare Edge to reply with an immediate `301` redirect from `http://anadi.space/...` to `https://anadi.space/...` before touching your origin. | Enabled on the entire `anadi.space` zone. | Turn off only on a dedicated non-HTTPS webhook endpoint that legacy hardware requires. |
+| **HSTS (HTTP Strict Transport Security)** | Sends a `Strict-Transport-Security` header telling browsers to refuse plain HTTP for `anadi.space` for months. | Enable after Full (Strict) and every subdomain pass HTTPS checks without error. | Delay turning on `includeSubDomains` until every subdomain (`dev`, `api`, `docs`) serves valid HTTPS, or browsers will block broken subdomains hard. |
+
+### Certificates, pending SSL, and renewal
+
+You manage two certificates in a Full (Strict) setup, and neither requires manual OpenSSL scripting inside your application code:
+
+- **Edge certificate (Universal SSL):** Cloudflare requests and renews a public **wildcard certificate** covering `anadi.space` and `*.anadi.space` (the `*` matches any single-level subdomain such as `dev.anadi.space` or `www.anadi.space`) on its own once nameservers become active. Browsers trust this certificate out of the box.
+- **Origin certificate (Cloudflare Origin CA):** Inside Cloudflare **SSL/TLS -> Origin Server**, you generate a free Origin Certificate covering `anadi.space` and `*.anadi.space` (valid up to 15 years). Browsers do not trust this certificate because only Cloudflare's edge connects to your origin; Cloudflare trusts it under **Full (Strict)** mode. You store the certificate and private key in Google Secret Manager, sync them into a Kubernetes `kubernetes.io/tls` Secret via External Secrets Operator, and reference that Secret in `spec.tls` on your Helm `Ingress`.
+
+Three failure modes trip teams up during certificate setup:
+
+1. **Pending Validation stuck for hours:** Universal SSL stays stuck in `Pending Validation` when Hostinger still points at old nameservers, when a leftover `CAA` record blocks Cloudflare's chosen CA, or when the DNS record is set to grey cloud (DNS-only). Verify with `dig NS anadi.space +short` and `dig CAA anadi.space +short`.
+2. **Error `526 Invalid SSL Certificate`:** Cloudflare is in **Full (Strict)** mode, yet your GKE Ingress still has no TLS certificate attached, or the certificate's hostname list omits `dev.anadi.space`. Check `kubectl describe ingress portfolio-web -n learn-prod` and confirm the TLS secret exists in the same namespace.
+3. **Auth callback mismatch (`redirect_uri_mismatch`):** HTTPS works on lesson pages, yet Sign in with Google fails because Google Cloud OAuth credentials still list `http://localhost:3000/api/auth/callback/google` instead of `https://anadi.space/api/auth/callback/google`, or `AUTH_URL` in Google Secret Manager was not updated to `https://anadi.space`.
+
+<TechDepth>
+
+Google Kubernetes Engine also supports **Google-managed SSL certificates** (`networking.gke.io/v1` `ManagedCertificate`) attached via the `networking.gke.io/managed-certificates` Ingress annotation. Google-managed certificates require the domain's DNS to point straight at the GKE Load Balancer IP during validation (which conflicts with Cloudflare orange-cloud proxying unless you switch to grey cloud during issuance). Using a **Cloudflare Origin Certificate** stored in Google Secret Manager avoids that temporary proxy toggle while still giving Full (Strict) end-to-end encryption between Cloudflare and GKE.
+
+</TechDepth>
+
+## Content Delivery Network caching and cache boundaries
+
+Imagine a popular product management newsletter links to `https://anadi.space/learn/product/how-pm-begins`, and 10,000 readers click the link in twenty minutes. Without a Content Delivery Network (CDN), every reader's browser pulls the Hypertext Markup Language (HTML) document, every compiled JS bundle, every Portable Network Graphics (PNG) diagram image, and every reaction count from your single `e2-medium` GKE Pod in `us-central1`. Readers in Mumbai or London wait through long cross-ocean round trips, your single Pod spikes to 100% CPU, and your GCP outbound bandwidth (**egress**) bill rises with every redundant download.
+
+A **Content Delivery Network (CDN)** stores temporary copies of public HTTP responses on edge servers in hundreds of cities. The first reader in London triggers a **cache miss**: Cloudflare fetches `/learn/diagrams/cone-of-uncertainty.png` from GKE once and saves a copy in London. The next 999 readers in London get a **cache hit** straight from London in under 30 milliseconds, while your GKE Pod stays idle and GCP egress stays near zero.
+
+<EdgeCacheBoundaryDiagram />
+
+### Browser cache, CDN edge, and Redis
+
+Three caching layers appear across this stack, and each layer serves a distinct job. Conflating them causes either slow pages or privacy leaks:
+
+- **Browser cache (helps one person):** Lives on Jordan's own laptop or phone. When Jordan reloads a lesson, his browser reuses the cached Cascading Style Sheets (CSS) and diagram PNGs without opening a network connection at all. Browser cache never helps the second reader who visits from another city.
+- **CDN edge cache (helps ten thousand people on public bytes):** Lives on Cloudflare's shared servers across cities. When a response is identical for every visitor (static assets, diagram PNGs, or public clap counts), Cloudflare serves one cached copy to thousands of readers. Because the cache is **shared across users**, private user data must never enter it.
+- **Upstash Redis inside the app (holds live product state):** Lives next to your Node origin (`src/lib/reactions/`). Redis caches fast-changing counters and enforces per-visitor rate limits across multiple Next.js Pods. Redis does not serve HTTP pages to browsers across continents, and a CDN does not replace Redis rate-limit counters.
+
+Your origin server tells browsers and Cloudflare what they may store by sending a **`Cache-Control`** HTTP response header. Six short directives inside that header set the exact rule:
+
+- `public`: both Jordan's browser and shared CDN edge servers may store a copy.
+- `private`: only Jordan's own browser may store a copy; shared CDN edge servers must skip it.
+- `no-store`: neither the browser nor any CDN may save the response anywhere.
+- `max-age=30`: reuse the stored copy for 30 seconds before checking the origin again.
+- `stale-while-revalidate=60`: for 60 seconds after `max-age` expires, serve the cached copy right away so the reader does not wait while refreshing a new copy in the background.
+- `immutable`: the bytes at this versioned URL will never change, so browsers skip rechecking during `max-age`.
+
+Every API route in `Portfolio/src/app/api/` already declares its rule using those directives:
+
+| Live Portfolio route | `Cache-Control` header in repo | Who may cache it | Why this rule protects the product |
+|---|---|---|---|
+| `/_next/static/*` (JS and CSS bundles) | `public, max-age=31536000, immutable` | Browser and Cloudflare CDN | Next.js puts a content hash in every filename (`chunk-8f2a.js`). Caching for one year cuts repeat load times to near zero without serving stale code after a deploy. |
+| `GET /api/lessons/[track]/[lesson]/reactions` (and `views`, `starts`, `finishes`) | `public, max-age=30, stale-while-revalidate=60` | Browser and Cloudflare CDN | Every visitor sees the same public aggregate count. Serving a 30-second cached count absorbs traffic spikes while refreshing in the background. |
+| `GET /api/comments` | `private, max-age=10` | Jordan's browser only (never Cloudflare CDN) | `private` tells shared edge caches to skip storing the response while letting Jordan's own browser smooth rapid back-and-forth clicks for 10 seconds. |
+| `GET /api/highlights` and `GET .../reactions/me` | `private, no-store` | Nobody (browser and CDN both bypass) | These responses depend on Jordan's signed-in session or `ap_vid` cookie. Storing them anywhere risks showing another reader's private notes or stale clap state. |
+| `POST /api/highlights`, `POST .../reactions`, `POST /api/comments`, `GET /api/metrics` | `no-store` | Nobody (every request reaches Node origin) | Write mutations and operational telemetry must execute on the origin every time so database ledgers and Prometheus counters stay accurate. |
+
+### What must stay off a shared edge cache
+
+Suppose an engineer wants faster page loads and adds a wildcard Cloudflare Cache Rule set to **Cache Everything** on `anadi.space/*`, overriding origin `Cache-Control` headers. Jordan signs in, opens `/account/highlights`, and Cloudflare saves the JavaScript Object Notation (JSON) payload from `GET /api/highlights` on the Toronto edge node. Two seconds later, another reader in Toronto loads `/account/highlights` and Cloudflare hands back Jordan's private highlights straight from cache. Even worse, if the edge cached a login response carrying a `Set-Cookie` header, the second reader would receive Jordan's session cookie and become signed into his account.
+
+Four classes of responses must stay off any shared CDN cache:
+
+1. **Cookie-scoped JSON and pages:** `/api/highlights`, `/api/lessons/.../reactions/me`, and `/account/highlights` return user-specific data bound to the `Cookie` header.
+2. **Authentication endpoints:** Everything under `/api/auth/*` sets session cookies, checks Cross-Site Request Forgery (CSRF) tokens, and finishes OAuth callbacks.
+3. **All write methods:** `POST`, `PUT`, `PATCH`, and `DELETE` requests mutate Postgres ledgers and must never be replayed or served from cache.
+4. **Operational endpoints:** `/api/metrics` returns live scrape counters and is marked `no-store`.
+
+By default, Cloudflare respects origin `Cache-Control: private` and `no-store` directives and skips caching HTML documents unless you add a Cache Rule targeting public HTML. <Key>Keep Respect origin Cache-Control enabled and never run a wildcard Cache Everything rule across cookie-scoped APIs.</Key>
+
+### Cache invalidation, versioned assets, and purge
+
+Caching creates one permanent question for a PM: once Maya fixes a typo or updates a diagram, how fast do readers see the new version?
+
+Two patterns keep updates clean without manual guesswork:
+
+- **Versioned URLs (no purge needed):** Next.js bakes a unique hash into every static bundle filename (`/_next/static/chunks/492-a81f3c.js`). A new release generates new filenames, so the new HTML asks for the new URLs and old cached chunks age out untouched.
+- **Short TTL plus `stale-while-revalidate`:** On `GET /api/lessons/.../reactions`, `max-age=30, stale-while-revalidate=60` tells caches to serve a cached count for 30 seconds, and for the next 60 seconds serve the cached value right away while fetching the fresh count in the background. Readers see instant loads, and counts catch up within a minute.
+- **Targeted single-URL purge over Purge Everything:** When you overwrite a static file that kept the same filename (for example replacing `/learn/diagrams/cone-of-uncertainty.png`), purge only that exact URL in Cloudflare **Caching -> Configuration -> Custom Purge**. Clicking **Purge Everything** during a traffic spike flushes every edge node worldwide at once, sending a sudden flood of cache misses (a **thundering herd**) straight into your single GKE Pod.
+
+Inspect the live caching verdict on any response by checking the `cf-cache-status` header in browser DevTools or `curl -sSI`:
+
+| `cf-cache-status` value | What Cloudflare did on that request |
+|---|---|
+| `HIT` | Returned the response straight from the nearest Cloudflare edge node without contacting your GKE origin. |
+| `MISS` | Checked the edge cache, found no copy, fetched the response from GKE, and stored a copy for the next reader. |
+| `DYNAMIC` | Recognized a route that Cloudflare is configured not to cache by default (such as dynamic HTML or API JSON) and proxied straight to GKE. |
+| `BYPASS` | Skipped the edge cache on purpose because the origin returned `Cache-Control: private` or `no-store`, or a Cache Rule forced a bypass. |
+| `REVALIDATED` | Checked the origin using an Entity Tag (`ETag`, a short content fingerprint) or `If-Modified-Since` timestamp, confirmed the file did not change (`304 Not Modified`), and served the cached bytes. |
+
+## Edge firewall protection and origin safety
+
+Putting `anadi.space` on the public internet invites automated traffic that never reads a lesson. Three concrete threats happen within hours of publishing a public domain:
+
+1. **Volumetric flood:** A network of compromised machines sends 50,000 requests per second to `https://anadi.space/learn/product/how-pm-begins`. Your single `e2-medium` GKE Pod runs out of memory, Kubernetes restarts it in a loop, and Jordan sees `502 Bad Gateway` (the error Cloudflare shows when the origin server behind it fails to reply) while GCP bills you for outbound traffic. Flooding a site from many sources until real users cannot load it is a **Distributed Denial of Service (DDoS)** attack.
+2. **Automated login stuffing:** A script takes a list of leaked emails and passwords from another website and fires thousands of `POST /api/auth/callback/credentials` requests per minute to see if any match accounts on your site. Trying leaked password pairs at scale is **credential stuffing**.
+3. **Origin bypass:** An attacker scans public IP ranges, reads old DNS history, or copies a raw GKE Load Balancer IP from a public doc or screenshot (such as `203.0.113.10`, a reserved documentation-only example address). Once the attacker has your live origin IP, they send attack traffic straight to that IP and skip Cloudflare's DDoS protection, WAF rules, and rate limits altogether. For that reason, treat your live origin Load Balancer IP as private infrastructure metadata: keep it out of public documentation, screenshots, and Git commits, even if an earlier lab IP was deleted when the cluster slept.
+
+A **Web Application Firewall (WAF)** inspects incoming HTTP requests at the edge and blocks, challenges, or rate-limits hostile patterns before a single packet enters your GCP Virtual Private Cloud (VPC). Edge security and application rate limits share the defense work: Cloudflare stops volumetric floods, known bad bot signatures, and bursty login hammering before your Pod spends CPU; your in-app Upstash Redis rate limiter (`src/lib/reactions/`) enforces business rules such as capping how many claps or comments one visitor cookie can submit per minute.
+
+| Cloudflare security control | What it means | Specimen choice (`anadi.space`) | When to choose another option |
+|---|---|---|---|
+| **Automatic DDoS protection** | Always-on mitigation across Cloudflare's network that drops volumetric packet floods and malformed HTTP floods before they reach your origin. | Enabled by default on all proxied orange-cloud records. | Keep enabled on every public zone. |
+| **WAF Custom Rules (Free tier: up to 5 rules)** | Condition-and-action rules matching URL paths, HTTP methods, countries, or headers (for example issuing a Managed Challenge on suspicious traffic hitting `/api/auth/*`). | Add one focused rule protecting `/api/auth/callback/credentials` and `/api/highlights` from scripted abuse while leaving `GET /learn/*` untouched. | Upgrade to Cloudflare Pro for full Open Worldwide Application Security Project (OWASP) Managed Rulesets once you process payments or enterprise customer data. |
+| **WAF Rate Limiting rule** | Counts requests per client IP over a short window (such as 10 requests in 10 seconds on `/api/auth/*`) and blocks or challenges bursts with HTTP `429 Too Many Requests`. | Add one rate-limiting rule on `POST /api/auth/*` to slow down credential stuffing. | Raise thresholds if an office or university shares one outbound Network Address Translation (NAT, one shared external IP for many internal laptops) IP behind which many students sign in together. |
+| **Bot Fight Mode** | Challenges known automated scraper signatures across the zone. | Test after launch; turn off if it blocks your own Playwright CI checks or search crawlers. | Prefer targeted WAF custom rules over broad zone-wide bot blocks when automated monitoring (such as Grafana synthetic checks) calls your endpoints. |
+| **Origin IP protection** | Ensures your GKE Load Balancer accepts traffic only from published Cloudflare IP ranges (using GCP Cloud Armor or firewall rules) and never leaks its raw IP in DNS. | Keep all web records proxied (orange cloud) and set `ingress.host` to `anadi.space` so raw-IP requests without a matching `Host` header fail; add GCP Cloud Armor IP allowlisting for production hardening. | Skip Cloud Armor during a one-day free-credit classroom lab to avoid extra policy billing, then enable it for an always-on production cluster. |
+
+## Node origin versus Cloudflare Pages
+
+Once you open the Cloudflare dashboard, you will see **Cloudflare Pages** (static hosting) and **Cloudflare Workers** (lightweight JavaScript functions running in V8 isolates, meaning stripped-down Chrome JavaScript sandboxes at the edge that start in milliseconds without a full Linux or Node.js environment) right beside DNS and Caching. A common temptation is to deploy this Next.js repository straight onto Cloudflare Pages and delete Docker and GKE altogether.
+
+Check `Portfolio/next.config.ts` to see why that swap does not work as a drop-in move:
+
+```ts
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  output: "standalone",
+  serverExternalPackages: [
+    "@electric-sql/pglite",
+    "prometheus-remote-write",
+    "node-fetch",
+  ],
+};
+```
+
+This repository builds a `standalone` Node.js server (`node server.js`). Every dynamic route in `src/app/api/**` relies on a full Node.js runtime for Auth.js password hashing (`bcryptjs`), persistent TCP database connection pools to Neon Postgres, embedded PGlite during local runs, and Prometheus remote-write metrics. Cloudflare Pages serves static HTML, CSS, and JS files; Cloudflare Workers runs inside lightweight V8 isolates that lack standard Node.js filesystem access and raw database socket pools unless you rewrite adapters and audit every dependency.
+
+Compare the three real deployment topologies before choosing where your origin runs:
+
+| Topology | How requests flow | Strengths | Trade-offs |
+|---|---|---|---|
+| **Cloudflare edge -> GKE Node `standalone` (specimen path)** | Browser -> Cloudflare (DNS, TLS, CDN, WAF) -> GKE Load Balancer -> Next.js Pod. | Full Node.js compatibility, Kubernetes control, soft-wall `learn-dev` and `learn-prod` namespaces, portable container image. | Requires running and paying for GKE compute (unless slept between labs). |
+| **Cloudflare edge -> PaaS Node host (Vercel, Railway, Render)** | Browser -> Cloudflare (or PaaS edge) -> managed Node runtime. | Zero cluster maintenance, cheap or free idle tier, and **Vercel Preview URLs** still give you a cheap per-PR QA link even if production stays on GKE. | Less control over cluster networking, custom sidecars, or VPC private routing. |
+| **Cloudflare Pages + Workers with OpenNext adapter** | Browser -> Cloudflare Workers running Next.js bundles translated by OpenNext (an open-source adapter that reshapes Next.js output for non-Node hosts). | Global compute at the edge with fast cold starts for stateless pages. | Requires adapter maintenance, breaks native Node modules (`bcryptjs`, `pglite`, standard Postgres drivers need edge-compatible replacements), and splits local Docker behavior from production. |
+
+Four moves stay out of scope for this specimen because the app ships as a `standalone` Node server:
+
+- You do not treat Cloudflare Pages as a drop-in host for `output: "standalone"` Next.js builds.
+- You do not deploy this repository to Cloudflare Workers without an explicit adapter migration and a full audit of Auth.js, `route.ts` handlers, Neon database pools, and Redis clients.
+- You do not place personalized or cookie-scoped API responses (`/api/highlights`, `.../reactions/me`, `/api/auth/*`) onto a shared edge cache.
+- You do not replace GKE and Ingress with an edge-only architecture as the default production path; adapters such as OpenNext remain optional later research if product requirements demand edge compute.
+
+Moving your origin between GKE and a PaaS host like Vercel or Railway still takes under five minutes because DNS stays decoupled in Cloudflare: update one `A` or `CNAME` record in Cloudflare, verify TLS on the new origin, and every reader typing `https://anadi.space` arrives at the new host with zero broken links.
+
+## Practice lab: wire anadi.space through Cloudflare to GKE
+
+This lab turns your raw GKE Load Balancer IPs from [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) into branded, HTTPS-protected URLs (`https://anadi.space` and `https://dev.anadi.space`) backed by Cloudflare DNS, Full (Strict) TLS, verified CDN caching headers, and a basic WAF rule. Because `portfolio-lab` stays asleep (`enable_gke = false`) in `portfolio-infra/terraform/envs/platform/ci.auto.tfvars` between labs to save credits, Stage 1 wakes the cluster first and Stage 7 puts it back to sleep (or switches DNS to a low-cost PaaS host) once your proof is captured.
+
+Work through these seven stages in order, verifying each output before moving to the next stage.
+
+### Stage 1: Wake GKE and check origins
+
+Start by restoring your live origins on `portfolio-lab` so Cloudflare has real IP targets to point at.
+
+1. In `portfolio-infra/terraform/envs/platform/ci.auto.tfvars`, change `enable_gke = false` to `enable_gke = true`, open a pull request, inspect the Terraform plan (confirming it adds only the GKE cluster and node pool with zero destroys), merge, and run **Terraform apply** in GitHub Actions to recreate `portfolio-lab` (about 6 to 8 minutes).
+2. Reconnect `kubectl` and reinstall External Secrets Operator plus your `ClusterSecretStore` (needed whenever a fresh cluster starts empty):
+   ```bash
+   gcloud container clusters get-credentials portfolio-lab \
+     --zone us-central1-a --project <your-gcp-project-id>
+
+   helm upgrade --install external-secrets external-secrets/external-secrets \
+     -n external-secrets --create-namespace \
+     --set installCRDs=true \
+     --set 'serviceAccount.annotations.iam\.gke\.io/gcp-service-account=portfolio-eso-reader@<your-gcp-project-id>.iam.gserviceaccount.com' \
+     --wait
+
+   kubectl apply -f portfolio-infra/k8s/cluster-secret-store.yaml
+   kubectl get clustersecretstore gcp-secret-manager
+   ```
+   Wait until `gcp-secret-manager` prints `STATUS: Valid` and `READY: True`.
+3. Deploy `learn-dev` and `learn-prod` with Helm using your latest verified commit SHA from `Portfolio` (for example `7f7cb7c`):
+   ```bash
+   helm upgrade --install portfolio-web portfolio-infra/charts/portfolio-web \
+     -n learn-dev --create-namespace \
+     --values portfolio-infra/charts/portfolio-web/values-dev.yaml \
+     --set image.tag=7f7cb7c --wait
+
+   helm upgrade --install portfolio-web portfolio-infra/charts/portfolio-web \
+     -n learn-prod --create-namespace \
+     --values portfolio-infra/charts/portfolio-web/values-prod.yaml \
+     --set image.tag=7f7cb7c --wait
+   ```
+4. Wait 2 to 4 minutes for Google Cloud to provision both external HTTP Load Balancer IPs and print them side by side:
+   ```bash
+   kubectl get ingress -A
+   ```
+   Record the two live external IPs in your private notes (never commit live origin IPs into public docs). Confirm both return HTTP `200` on `/about` (for the first 60 to 90 seconds after an IP appears, `curl` may return `404` or `Connection reset by peer` while Google's backend health checks warm up):
+   ```bash
+   curl -sS -o /dev/null -w "dev:  HTTP %{http_code}\n" http://<learn-dev-ip>/about
+   curl -sS -o /dev/null -w "prod: HTTP %{http_code}\n" http://<learn-prod-ip>/about
+   ```
+
+Notice that default GKE Load Balancer IPs are ephemeral (if you uninstall and reinstall the Ingress, GCP assigns a new IP). For a long-lived production cluster, reserve static global IP addresses in GCP (`gcloud compute addresses create portfolio-prod-ip --global`) and reference the name via the `kubernetes.io/ingress.global-static-ip-name` Ingress annotation so DNS never breaks across Helm reinstalls.
+
+### Stage 2: Delegate anadi.space from Hostinger to Cloudflare
+
+Keep your domain registration and billing at Hostinger, and hand authoritative DNS control to Cloudflare's Free plan.
+
+1. Before making any edits, inspect your starting DNS state from the terminal:
+   ```bash
+   dig NS anadi.space +short
+   dig A anadi.space +short
+   dig A dev.anadi.space +short
+   ```
+   A fresh domain parked at Hostinger prints Hostinger's default nameservers (such as `aster.dns-parking.com.` and `helios.dns-parking.com.`), Hostinger's parking IP for `anadi.space`, and nothing for `dev.anadi.space`.
+2. Sign in to Cloudflare, click **Add a domain**, enter `anadi.space`, choose **Quick scan for DNS records**, and select the **Free** plan.
+3. Review the DNS records Cloudflare scanned from Hostinger:
+   - **Delete** the scanned parking `A` record pointing `anadi.space` at Hostinger's parking page IP.
+   - **Keep** the scanned `CNAME` record (`www` -> `anadi.space`, **Proxied**, TTL `Auto`), since Stage 3 uses that exact record.
+   - **Keep** any existing `MX` or email verification `TXT` records so email continues working.
+4. Click **Continue to activation** and copy the two Cloudflare nameservers shown on screen (for example `ada.ns.cloudflare.com` and `bob.ns.cloudflare.com`).
+5. Open Hostinger -> **Domains** -> `anadi.space` -> **DNS / Nameservers** -> **Change nameservers**, replace Hostinger's two default nameservers with Cloudflare's two nameservers, and save. You do not need to delete the old DNS records inside Hostinger's panel: once the `.space` registry publishes Cloudflare's nameservers, the internet ignores Hostinger's old DNS table.
+6. Back in Cloudflare, click **Check nameservers now**, then verify from your terminal until `dig` returns Cloudflare's two nameservers (most delegations settle in 5 to 30 minutes):
+   ```bash
+   dig NS anadi.space +short
+   # Expected output once active (your assigned Cloudflare pair):
+   # ada.ns.cloudflare.com.
+   # bob.ns.cloudflare.com.
+   ```
+
+### Stage 3: Create DNS records for GKE
+
+Create separate DNS records for production and practice environments, add a canonical `www` redirect at the edge, and verify Cloudflare is proxying traffic.
+
+1. In Cloudflare **DNS -> Records**, add two proxied (**orange cloud ON**) `A` records alongside your existing `www` `CNAME`:
+   - `A` record, Name `@` (`anadi.space`), IPv4 address `<learn-prod-ip>`, Proxy status **Proxied**, TTL `Auto`.
+   - `A` record, Name `dev` (`dev.anadi.space`), IPv4 address `<learn-dev-ip>`, Proxy status **Proxied**, TTL `Auto`.
+   - Confirm `CNAME` record, Name `www` (`www.anadi.space`), Target `anadi.space`, Proxy status **Proxied**, TTL `Auto` is present.
+2. In Cloudflare **Rules -> Overview -> Create rule -> Redirect Rule**, create one rule named `Redirect www to apex`:
+   - Match: Custom filter expression -> Field **Hostname**, Operator **equals**, Value `www.anadi.space`.
+   - Action: Type **Dynamic**, Expression `concat("https://anadi.space", http.request.uri.path)`, Status code **`301`**, check **Preserve query string**, and click **Deploy**.
+   - Without this rule, both `www.anadi.space` and `anadi.space` serve the site side by side, splitting search ranking, breaking cookies across hostnames, and failing Google OAuth callback checks. With this rule, Cloudflare rewrites `www` requests right at the edge without touching GKE.
+3. Verify DNS and proxy headers from your terminal (`curl -sSI` hides the progress bar while keeping errors visible, and `-I` fetches only the HTTP response headers):
+   ```bash
+   dig A anadi.space +short
+   dig A dev.anadi.space +short
+   curl -sSI https://www.anadi.space/about | grep -iE "HTTP/|location:|server:|cf-ray:"
+   curl -sSI https://anadi.space/about | grep -iE "HTTP/|server:|cf-ray:"
+   ```
+   Observed output at the end of Stage 3:
+   ```text
+   # dig A anadi.space +short (and dev.anadi.space) -> Cloudflare edge IPs, hiding GKE:
+   104.21.x.x
+   172.67.x.x
+
+   # curl -sSI https://www.anadi.space/about -> 301 redirect executed at Cloudflare edge:
+   HTTP/2 301
+   location: https://anadi.space/about
+   server: cloudflare
+   cf-ray: a632f7ff5907d95b-YVR
+
+   # curl -sSI https://anadi.space/about -> expected 525 before Stage 4 attaches Origin TLS:
+   HTTP/2 525
+   server: cloudflare
+   cf-ray: a632f7ffdd9ac55d-YVR
+   ```
+   Notice that `HTTP/2 525` (`SSL Handshake Failed`) is the expected signal right before Stage 4: Cloudflare is trying to connect to your GKE Load Balancer on HTTPS port `443`, while your GKE Ingress still listens on HTTP port `80` alone until you attach the Origin Certificate next.
+
+### Stage 4: Enable Full Strict TLS
+
+Encrypt both the browser-to-Cloudflare and Cloudflare-to-GKE connections, bind `anadi.space` and `dev.anadi.space` on the Helm `Ingress`, and verify that sign-in and highlights work over HTTPS.
+
+1. In Cloudflare **SSL/TLS -> Origin Server**, click **Create Certificate**. Keep the defaults (`anadi.space` and `*.anadi.space`, Rivest-Shamir-Adleman (RSA) 2048 key, 15-year validity) and click **Create**.
+2. Save the copied Origin Certificate Privacy-Enhanced Mail (PEM) text and Private Key PEM text into two temporary files in `/tmp/` (never inside your Git repo) using `pbpaste` on macOS, lock file permissions, and verify both headers without printing the key:
+   ```bash
+   # After clicking Copy on Origin Certificate:
+   pbpaste > /tmp/origin.crt
+
+   # After clicking Copy on Private Key:
+   pbpaste > /tmp/origin.key && chmod 600 /tmp/origin.key
+
+   head -n 1 /tmp/origin.crt /tmp/origin.key
+   # Expected: -----BEGIN CERTIFICATE----- and -----BEGIN PRIVATE KEY-----
+   ```
+3. Load both files as a Kubernetes `kubernetes.io/tls` Secret named `cloudflare-origin-tls` in `learn-dev` and `learn-prod`, then delete the temporary `/tmp/` files right away so no private key stays on disk:
+   ```bash
+   kubectl create secret tls cloudflare-origin-tls \
+     --cert=/tmp/origin.crt --key=/tmp/origin.key -n learn-dev \
+     --dry-run=client -o yaml | kubectl apply -f -
+
+   kubectl create secret tls cloudflare-origin-tls \
+     --cert=/tmp/origin.crt --key=/tmp/origin.key -n learn-prod \
+     --dry-run=client -o yaml | kubectl apply -f -
+
+   rm -f /tmp/origin.crt /tmp/origin.key
+   ```
+   *(For long-lived clusters, store the Origin Certificate and key in Google Secret Manager and sync `cloudflare-origin-tls` through External Secrets Operator so cluster rebuilds restore it without manual `kubectl` commands.)*
+4. Update `portfolio-infra/charts/portfolio-web/`:
+   - Add `tlsSecretName: ""` under `ingress:` in `values.yaml`.
+   - Set `ingress.host: "dev.anadi.space"` and `ingress.tlsSecretName: "cloudflare-origin-tls"` in `values-dev.yaml`.
+   - Set `ingress.host: "anadi.space"` and `ingress.tlsSecretName: "cloudflare-origin-tls"` in `values-prod.yaml`.
+   - Add the `spec.tls` block to `templates/ingress.yaml`, verify with `helm template`, and run `helm upgrade` on both `learn-dev` and `learn-prod` so GKE binds port `443` on both Load Balancers (`kubectl get ingress -A` switches `PORTS` from `80` to `80, 443`).
+5. In Cloudflare **SSL/TLS -> Overview**, set encryption mode to **Full (Strict)**. Under **SSL/TLS -> Edge Certificates**, turn ON **Always Use HTTPS**. Update `AUTH_URL` in Google Secret Manager (when set) to `https://anadi.space` for prod and `https://dev.anadi.space` for dev, and add `https://anadi.space/api/auth/callback/google` to your Google OAuth authorized redirect URIs.
+6. Wait 3 to 5 minutes for Google Cloud's new `https-forwarding-rule` and SSL certificate to propagate across Google's edge (you can watch `kubectl describe ingress portfolio-web -n learn-prod` for `ForwardingRule ... created`), then verify HTTP-to-HTTPS redirect, valid Full (Strict) TLS on both environments, and signed-out highlight protection:
+   ```bash
+   curl -sSI http://anadi.space/about | grep -iE "HTTP/|location:|server:"
+   curl -sSI https://anadi.space/about | grep -iE "HTTP/|server:|cf-ray:|via:"
+   curl -sSI https://dev.anadi.space/about | grep -iE "HTTP/|server:|cf-ray:|via:"
+   curl -sS -i -X POST https://anadi.space/api/highlights \
+     -H "Content-Type: application/json" \
+     -d '{"lessonSlug":"engineering/cdn-edge","quote":"test"}' | head -n 12
+   ```
+   Verified live output across `anadi.space` and `dev.anadi.space`:
+   ```text
+   # http://anadi.space/about -> 301 at Cloudflare edge:
+   HTTP/1.1 301 Moved Permanently
+   Location: https://anadi.space/about
+   Server: cloudflare
+
+   # https://anadi.space/about (and https://dev.anadi.space/about):
+   HTTP/2 200
+   via: 1.1 google
+   server: cloudflare
+   cf-ray: a6331b42b8905edc-YVR
+
+   # POST https://anadi.space/api/highlights (unauthenticated):
+   HTTP/2 401
+   cache-control: no-store
+   x-request-id: req_eaa982740cb1
+   via: 1.1 google
+   cf-cache-status: DYNAMIC
+   server: cloudflare
+   ```
+   Open `https://anadi.space/about` and `https://dev.anadi.space/about` in a real browser and confirm the padlock icon appears with zero mixed-content warnings (warnings triggered if an `https://` page tries to load any image or script over plain `http://`).
+
+### Stage 5: Audit CDN cache headers
+
+Prove with `curl` that Cloudflare serves hashed static assets straight from edge memory (`HIT`), revalidates unhashed `public/` diagrams (`REVALIDATED`), and keeps private API routes off the shared edge (`DYNAMIC`).
+
+1. Inspect a content-hashed Next.js static bundle from `/_next/static/chunks/` (grab one filename from `/about` and fetch it twice with `curl -sS -D - -o /dev/null`, which prints headers for a real `GET` without dumping the JS body):
+   ```bash
+   ASSET=$(curl -sS https://anadi.space/about | grep -oE '/_next/static/chunks/[a-zA-Z0-9._-]+\.js' | head -n 1)
+   curl -sS -D - -o /dev/null "https://anadi.space$ASSET" | grep -iE "HTTP/|cache-control:|cf-cache-status:|age:"
+   ```
+   Verified live output:
+   ```text
+   HTTP/2 200
+   cache-control: public, max-age=31536000, immutable
+   age: 283
+   cf-cache-status: HIT
+   ```
+   `cf-cache-status: HIT` with a ticking `age` counter confirms Cloudflare served the JS bundle from its nearby edge city without contacting GKE.
+2. Request an unhashed diagram PNG in `public/` twice:
+   ```bash
+   curl -sSI https://anadi.space/learn/diagrams/cone-of-uncertainty.png | grep -iE "HTTP/|cache-control:|cf-cache-status:"
+   curl -sSI https://anadi.space/learn/diagrams/cone-of-uncertainty.png | grep -iE "HTTP/|cache-control:|cf-cache-status:"
+   ```
+   Verified live output:
+   ```text
+   # 1st request:
+   HTTP/2 200
+   cache-control: public, max-age=14400
+   cf-cache-status: MISS
+
+   # 2nd request:
+   HTTP/2 200
+   cache-control: public, max-age=14400
+   cf-cache-status: REVALIDATED
+   ```
+   Next.js sends `ETag` with `max-age=0` on unhashed `public/` files so you can overwrite a diagram without renaming it; Cloudflare checks `304 Not Modified` and serves the cached PNG without re-downloading image bytes from GKE.
+3. Inspect the live `Cache-Control` and `cf-cache-status` headers on public and private API routes:
+   ```bash
+   curl -sSI https://anadi.space/api/lessons/product/how-pm-begins/reactions | grep -iE "HTTP/|cache-control:|cf-cache-status:"
+   curl -sSI https://anadi.space/api/lessons/product/how-pm-begins/reactions/me | grep -iE "HTTP/|cache-control:|cf-cache-status:"
+   curl -sSI https://anadi.space/api/highlights | grep -iE "HTTP/|cache-control:|cf-cache-status:"
+   ```
+   Verified live output:
+   ```text
+   # GET .../reactions -> public, max-age=30, stale-while-revalidate=60 | cf-cache-status: DYNAMIC
+   # GET .../reactions/me -> HTTP/2 200 | cache-control: private, no-store | cf-cache-status: DYNAMIC
+   # GET /api/highlights  -> HTTP/2 401 | cache-control: no-store | cf-cache-status: DYNAMIC
+   ```
+   Cloudflare skips caching JSON API routes by default unless you add a targeted Cache Rule, keeping private endpoints off the shared edge cache.
+4. Practice one targeted invalidation: open Cloudflare **Caching -> Configuration -> Custom Purge**, purge only `https://anadi.space/learn/diagrams/cone-of-uncertainty.png`, and re-run `curl` to confirm that only that single URL resets to `MISS`.
+
+### Stage 6: Add a WAF rate rule
+
+Add one targeted edge rate-limiting rule protecting authentication without disturbing normal lesson reading. Targeting `/api/auth/` instead of the whole site matters for two reasons: loading a single Learn lesson triggers 15 to 30 parallel browser requests in one second (a site-wide `10 req / 10s` rule would block normal readers on page one), whereas `/api/auth/` carries the highest credential-stuffing and `bcryptjs` CPU risk while real logins need only 2 to 3 requests. Cloudflare's Free plan includes one rate-limiting rule slot, so you spend it on `/api/auth/` while Cloudflare's built-in DDoS mitigation covers volumetric floods and your in-app Upstash Redis limiter covers `/api/lessons/.../reactions` and `/api/comments`.
+
+1. In Cloudflare **Security -> Security rules** (or **Security -> WAF -> Rate limiting rules**), click **Create rule -> Rate limiting rule** and configure:
+   - **Rule name:** `Protect auth endpoints`
+   - **When incoming requests match:** Field **URI Path**, Operator **starts with**, Value `/api/auth/` *(Cloudflare's Free plan rate-limiting dropdown omits Request Method, and matching `/api/auth/` at 10 requests per 10 seconds never interrupts normal logins).*
+   - **When rate exceeds:** `10` requests per `10` seconds (per IP address).
+   - **Then take action:** **Block** (returns HTTP `429`) for `10` seconds.
+   - Click **Deploy**.
+2. Send a 14-request burst to a test auth path and confirm normal browsing on `/about` stays untouched:
+   ```bash
+   for i in $(seq 1 14); do
+     code=$(curl -sS -o /dev/null -w "%{http_code}" -X POST https://anadi.space/api/auth/waf-lab-check)
+     echo "req $i -> HTTP $code"
+   done
+   curl -sS -o /dev/null -w "GET /about -> HTTP %{http_code}\n" https://anadi.space/about
+   ```
+   Verified live output:
+   ```text
+   req 1  -> HTTP 400
+   ...
+   req 10 -> HTTP 400
+   req 11 -> HTTP 429
+   req 12 -> HTTP 429
+   req 13 -> HTTP 429
+   req 14 -> HTTP 429
+   GET /about -> HTTP 200
+   ```
+   Requests 1 through 10 reached Next.js Auth.js (`400` on the dummy path), requests 11 through 14 stopped at Cloudflare's edge with `HTTP 429 Too Many Requests`, and `GET /about` stayed `HTTP 200`. Open **Cloudflare -> Security -> Events** to inspect the logged `429` blocks.
+
+### Stage 7: Sleep GKE or swap origin
+
+Choose one of two clean endings once your screenshots and terminal proofs are recorded:
+
+- **Option A (Keep `anadi.space` live on a free or low-cost PaaS origin while sleeping GKE):** Deploy `Portfolio` on Vercel or Railway, update the `A` or `CNAME` record for `anadi.space` in Cloudflare to point at that PaaS origin, wait 60 seconds, confirm `https://anadi.space/about` still returns `200` with zero broken reader links, and then tear down GKE below.
+- **Option B (Sleep GKE to pause cloud billing):** Uninstall both Helm releases first so GKE deletes both Load Balancers before the cluster stops, verify zero forwarding rules remain, and flip `enable_gke = false` in `portfolio-infra/terraform/envs/platform/ci.auto.tfvars` via pull request and Terraform apply:
+  ```bash
+  helm uninstall portfolio-web -n learn-dev
+  helm uninstall portfolio-web -n learn-prod
+  gcloud compute forwarding-rules list --project=project-e829cadf-c283-4627-9fd
+  ```
+  Wait until `forwarding-rules list` prints `Listed 0 items.` before applying `enable_gke = false`.
+
+## What the PM owns
+
+<ProductDecisions intro="Use these guidelines when putting DNS, TLS, CDN caching, and edge security in front of a live product.">
+
+<ProductDecision title="Separate hostnames for dev and prod">
+
+- **Used in:** pointing `dev.anadi.space` at `learn-dev` and `anadi.space` at `learn-prod` (with a `301` redirect from `www` to the apex).
+- **Prefer when:** human acceptance runs on a practice environment and production readers need one clean canonical URL.
+- **Avoid when:** both hostnames point at the same Load Balancer IP or share one database, which collapses environment isolation.
+
+</ProductDecision>
+<ProductDecision title="Cloudflare proxy in front of a Node origin">
+
+- **Used in:** placing Cloudflare DNS, TLS, CDN, and WAF in front of the `output: "standalone"` Next.js server running on GKE (or a PaaS Node host).
+- **Prefer when:** your app runs server-side API routes, Auth.js sessions, and Postgres pools that require a full Node.js runtime.
+- **Avoid when:** you try to force a stateful `standalone` Node app onto static Cloudflare Pages without rewriting adapters.
+
+</ProductDecision>
+<ProductDecision title="Full (Strict) TLS on both connections">
+
+- **Used in:** encrypting Browser to Cloudflare with Universal SSL and Cloudflare to GKE with a Cloudflare Origin Certificate, paired with `Always Use HTTPS` and `AUTH_TRUST_HOST=true`.
+- **Prefer when:** the site carries any login flow, session cookies, or user-generated highlights.
+- **Avoid when:** someone leaves Cloudflare in `Flexible` mode, which exposes origin traffic over plain HTTP and causes redirect loops.
+
+</ProductDecision>
+<ProductDecision title="Strict boundary on shared edge caching">
+
+- **Used in:** caching hashed `/_next/static/*` assets, diagrams, and `public, max-age=30` GET counts at the edge while marking `/api/highlights`, `.../reactions/me`, and all `POST` routes `private, no-store` or `no-store`.
+- **Prefer when:** traffic spikes hit public reading pages while signed-in users also save private state on the same domain.
+- **Avoid when:** a wildcard `Cache Everything` rule overrides origin headers and leaks one reader's private JSON or session cookie to another reader.
+
+</ProductDecision>
+<ProductDecision title="Edge WAF paired with app-level Redis rate limits">
+
+- **Used in:** blocking volumetric DDoS floods and scripted `/api/auth/*` bursts at Cloudflare while keeping visitor clap and comment limits in Upstash Redis.
+- **Prefer when:** you want hostile traffic dropped before GCP egress or Pod CPU is billed, without losing fine-grained per-user product rules.
+- **Avoid when:** zone-wide aggressive bot challenges lock out your own Playwright tests, health checks, or real readers behind shared office IPs.
+
+</ProductDecision>
+<ProductDecision title="DNS decoupling for origin portability and cheap previews">
+
+- **Used in:** keeping authoritative DNS in Cloudflare so you can move `anadi.space` between GKE and a PaaS host in one DNS edit, while using Vercel Preview URLs for cheap per-PR QA if desired.
+- **Prefer when:** you want zero vendor lock-in on your public URL and predictable staging costs.
+- **Avoid when:** hardcoding raw cluster IPs inside links, OAuth configs, or external partner documentation.
+
+</ProductDecision>
+</ProductDecisions>
+
+## Common mistakes
+
+| Mistake | What goes wrong |
+|---|---|
+| Turning on a wildcard `Cache Everything` rule across `anadi.space/*` | Cloudflare stores cookie-scoped responses such as `/api/highlights` or `Set-Cookie` headers on a shared edge node and serves one reader's private data to the next visitor. |
+| Leaving Cloudflare SSL/TLS mode on `Flexible` while the origin forces HTTPS | Cloudflare sends plain HTTP to the origin, the origin replies with a redirect to HTTPS, and Jordan's browser crashes with `ERR_TOO_MANY_REDIRECTS`. |
+| Trying to add a raw `CNAME` record at the domain apex on a plain DNS host | Standard DNS forbids an apex CNAME alongside `NS` and `SOA` records; use an `A` record or Cloudflare's CNAME flattening instead. |
+| Forgetting to configure `www.anadi.space` alongside `anadi.space` | Readers typing `www` hit `NXDOMAIN` or split analytics and OAuth callbacks across two hostnames instead of redirecting with `301`. |
+| Deploying a `standalone` Next.js app to Cloudflare Pages without an adapter audit | Server routes, Auth.js password hashing, and Postgres TCP drivers fail because Pages does not run a full Node.js `server.js` process. |
+| Clicking **Purge Everything** during a traffic spike after editing one diagram | Flushing every edge city at once sends a thundering herd of cache misses straight to your single GKE Pod. |
+| Switching an origin IP without lowering TTL beforehand | External recursive resolvers keep routing readers to the old shut-down IP until the previous high TTL expires. |
+| Exposing the raw GKE Load Balancer IP in a grey-cloud DNS record | Attackers read the origin IP from public DNS history and bypass Cloudflare's DDoS and WAF rules. |
+
+## Exercise
+
+1. Run `dig NS`, `dig A`, and `dig CNAME` against any public domain you use every day (such as `vercel.com` or `github.com`), and note the TTL value and whether it resolves to an apex `A` record or a `CNAME` chain.
+2. Draw the full request path for `https://anadi.space/learn/product/how-pm-begins` from Jordan's browser to Postgres, marking which hops a static diagram PNG touches on a cache `HIT` versus which hops `POST /api/highlights` touches.
+3. Open `Portfolio/src/app/api/highlights/route.ts` and `Portfolio/src/app/api/lessons/[track]/[lesson]/reactions/route.ts`, compare their `Cache-Control` headers, and write one sentence explaining what breaks if you swap them.
+4. Trace why Cloudflare **Flexible** TLS mode causes an infinite redirect loop when an origin redirects HTTP to HTTPS, and explain what changes in **Full (Strict)** mode.
+5. List the exact DNS records (type, name, target, proxy status) you would configure in Cloudflare for `anadi.space`, `www.anadi.space`, and `dev.anadi.space`.
+6. Write down the two-step migration checklist you would hand Maya to move `anadi.space` from GKE to a PaaS origin without breaking reader links or hitting stale DNS caches.
+7. Explain which traffic Cloudflare's WAF should stop versus which traffic this app's Upstash Redis rate limiter should stop.
+
+## Check
+
+> A domain registrar such as Hostinger holds domain ownership and ___ pointers, while an authoritative DNS host such as Cloudflare serves live ___ and ___ records. Enabling Cloudflare's orange cloud hides your raw GKE Load Balancer IP behind Cloudflare's ___ edge network. Across the two network connections, ___ TLS mode encrypts and verifies both Browser-to-Cloudflare and Cloudflare-to-Origin traffic, while ___ mode leaves the origin connection unencrypted and risks redirect loops. On the shared edge cache, hashed static files and public GET counts may return `cf-cache-status: ___`, whereas cookie-scoped routes such as `/api/highlights` send `Cache-Control: ___` so the edge bypasses them. This Next.js `output: "standalone"` app stays on a ___ origin rather than Cloudflare Pages because its API routes, Auth.js sessions, and Postgres drivers require a full Node.js runtime.
+
+<InlineLessonQuiz slug="engineering/cdn-edge" />
+
+## References
+
+| Learning goal | Start here | What it adds beyond this lesson |
+|---|---|---|
+| Cloudflare DNS basics | [Cloudflare DNS documentation](https://developers.cloudflare.com/dns/) | Record types, CNAME flattening, proxy modes, and nameserver delegation |
+| Cloudflare TLS encryption modes | [Cloudflare SSL/TLS modes](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/) | Detailed failure modes for Flexible, Full, Full (Strict), and Origin CA certificates |
+| HTTP caching specification | [MDN Cache-Control guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cache-Control) | Full directive reference for `public`, `private`, `no-store`, `max-age`, and `stale-while-revalidate` |
+| Cloudflare Cache and WAF | [Cloudflare Cache Rules & WAF](https://developers.cloudflare.com/cache/) | Custom cache rules, single-URL purge, and rate-limiting rule expressions |
+| Next.js standalone deployment | [Next.js Self-Hosting docs](https://nextjs.org/docs/app/getting-started/deploying#self-hosting) | How `output: "standalone"` packages `server.js` and static assets behind a reverse proxy |
+| TLS and auth foundations | [Auth, SSL/TLS, and identity](/learn/engineering/auth-identity) | How the TLS handshake, `Secure` cookies, and OAuth callbacks work inside this app |
+| API caching contracts | [APIs and how services talk](/learn/engineering/apis) | Live reactions specimen, `ETag` revalidation, and Upstash Redis rate limits |
+| Previous deploy pipeline | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Building the GKE `learn-dev` and `learn-prod` Load Balancers wired in this lab |
+| Next: watching production | [Monitoring and observability](/learn/engineering/observability) | Logs, metrics, alerts, and tracing requests once readers arrive on your public domain |
+
+Previous: [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd). Next: [Monitoring and observability](/learn/engineering/observability).

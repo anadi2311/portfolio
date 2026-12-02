@@ -6,7 +6,8 @@ const withMDX = createMDX();
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Required for the multi-stage Dockerfile (copies `.next/standalone`).
-  output: "standalone",
+  // Vercel packages its own functions and fails on standalone output.
+  output: process.env.VERCEL ? undefined : "standalone",
   experimental: {
     // Dev was flapping ERR_CONNECTION_REFUSED: Next restarts when heap nears
     // threshold while compiling large Learn MDX. Prefer a stable process.

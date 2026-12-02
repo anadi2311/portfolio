@@ -1,0 +1,306 @@
+---
+title: "Bonus: Moving off GKE to Vercel"
+summary: "Maya moves anadi.space from a Google Kubernetes Engine cluster to Vercel's free Hobby plan: why an idle cluster still bills, which jobs the edge and the host trade, the safe cutover order, copying secrets without printing them, the DNS switch to gray cloud, replacing edge rules, and turning the cluster and its deploy workflows down so nothing keeps charging."
+audience: Both
+status: published
+order: 16
+---
+
+Maya opens the Google Cloud billing page on the first of the month. Learn had a quiet week, a few hundred readers, and the invoice still shows a full month of one node, one cluster, and four load-balancer forwarding rules. The cluster ran every hour of every night whether Jordan opened a lesson or not.
+
+The earlier lessons built that path on purpose. [Platform and cloud](/learn/engineering/platform-cloud) created the network and the cluster, [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) shipped the same image to `learn-dev` and `learn-prod`, and [CDN, DNS, and the edge](/learn/engineering/cdn-edge) put `anadi.space` in front of it with Cloudflare. This bonus lesson walks the move in the other direction: Maya keeps the same domain, code, and database, hands hosting to Vercel, and turns the cluster off so it stops charging.
+
+<Key>Move the traffic first, prove the new host serves the same pages, and only then delete the old one.</Key>
+
+## The bill for an idle cluster
+
+A Google Kubernetes Engine (GKE) cluster charges by the hour for the machines and network pieces that exist, not for the readers who visit. Picture Jordan reading one lesson at 9 p.m. and nobody else visiting until morning. The cluster still pays for these parts through the whole night:
+
+- **The node.** A node is the virtual machine that runs your Pods. This specimen used one `e2-medium` machine, which lists at about twenty-five US dollars a month in `us-central1`.
+- **The cluster fee.** Google charges a management fee per cluster per hour. One zonal cluster per billing account fits inside Google's free-tier credit, so this lab paid nothing for it, and a second cluster would.
+- **The forwarding rules.** Each GKE Ingress (the Kubernetes object that holds host and path rules) makes Google create a load balancer, and each load balancer has forwarding rules, the public entry points that hold its Internet Protocol (IP) address. Two environments, each with one rule for plain HTTP and one for encrypted HTTPS, made four rules, and the first five rules list at about eighteen dollars a month together.
+- **The disk.** Each node has a boot disk that bills by size and time.
+
+Prices change, so check the [GKE](https://cloud.google.com/kubernetes-engine/pricing) and [load balancing](https://cloud.google.com/vpc/network-pricing) pricing pages before you quote numbers in a review.
+
+A platform as a service (PaaS) bills a different way. Vercel's **Hobby** plan is free for personal, non-commercial projects. Vercel builds the Next.js app from GitHub and runs each server request in a short-lived **function** that starts when a request arrives and can pause when nobody is visiting. Quiet nights cost nothing. The trade is control. You give up the Kubernetes objects you can inspect, the long-running Node process, and the private network you sized yourself. Vercel's plan limits also apply, and a commercial product needs the paid Pro plan.
+
+For a teaching site with a few hundred readers a week, the idle cluster is most of the bill. For a product with steady traffic, background workers, or private network requirements, the cluster can still be the right call.
+
+## Two paths to the same page
+
+Jordan types `https://anadi.space/learn` in both versions of the site. His browser, the domain, the Next.js code, and the Neon Postgres database stay the same. The hops in between change owner.
+
+<GkeToVercelPathDiagram />
+
+Before the move, Jordan's request took four hops:
+
+1. His browser asked DNS (the Domain Name System, which turns a name into an address) for `anadi.space`. Cloudflare answered with its own addresses, because the record had the orange cloud (proxy) turned on.
+2. Cloudflare decrypted his HTTPS request, applied the firewall rules and the `www` redirect, and answered from its cache when it could.
+3. On a cache miss, Cloudflare forwarded the request to the GKE load balancer over a second encrypted connection.
+4. The load balancer sent it to the Next.js Pod, which read from Neon.
+
+After the move, Cloudflare still hosts DNS, and the records now have the gray cloud (DNS only). Gray means Cloudflare answers the address lookup and steps out of the path. Jordan's browser connects straight to Vercel's edge, which terminates the encrypted connection, serves cached files from its content delivery network (CDN), applies the firewall, and runs a function for each server-rendered page or API call.
+
+Each edge job moved from one owner to another:
+
+| Job | On GKE behind Cloudflare | On Vercel |
+|---|---|---|
+| Answer "where does `anadi.space` live?" | Cloudflare DNS, proxied records | Cloudflare DNS, gray-cloud records pointing at Vercel |
+| Show the browser a trusted HTTPS certificate | Cloudflare's edge certificate | A Let's Encrypt certificate that Vercel requests and renews |
+| Cache public files near readers | Cloudflare CDN | Vercel's CDN, cleared on each deploy |
+| Rate-limit sign-in on `/api/auth/` | A Cloudflare firewall rule | A Vercel firewall rule |
+| Redirect `www.anadi.space` to `anadi.space` | A Cloudflare redirect rule | A redirect setting on the Vercel domain |
+| Run the Next.js server | One Pod on an always-on node | Functions that start per request |
+| Hold production secrets | Google Secret Manager, synced into the Pod | Vercel environment variables, copied from Secret Manager |
+
+Leaving the orange cloud on would stack two edges in a row. Maya ships a fix, Vercel clears its cache, and Cloudflare keeps serving the old page from its own cache until someone purges it. Vercel's domain check also sees Cloudflare's addresses instead of its own and flags the domain as misconfigured, and Vercel's logs and firewall see Cloudflare's IP for every visitor instead of Jordan's. One edge doing one set of jobs avoids all three.
+
+## Pick the order before you touch anything
+
+The obvious first move is to delete the cluster, since the bill is the reason for the move. Suppose Maya runs the Terraform change on Monday morning and plans to set up Vercel after lunch. Jordan opens a lesson at 10 a.m., Cloudflare forwards his request to a load balancer with no backend, and he gets a `502 Bad Gateway`. Every reader gets the same error until DNS points somewhere that works.
+
+The second obvious move is to switch DNS first and fix Vercel afterward. That fails the same way if the first Vercel build breaks, and this specimen's first build did break.
+
+The safe order runs the other way. Each step leaves the previous setup working, so a failure at any step has a short way back:
+
+<CutoverOrderDiagram />
+
+1. **Build on Vercel.** Create the project, add the environment variables, and deploy. GKE still serves every reader.
+2. **Test the Vercel address.** Open the `*.vercel.app` URL and check the routes that matter. GKE still serves every reader.
+3. **Switch DNS.** Point the two Cloudflare records at Vercel and turn the cloud gray. If something breaks, restore the two old records and GKE takes the traffic back within minutes.
+4. **Uninstall the Helm releases.** Wait until Google reports zero forwarding rules.
+5. **Turn GKE off in Terraform.** Merge the pull request and run the apply.
+
+Steps 4 and 5 happen only after step 3 has held for a while. DNS answers can stay cached in resolvers for the record's time to live (TTL), so give it fifteen minutes or so and watch a synthetic check before you remove the old path.
+
+## Specimen: moving anadi.space to Vercel
+
+This section follows Maya through the real move on this site. It covers the Vercel project and its secrets, a build fix, testing before cutover, the DNS switch, the replacement edge rules, the teardown, the deploy workflows, and the way back if the cluster ever needs to wake up.
+
+### Create the project and copy secrets
+
+Maya connects Vercel to GitHub first. The `portfolio` repository is private, so she installs the Vercel GitHub app and grants it access to that one repository. Without that grant, Vercel reports the repository as not found. She then creates a Vercel project linked to the repository with `main` as the production branch. From then on, every push to `main` builds a **Production** deployment, and every other branch builds a **Preview** deployment with its own URL.
+
+She links the project without deploying, because a build with no `DATABASE_URL` would fail. The cluster read eight production secrets from Google Secret Manager through External Secrets, so those eight become Vercel environment variables for Production: `DATABASE_URL`, `AUTH_SECRET`, `GRAFANA_WRITE_TOKEN`, `GRAFANA_LOKI_URL`, `GRAFANA_LOKI_USER`, `GRAFANA_PROM_URL`, `GRAFANA_PROM_USER`, and `SENTRY_DSN`. Preview gets the dev database URL and the dev `AUTH_SECRET`, so a branch deploy writes to the practice database instead of production.
+
+Maya never pastes a value into a terminal she screen-shares or into chat. She pipes each value from Secret Manager into the Vercel command-line tool, which reads it from standard input:
+
+```bash
+gcloud secrets versions access latest --secret=portfolio-prod-database-url \
+  | vercel env add DATABASE_URL production
+```
+
+In the Vercel dashboard she marks the passwords and tokens as **Sensitive**, which stores them encrypted and hides them from anyone who opens the settings page later. Two settings stay behind: Vercel sets `NODE_ENV` on its own, and Auth.js trusts the Vercel host without `AUTH_TRUST_HOST`.
+
+Secret Manager and Vercel now hold copies of the same values. Rotating the database password means updating both, or deciding that Vercel is the source of truth from now on.
+
+### Fix the build that works in Docker
+
+The first Production build failed after Next.js had already compiled every page. The log ended with this line:
+
+```text
+Error: ENOENT: no such file or directory, open '/vercel/path0/.next/next-server.js.nft.json'
+```
+
+The cause sat in `next.config.ts`. The [Docker](/learn/engineering/docker) lesson set `output: "standalone"`, which tells Next.js to copy a self-contained server into `.next/standalone` so the Dockerfile can ship a small image. Vercel packages the app into functions with its own step, and that step expects the normal build output. The two packaging methods collide.
+
+Vercel sets the environment variable `VERCEL=1` during its builds, so Maya keeps standalone output for Docker and turns it off on Vercel:
+
+```ts
+// Required for the multi-stage Dockerfile (copies `.next/standalone`).
+// Vercel packages its own functions and fails on standalone output.
+output: process.env.VERCEL ? undefined : "standalone",
+```
+
+She pushes the change to a branch first. Vercel builds a Preview deployment from the branch, it reaches **Ready**, and only then does she merge to `main`. The Docker build still produces the standalone server, so the cluster path keeps working if anyone wakes it later.
+
+### Test on the vercel.app address
+
+Before DNS changes, Maya checks the Production deployment on its generated `*.vercel.app` address. She picks the four routes that cover the app's main jobs:
+
+| Route | Job it proves |
+|---|---|
+| `/` | The home page renders on the server and loads its assets from the CDN. |
+| `/learn` | The lesson list builds from the MDX content in the repository. |
+| `/login` | Auth.js loads with the production `AUTH_SECRET`. |
+| `/api/lessons/engineering/observability/reactions` | An application programming interface (API) route reaches Neon and returns JSON with a request id. |
+
+All four return `200`. The reactions count matches the count on the live GKE site, which proves the Vercel deployment reads the same production database.
+
+A plain `curl` to the `*.vercel.app` address returns `302` instead. Vercel's **Deployment Protection** puts a Vercel login in front of generated URLs by default, so strangers cannot browse half-finished previews. Maya checks those URLs in a browser where she is signed in to Vercel, or with a share link from the dashboard. The custom domain `anadi.space` stays public.
+
+### Point DNS at Vercel
+
+Maya adds `anadi.space` and `www.anadi.space` to the Vercel project. She sets `www` to redirect to `anadi.space` with a `308` permanent redirect, because the Cloudflare redirect rule stops running once Cloudflare leaves the path. Vercel shows the DNS values it expects on the project's domain settings page.
+
+Her nameservers stay at Cloudflare, and nothing changes at the domain registrar. She edits two records in **Cloudflare, DNS, Records**:
+
+| Record | Before | After |
+|---|---|---|
+| `@` (`anadi.space`) | `A` record to the GKE load balancer IP (such as `203.0.113.10`), orange cloud | `A` record to the address Vercel shows (such as `76.76.21.21`), gray cloud |
+| `www` | `A` record to the GKE load balancer, orange cloud | `CNAME` record to the hostname Vercel shows (such as `cname.vercel-dns.com`), gray cloud |
+
+She deletes any other `A` or `AAAA` records on those two names, so no resolver can still hand out the old address.
+
+HTTPS worked before through two certificates. Cloudflare showed browsers its own edge certificate, and the GKE load balancer held a Cloudflare Origin CA certificate that only Cloudflare trusts. With the gray cloud, Jordan's browser talks to Vercel with no proxy in between, and neither old certificate is in that conversation. Vercel sees DNS pointing at its servers and requests a certificate from Let's Encrypt, a free certificate authority that browsers trust. A certificate authority is the organization that vouches a domain belongs to whoever serves it.
+
+A Certification Authority Authorization (CAA) record can block that step. CAA is an optional DNS record listing which certificate authorities may issue certificates for the domain. If `anadi.space` had a CAA record allowing only Google's authority, Let's Encrypt would refuse, and Jordan would see a browser warning. This domain has no CAA record, so any authority may issue.
+
+Maya verifies from her terminal:
+
+```bash
+dig +short anadi.space
+curl -sI https://anadi.space/ | grep -iE '^(server|x-vercel-id)'
+curl -sI https://www.anadi.space/learn | grep -iE '^(HTTP|location)'
+echo | openssl s_client -connect anadi.space:443 -servername anadi.space 2>/dev/null \
+  | openssl x509 -noout -issuer
+```
+
+She expects Vercel's address, `server: Vercel` with an `x-vercel-id` header, a `308` to `https://anadi.space/learn`, and an issuer line naming Let's Encrypt.
+
+### Replace the Cloudflare edge rules
+
+The gray cloud also turns off every Cloudflare rule that ran on live traffic. The [CDN lesson](/learn/engineering/cdn-edge) added a rate limit on `/api/auth/` because sign-in is where bots try stolen passwords in bulk. Picture a script trying five hundred leaked passwords against Jordan's email in one minute. Without a limit, each attempt reaches Auth.js and the database. With the limit, the script's IP gets ten tries every ten seconds and then `429 Too Many Requests`, while a real sign-in needs two or three requests.
+
+Maya adds the same rule in the Vercel **Firewall** before she changes DNS, so sign-in never goes unprotected:
+
+| Setting | Value |
+|---|---|
+| Condition | Request path starts with `/api/auth/` |
+| Action | Rate limit, fixed window |
+| Window and limit | 10 requests per 10 seconds |
+| Counted per | Client IP address |
+| Over the limit | `429 Too Many Requests` |
+
+After DNS moves, she sends fifteen quick requests to `https://anadi.space/api/auth/session`. The first ten return `200`, and the last five return `429`. The same test on the `*.vercel.app` address returns `302` fifteen times, because Deployment Protection answers before the firewall rule runs.
+
+The `www` redirect now lives on the Vercel domain setting. Maya deletes the old Cloudflare redirect and rate-limit rules so the dashboard shows only rules that run.
+
+### Turn the cluster down
+
+The order matters here too. A GKE Ingress object asks Google to create a load balancer, and a controller inside the cluster deletes that load balancer when the Ingress goes away. If Terraform deletes the cluster first, the controller dies with it and never cleans up. The forwarding rules stay behind with no owner and keep billing. They can also block Terraform from deleting the network later.
+
+Maya removes the apps with Helm first, so the controller can clean up while it still runs:
+
+```bash
+helm uninstall portfolio-web -n learn-dev
+helm uninstall portfolio-web -n learn-prod
+gcloud compute forwarding-rules list --project=$PROJECT_ID
+```
+
+She waits until the last command prints `Listed 0 items.` Then she opens a pull request in `portfolio-infra` that sets `enable_gke = false` in `terraform/envs/platform/ci.auto.tfvars`. The plan workflow posts what Terraform will destroy on the pull request, and the review should confirm the plan removes only the cluster and its node pool. Merging before that check appears skips the review, even though the change looks like one line.
+
+The apply workflow runs only when someone starts it by hand. Maya starts it from the Actions tab and confirms the result:
+
+```bash
+gcloud container clusters list --project=$PROJECT_ID
+```
+
+`Listed 0 items.` means the cluster bills nothing. The network, Secret Manager, and the Terraform runner identity stay, because they cost little or nothing idle and the cluster needs them to wake again.
+
+### Retire the deploy workflows
+
+Two GitHub Actions workflows in `Portfolio` still point at the cluster. **Publish and deploy learn-dev** runs on every push to `main`: it builds the Docker image, pushes it to the GitHub Container Registry, and runs `helm upgrade` against `learn-dev`. **Deploy to learn-prod** runs by hand and promotes an image to `learn-prod`. With the cluster gone, the first one would fail on every push and train the team to ignore red runs.
+
+Maya disables both from the command line:
+
+```bash
+gh workflow disable "Publish and deploy learn-dev"
+gh workflow disable "Deploy to learn-prod (manual)"
+```
+
+Disabling keeps the files in the repository, so `gh workflow enable` restores them in one command. The `ci` workflow stays on, because lint, type checks, and tests on each pull request protect the code no matter where it runs. The two Terraform workflows in `portfolio-infra` stay on as well. The plan runs only on infrastructure pull requests, and the apply runs only by hand.
+
+Deploys now follow Vercel's Git rules. Pushing to `main` deploys Production, and pushing any other branch gives Maya a Preview URL to test before she merges.
+
+One part of [observability](/learn/engineering/observability) changes on functions. The app schedules its Prometheus metrics push five seconds after a request, and it sends Loki log lines without waiting for them. On an always-on Pod those pushes run. On Vercel, a function can pause as soon as it sends the response, so some pushes never leave. Vercel's own runtime logs still record each JSON log line. Next.js offers `after()` to run work once the response has gone out, and wrapping the pushes in it is the fix for this gap.
+
+### Wake the cluster again
+
+Each step has a way back, so the Kubernetes path stays a lab Maya can reopen:
+
+1. Set `enable_gke = true` in a pull request, review the plan, merge, and run the apply workflow.
+2. Install External Secrets and its `ClusterSecretStore` on the new cluster, as in [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd).
+3. Enable the two deploy workflows and run them, or `helm install` the chart into `learn-dev` and `learn-prod` by hand.
+4. Point the Cloudflare records at the new load balancer IPs, turn the orange cloud back on, and restore the Cloudflare rules.
+
+The domain and the database never moved, so readers keep their bookmarks and their highlights through every switch.
+
+## What the PM owns
+
+<ProductDecisions intro="Use these guidelines when deciding where a product runs and how to move it.">
+
+<ProductDecision title="Free PaaS for a quiet product">
+
+- **Used in:** personal sites, teaching specimens, and early products where most nights see no traffic.
+- **Prefer when:** the app is a Next.js site with light server rendering and managed data stores, and the plan's terms fit the product.
+- **Avoid when:** the product earns money on a Hobby-style plan, needs long-running workers, or needs a private network path to its database.
+
+</ProductDecision>
+<ProductDecision title="Cutover in an order you can undo">
+
+- **Used in:** any move between hosts, regions, or providers.
+- **Prefer when:** the new host can serve the real pages on a test address before DNS changes.
+- **Avoid when:** a plan deletes the old host before the new one has served a single real request.
+
+</ProductDecision>
+<ProductDecision title="One edge in front of the app">
+
+- **Used in:** sites where the host already provides HTTPS certificates, a CDN, and a firewall.
+- **Prefer when:** fresh deploys must show up without purging a second cache.
+- **Avoid when:** the team depends on a firewall feature only the DNS provider sells, and accepts the stale-cache and visitor-IP costs.
+
+</ProductDecision>
+<ProductDecision title="Turn down by owner, not by bill line">
+
+- **Used in:** removing a cluster that created cloud resources on its own, such as load balancers from Ingress.
+- **Prefer when:** you can remove the apps first and check that their resources are gone.
+- **Avoid when:** someone deletes the cluster and finds orphaned forwarding rules on next month's invoice.
+
+</ProductDecision>
+</ProductDecisions>
+
+## Common mistakes
+
+| Mistake | What goes wrong |
+|---|---|
+| Deleting the cluster before Vercel serves the site | Readers get `502` errors until DNS points at a working host. |
+| Switching DNS before the first Vercel build passes | A build failure on the new host becomes a public outage. |
+| Leaving the Cloudflare orange cloud on in front of Vercel | Two caches serve stale pages, and Vercel sees Cloudflare's IP instead of the visitor's. |
+| Running Terraform destroy before `helm uninstall` | Load-balancer forwarding rules outlive the cluster and keep billing with no owner. |
+| Pasting secret values into a shared terminal or chat to copy them | The password lives in a screen recording or chat log after the move. |
+| Copying secrets without deciding where rotation happens | Someone rotates the password in Secret Manager and production keeps the old one. |
+| Forgetting the edge rules when the cloud turns gray | Sign-in loses its rate limit, and `www` stops redirecting. |
+| Leaving deploy workflows on after the cluster is gone | Every push to `main` shows a failed run, and the team stops reading CI results. |
+
+## Exercise
+
+1. List each resource on your own cloud bill that runs while nobody visits, and write next to each one what it costs per month at list price.
+2. Draw the request path for your product before and after a host move, and mark which hop owns TLS, caching, the firewall, and redirects in each version.
+3. Write the five cutover steps for your product, and next to each one write the exact action that undoes it.
+4. Name every secret your app reads in production, where it lives today, and which system becomes the source of truth after the move.
+5. Explain why a `curl` to a `*.vercel.app` URL can return `302` while `anadi.space` returns `200` for the same deployment.
+6. Explain why `helm uninstall` runs before the Terraform change that deletes the cluster, and name the command that proves it is safe to continue.
+7. Pick one GitHub Actions workflow in your repository and decide whether it should stay on, be disabled, or be deleted after a host move. Write one sentence of reasoning.
+
+## Check
+
+> A GKE cluster bills for nodes, the cluster fee, disks, and ___ while nobody visits. The safe order is build on Vercel, test the vercel.app address, switch ___, uninstall Helm, and then turn GKE off in ___. The gray cloud means Cloudflare answers ___ and leaves the request path. With the gray cloud, Vercel gets its HTTPS certificate from ___. Helm uninstall runs first so the cluster can delete its ___. The command that proves the load balancers are gone prints ___.
+
+<InlineLessonQuiz slug="engineering/move-to-vercel" />
+
+## References
+
+| Learning goal | Start here | What it adds beyond this lesson |
+|---|---|---|
+| GKE costs | [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) | Cluster fees, the free-tier credit, and node pricing by machine type |
+| Load balancer costs | [Cloud networking pricing](https://cloud.google.com/vpc/network-pricing) | Forwarding rule and data processing charges |
+| Vercel plans | [Vercel pricing](https://vercel.com/pricing) | Hobby limits, the non-commercial clause, and Pro features |
+| Custom domains on Vercel | [Vercel domains documentation](https://vercel.com/docs/domains) | Apex and `www` records, redirects, and certificate issuance |
+| Vercel environment variables | [Vercel environment variables](https://vercel.com/docs/environment-variables) | Production, Preview, and Development targets, and Sensitive variables |
+| Vercel firewall | [Vercel WAF custom rules](https://vercel.com/docs/vercel-firewall/vercel-waf/custom-rules) | Rate limits, challenges, and blocks at Vercel's edge |
+| Work after the response | [Next.js `after`](https://nextjs.org/docs/app/api-reference/functions/after) | Running log and metric pushes once the response is sent |
+| CAA records | [Let's Encrypt CAA guide](https://letsencrypt.org/docs/caa/) | How a domain limits which certificate authorities may issue |
+
+Previous: [Monitoring and observability](/learn/engineering/observability). Next: back to [Learn](/learn), or [CDN, DNS, and the edge](/learn/engineering/cdn-edge) to revisit DNS records and TLS.

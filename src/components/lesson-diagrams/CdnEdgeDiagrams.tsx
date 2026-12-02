@@ -4,12 +4,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 // Hand-drawn notebook theme tokens from .cursor/skills/diagram-theme/references/tokens.md
 // Source: lesson framework diagrams adapted for CDN, DNS, TLS, and edge caching on this specimen.
-const PAPER = "#FCFAF2";
-const INK = "#2E2B29";
-const HIGHLIGHT = "#FAED8C";
-const DIAGRAM_FONT = "var(--font-caveat), 'Caveat', cursive";
+export const PAPER = "#FCFAF2";
+export const INK = "#2E2B29";
+export const HIGHLIGHT = "#FAED8C";
+export const DIAGRAM_FONT = "var(--font-caveat), 'Caveat', cursive";
 
-function PaperFigure({
+export function PaperFigure({
   title,
   alt,
   caption,
@@ -93,7 +93,7 @@ function PaperFigure({
   );
 }
 
-function Box({
+export function Box({
   x,
   y,
   w,
@@ -152,7 +152,7 @@ function Box({
   );
 }
 
-function ArrowDefs({ id = "edge-arrow" }: { id?: string }) {
+export function ArrowDefs({ id = "edge-arrow" }: { id?: string }) {
   return (
     <defs>
       <marker
@@ -169,7 +169,7 @@ function ArrowDefs({ id = "edge-arrow" }: { id?: string }) {
   );
 }
 
-function Arrow({
+export function Arrow({
   x1,
   y1,
   x2,

@@ -828,12 +828,46 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "loki-prom",
-    successMessage: "Great. You can revisit APIs for what to measure, or Learn for the full rail.",
-    nextLessonHref: "/learn",
-    nextLessonLabel: "Learn hub",
+    successMessage: "Great. Next is the bonus lesson on moving off GKE to Vercel.",
+    nextLessonHref: "/learn/engineering/move-to-vercel",
+    nextLessonLabel: "Bonus · Moving off GKE to Vercel",
     readAgainHref: "/learn/engineering/observability#lesson-top",
     readAgainHint:
       "Re-read the four signal stores, how logApiRequest + recordHttpMetric wire clap, and Loki push vs Prom remote write.",
+  },
+  "engineering/move-to-vercel": {
+    lessonHeading: "Bonus · Moving off GKE to Vercel",
+    question:
+      "Maya wants to stop paying for the idle GKE cluster without breaking anadi.space. Which order is safe?",
+    options: [
+      {
+        id: "order",
+        label:
+          "Deploy and test on Vercel, switch the Cloudflare records to Vercel with the gray cloud, uninstall Helm until zero forwarding rules remain, then turn GKE off in Terraform",
+      },
+      {
+        id: "delete-first",
+        label:
+          "Turn GKE off in Terraform first to stop the bill, then set up Vercel and switch DNS",
+      },
+      {
+        id: "orange",
+        label:
+          "Switch DNS to Vercel but keep the orange cloud on, so Cloudflare keeps its cache and certificate in front of Vercel",
+      },
+      {
+        id: "skip-helm",
+        label:
+          "Skip helm uninstall, because deleting the cluster also deletes the load balancers its Ingress created",
+      },
+    ],
+    correctOptionId: "order",
+    successMessage: "Great. That order leaves a working site and a way back after every step.",
+    nextLessonHref: "/learn",
+    nextLessonLabel: "Learn hub",
+    readAgainHref: "/learn/engineering/move-to-vercel#lesson-top",
+    readAgainHint:
+      "Re-read the cutover order, why the cloud turns gray, and why Helm uninstall comes before the Terraform change.",
   },
 };
 

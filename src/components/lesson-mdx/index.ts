@@ -46,6 +46,8 @@ export async function loadLessonDiagrams(
       return diagramsFrom(() => import("./cdn-edge"));
     case "engineering/observability":
       return diagramsFrom(() => import("./observability"));
+    case "engineering/move-to-vercel":
+      return diagramsFrom(() => import("./move-to-vercel"));
     case "product/business-objective":
       return diagramsFrom(() => import("./business-objective"));
     case "product/design-vision-branding":

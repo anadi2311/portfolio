@@ -16,6 +16,7 @@
     "platform-cloud",
     "helm-git-cicd",
     "cdn-edge",
-    "observability"
+    "observability",
+    "move-to-vercel"
   ]
 }

@@ -15,7 +15,11 @@ function promConfig():
 
 type MetricJson = {
   name: string;
-  values?: Array<{ value: number; labels?: Record<string, string> }>;
+  values?: Array<{
+    value: number;
+    metricName?: string;
+    labels?: Record<string, string>;
+  }>;
 };
 
 /** Build Prometheus remote_write timeseries from the in-process registry. */
@@ -28,7 +32,7 @@ async function registryToTimeseries(): Promise<Timeseries[]> {
   for (const metric of metrics) {
     for (const sample of metric.values ?? []) {
       const labels: Record<string, string> = {
-        __name__: metric.name,
+        __name__: sample.metricName ?? metric.name,
         job: "portfolio",
         instance: "portfolio-app",
       };

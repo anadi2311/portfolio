@@ -8,7 +8,7 @@ order: 4
 
 Picture a design review where an engineer says, "we should rewrite this in Rust." Jordan, the PM in the room, does not have to write any code to respond. He does have to ask which job broke, because teams name their toolkits the way people name cars (MERN, Rails, Spring Boot, "we're a Go shop") and each toolkit is good at some problems and fights others. A **stack** is the set of languages, frameworks, databases, and hosting choices a team runs a product on.
 
-Engineers reading this page get the same map from the other side. The useful question is which stack fits the product in front of you, and the answer rarely matches whichever one won last year's Hacker News thread.
+Engineers reading this page get the same map from the other side. The useful question is which stack fits the product in front of you, and the best answer has little to do with last year's Hacker News thread.
 
 <Key>A stack is a bet on a shape of work, and when the work changes, the bet should change with it.</Key>
 
@@ -71,7 +71,7 @@ A person opens a URL, and something has to turn your React (or similar) code int
 - **Static site generation (SSG)** bakes the HTML once at deploy time and serves the file. Those bytes often sit on machines near readers, and the page does not re-run your app code on every visit unless you rebuild.
 - **Client-side rendering (CSR)** builds the UI in the browser after JavaScript runs. Interactive dashboard widgets lean this way. SSR and SSG put words on screen early, while CSR waits for the phone to run its JavaScript.
 
-The **edge** is compute or cache near users, usually a CDN (content delivery network) or an edge runtime, and it sits somewhere other than your laptop or a single origin datacenter. Next can run some work on the server, some at the edge, and some in the browser. In the kitchen picture, the origin is the kitchen, the edge is a neighborhood counter, and the browser is the table where the guest sits.
+The **edge** is compute or cache near users, such as a CDN (content delivery network) or an edge runtime, and it sits somewhere other than your laptop or a single origin datacenter. Next can run some work on the server, some at the edge, and some in the browser. In the kitchen picture, the origin is the kitchen, the edge is a neighborhood counter, and the browser is the table where the guest sits.
 
 Marketing and content products care about all this because search engines and slow phones need readable HTML on the first response. Teams shorten that first-paint and crawlability job to **SEO**, short for search engine optimization. [Frontend](/learn/engineering/frontend) walks the browser side in more depth. For the stack decision, the question is whether your toolkit can pick SSR, SSG, or CSR per page.
 
@@ -162,7 +162,7 @@ For instance, teams building wallets, chains, or high-performance networking put
 
 ## If the product were different
 
-The same company can have a different job, and a different job calls for a different kitchen. Each row below pairs a job with the stack that usually shows up and the reason it fits.
+The same company can have a different job, and a different job calls for a different kitchen. Each row below pairs a job with a common stack and the reason it fits.
 
 | Product job | Stack that shows up | Why it fits |
 |---|---|---|
@@ -178,22 +178,22 @@ Crypto surfaces need different languages than a content MVP. **Solidity** is the
 
 ## Specimen: this Learn site
 
-This product has four jobs right now:
+This product serves four ongoing jobs:
 
-- Teach PM and engineering craft on a live site.
-- Let one person write and publish lessons fast, using Markdown with React embeds (**MDX**) checked into git.
-- Ship an MVP that tests whether free lessons earn attention, measured by waitlist signups and lesson starts.
+- Teach PM and engineering craft on one live site at `https://anadi.space`.
+- Let one author write and publish lessons fast, using Markdown with React embeds (**MDX**) checked into git.
+- Provide real interactive surfaces (anonymous claps, login, saved highlights, comments, and OpenAPI docs) that double as live specimens.
 - Stay maintainable by a single author on a Friday night.
 
 The stack we bought for those jobs is below.
 
 | Piece | Why it fits those jobs |
 |---|---|
-| Next.js (App Router) | One app serves home, About, Learn, and the waitlist, so pages and server ship in one release. |
-| TypeScript and React | They provide components for the UI and for lesson embeds such as diagrams and quizzes. |
-| Tailwind CSS | It styles the site without a second design-system repo in v1. |
+| Next.js (App Router) | One app serves home, About, Learn, `/login`, `/account/highlights`, `/api-docs`, and `/waitlist`, so pages and API routes ship in one release. |
+| TypeScript and React | They provide typed components for the UI and for lesson embeds such as SVG diagrams and quizzes. |
+| Tailwind CSS | It styles the site without maintaining a second design-system package. |
 | Fumadocs | It supplies the Learn chrome and the MDX pipeline, so curriculum files become routes. |
-| Poppins (Latin and Devanagari) | It is a readable body typeface, and Hindi can land later without a second display face. |
+| Instrument Serif, Inter, Geist Mono, and Caveat | Instrument Serif sets display headlines, Inter keeps long-form body text readable, Geist Mono formats code and metadata, and Caveat labels the notebook diagrams. |
 
 In production, `output: "standalone"` in `next.config.ts` makes this Next app build into a **Node.js** process (`node server.js`) that serves both the `page.tsx` routes (HTML) and the `src/app/api/**/route.ts` routes (JSON). It is more than a static brochure.
 
@@ -208,9 +208,9 @@ This specimen's kitchen (one Node process):
 
 [Frontend](/learn/engineering/frontend) walks the browser trip, explains what Node is, and shows when this site uses SSG and when it uses server work. [APIs](/learn/engineering/apis) walks how `route.ts` maps to URLs inside that same process, and when the same clap jobs would move to a **separate NestJS** (or similar) API server.
 
-This is the JavaScript full-stack neighborhood, tilted toward content and teaching, and it differs from a MERN tutorial that starts with Mongo for its own sake. Lessons are files, and the waitlist is a public form. Login, highlights, and comments are live, with [auth](/learn/engineering/auth-identity) owning that path and [data](/learn/engineering/data-and-databases) owning how durable records are stored. Anonymous claps use Redis. Lesson events at volume belong with [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store), and a real deploy belongs with the platform and CI lessons.
+This is the JavaScript full-stack neighborhood, tilted toward content and teaching, and it differs from a MERN tutorial that starts with Mongo for its own sake. Lessons are MDX files in git. Login, highlights, and comments are live, with [Auth, SSL/TLS, and identity](/learn/engineering/auth-identity) owning that path and [Data, databases, and pipelines](/learn/engineering/data-and-databases) owning how durable records are stored in Neon Postgres. Anonymous claps store durable rows in Postgres (`lesson_reaction`) while Upstash Redis caches the public count and enforces rate limits. Author analytics over those rows live in the companion `portfolio-data` repository ([ClickHouse and CDC](/learn/engineering/data-and-databases#specimen-author-analytics-via-cdc)), and cloud infrastructure, CI/CD, DNS/CDN, and monitoring live in `portfolio-infra` ([Cloud and Terraform](/learn/engineering/platform-cloud), [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd), [CDN, DNS, and the edge](/learn/engineering/cdn-edge), and [Monitoring and observability](/learn/engineering/observability)).
 
-This specimen is one Next.js app in one git repo, which makes it something other than a **monorepo**. A monorepo is a single repository that holds several packages or services (a web app, an API, a shared UI library) with shared tooling. It lives in git and the build system and has no presence in the browser. Teams in a monorepo share types and review across packages in one place. Many separate repos mean separate release trains, and one repo with labelled packages keeps those surfaces in sync. Picture one filing cabinet with drawers instead of a drawer in every office. A monorepo makes sense when several surfaces must stay aligned, and a single app makes sense when one author ships one deployable, as here.
+The web application itself (`Portfolio`) is one Next.js app in one git repo rather than a multi-package **monorepo** (while infrastructure and CDC analytics sit in their own sibling repos `portfolio-infra` and `portfolio-data` so cloud state and Docker lab stacks never slow down content builds). A monorepo is a single repository that holds several packages or services (a web app, an API, a shared UI library) with shared tooling. It lives in git and the build system and has no presence in the browser. Teams in a monorepo share types and review across packages in one place. Many separate repos mean separate release trains, and one repo with labelled packages keeps those surfaces in sync. Picture one shared binder with tabbed sections instead of separate folders scattered across teams. A monorepo makes sense when several app surfaces must deploy in lockstep, and a single web app repo makes sense when one author ships one deployable, as here.
 
 We could have used Rails or Nuxt and still taught the lessons. We use Next and Fumadocs because this repo already lives there, and the job is to publish lessons and keep one deployable. Rewriting the classroom in Go would not serve that job.
 

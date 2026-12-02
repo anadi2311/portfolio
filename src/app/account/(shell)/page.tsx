@@ -61,7 +61,7 @@ export default async function AccountPage() {
           <p className="text-sm text-ink-2">
             You are listed in{" "}
             <code className="font-mono text-xs">ADMIN_EMAILS</code>. That flag
-            is for the site owner only — not a CMS. Registered accounts right
+            is for the site owner only, not a CMS. Registered accounts right
             now: <strong>{userCount}</strong>.
           </p>
         </section>

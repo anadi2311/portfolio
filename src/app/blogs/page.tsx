@@ -47,11 +47,15 @@ export default function BlogsPage() {
       </ol>
 
       <p className="max-w-[34rem] text-sm leading-6 text-ink-2">
-        First build diary still planned: Blender → WebGL → Three.js (see{" "}
+        First build diary in progress: Blender → WebGL → Three.js (see{" "}
         <Link href="/learn/engineering/frontend" className="text-link text-ink">
           Frontend
         </Link>{" "}
-        cost bands). These three stubs ship when we pull them from LATER.
+        cost bands). All 27 product and engineering lessons are already live in{" "}
+        <Link href="/learn" className="text-link text-ink">
+          Learn
+        </Link>
+        .
       </p>
     </main>
   );

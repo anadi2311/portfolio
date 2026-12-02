@@ -350,7 +350,7 @@ export function AuthTlsVsAppDiagram() {
     <SwimlaneFigure
       title="TLS vs application auth"
       alt="Two stacked boxes: TLS encrypts the wire; application AuthN and AuthZ decide who may act"
-      caption="TLS seals the envelope; AuthN/AuthZ decide who opens which drawer."
+      caption="TLS encrypts the connection; AuthN and AuthZ decide who may access each resource."
       viewBox="0 0 920 360"
     >
       <rect width="920" height="360" fill={PAPER} />

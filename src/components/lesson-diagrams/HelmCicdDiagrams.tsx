@@ -259,7 +259,7 @@ export function PromotePathDiagram() {
         Shared: one GKE · Split: namespace, Neon URL, secrets, hostname
       </text>
       <text x={460} y={390} textAnchor="middle" fill={INK} fontSize={13} fontFamily={DIAGRAM_FONT} opacity={0.8}>
-        Real DNS names come later; nip.io or LB IP is enough for classroom acceptance.
+        Verify on dev.anadi.space (or a test Load Balancer IP) before promoting to anadi.space.
       </text>
     </PaperFigure>
   );
@@ -271,7 +271,7 @@ export function HelmChartValuesDiagram() {
     <PaperFigure
       title="One chart, two values files"
       alt="Left: Helm chart templates. Middle: values-dev and values-prod. Right: namespaces learn-dev and learn-prod on one cluster."
-      caption="The chart is the recipe. Each values file fills the blanks for one install. Same templates, different namespace and image tag knobs."
+      caption="The chart is the recipe. Each values file fills the blanks for one install. Same templates, different namespace and image tag settings."
       viewBox="0 0 920 400"
     >
       <rect width="920" height="400" fill={PAPER} />

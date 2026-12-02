@@ -8,7 +8,7 @@ order: 6
 
 Jordan taps Clap at the bottom of a lesson, and a number on the screen goes up by one. Behind that tap, software is talking to software. An **API** (application programming interface) is the way one program asks another program for data or for an action, and the callers can be a mobile app, a partner's billing system, or another team's service. Jordan never sees the JSON the server sends back. Jordan feels the delay, the missing field, and the charge that ran twice.
 
-[Frontend](/learn/engineering/frontend) covered the first trip, where the browser downloads HTML, CSS, and JavaScript so a person can see a page. An API call is often a second trip after the page is already open. JavaScript on the page asks the server for data or asks it to save something, and the server answers with structured text, usually **JSON** (JavaScript Object Notation, labelled text such as `{ "count": 3 }`), instead of a whole new HTML document.
+[Frontend](/learn/engineering/frontend) covered the first trip, where the browser downloads HTML, CSS, and JavaScript so a person can see a page. An API call is often a second trip after the page is already open. JavaScript on the page asks the server for data or asks it to save something, and the server answers with structured text, most often **JSON** (JavaScript Object Notation, labelled text such as `{ "count": 3 }`), instead of a whole new HTML document.
 
 ```text
 First trip (open the lesson)
@@ -22,13 +22,13 @@ Second trip (tap Clap)
 
 This page also doubles as a specimen. Scroll to **Did this lesson land?** (or open the [API docs](/api-docs)) and you will find a real clap and view API, backed by a Postgres ledger and a Redis count cache with rate limits. You will use it when you practice the Network tab.
 
-Open **Optional details** for traces and payloads. For auth and TLS, see [auth and identity](/learn/engineering/auth-identity). For schemas, see [data and databases](/learn/engineering/data-and-databases). Cluster gateways belong to the platform and Kubernetes lessons.
+Open **Optional details** for traces and payloads. For auth and TLS, see [auth and identity](/learn/engineering/auth-identity). For schemas, see [data and databases](/learn/engineering/data-and-databases). Cluster Ingress and edge protection live in [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) and [CDN, DNS, and the edge](/learn/engineering/cdn-edge).
 
 ## The contract
 
 Picture a restaurant. The menu lists dishes that the diner and the kitchen both understand, and the waiter carries the order in and the plate out. If the kitchen renames "lesson clap" to `reactV3` overnight, regulars can no longer order, because the menu was the product.
 
-An API is that menu plus the waiter's rules: what you may ask for, what comes back, what an error looks like, and how long you wait. The words on the menu are **HTTP**, the web's request and response rules, which say every call has a method (GET to read, POST to create), a path, headers, and a body. The plate that comes back is usually JSON, text a person can read in a log.
+An API is that menu plus the waiter's rules: what you may ask for, what comes back, what an error looks like, and how long you wait. The words on the menu are **HTTP**, the web's request and response rules, which say every call has a method (GET to read, POST to create), a path, headers, and a body. The plate that comes back is most often JSON, text a person can read in a log.
 
 The kitchen can change recipes. It cannot change published dish names without telling diners, serving both names for a while, and announcing a date when the old name stops working. That process is **versioning** and **deprecation**, the reverse launch that [system design](/learn/engineering/system-design) already named.
 
@@ -248,7 +248,7 @@ Moving clap and the other `/api` jobs into Nest adds real work. In a design revi
 4. Contract ownership: OpenAPI, a file that lists every path, method, and schema, becomes the handshake between UI and API. Contract tests gate merges so that a Nest rename does not break the Clap button.
 5. Local dev: you run Next and Nest (or Compose) side by side, and the docs must list both ports.
 
-Finally, ask which force would make the team extract Nest this quarter, and which of those five costs the team takes on from day one.
+Before you split, ask which force would make the team extract Nest this quarter, and which of those five costs the team takes on from day one.
 
 ### What stays the same either way
 
@@ -348,7 +348,7 @@ A mobile app that treats every non-200 as "try again" will retry a bad email for
 | 409 | Conflict (duplicate write is a common cause) |
 | 429 | Rate limit; slow down |
 | 500 | Server failed; caller may retry with care |
-| 503 | Unavailable for now; retry later |
+| 503 | Service unavailable; retry later |
 
 Keep 200 for success. If you return 200 with `{ "error": "nope" }`, callers and uptime checks count the call as a success while the user sees a failure, and the dashboard shows nothing wrong.
 
@@ -391,7 +391,7 @@ GET /lessons?limit=20&cursor=les_08 HTTP/1.1
 }
 ```
 
-When `has_more` is false, the client stops. It does not ask for `page=999` and hope.
+Once `has_more` is false, the client stops. It does not ask for `page=999` and hope.
 
 </TechDepth>
 
@@ -403,7 +403,7 @@ When `has_more` is false, the client stops. It does not ask for `page=999` and h
 
 | Header | Who sends it | What it means in plain language | Why a PM locks it |
 |---|---|---|---|
-| `Content-Type` | Usually the client on POST; the server on the response | Labels the body format. `application/json` means the payload is JSON text. | A wrong label makes the server reject valid JSON or parse it wrong, and QA sees a "mystery 400." |
+| `Content-Type` | The client on POST; the server on the response | Labels the body format. `application/json` means the payload is JSON text. | A wrong label makes the server reject valid JSON or parse it wrong, and QA sees a "mystery 400." |
 | `Idempotency-Key` | The client, on writes that must not run twice | A string the client picks once per logical action (for example one checkout attempt). The server stores "already handled this key" and returns the same outcome on retry. | Without it, network retries can double-charge or double-count. It is the same rule as the Stripe idempotency example above. |
 | `X-Request-Id` | The server on each response; sometimes echoed by the client | One id for this HTTP call, for example `req_8f2a`. Support searches the logs for that id and sees the status, duration, and errors for that one click. | If errors omit it, "it failed at 3pm" cannot be tied to one row in the logs. |
 | `traceparent` | Client and server when tracing is on | A standard trace id that links this request across many internal services (gateway → API → database). Engineers read it in Jaeger or a similar tool. The idea matches `X-Request-Id` but spans the whole chain. | Multi-service outages need one thread through the hops, so the PM asks for trace ids on critical routes. |
@@ -589,9 +589,9 @@ Retry-After: 42
 
 With `Retry-After: 42`, a well-behaved client waits 42 seconds. Without it, a stampede of retries can turn a soft limit into an outage. A header such as `X-RateLimit-Remaining: 0` tells the client the wallet is empty, and `Retry-After` tells it when to come back. Picture a "come back at 3:05" stamp on a closed ticket window.
 
-#### How eng usually counts the window
+#### How eng counts the window
 
-Engineers usually name three counting algorithms. You decide the product numbers, and engineering picks the counter.
+Engineers choose from three common counting algorithms. You decide the product numbers, and engineering picks the counter.
 
 | Algorithm | How it works | Product feel |
 |---|---|---|
@@ -705,7 +705,7 @@ On the clap routes, `Cache-Control` and `ETag` show up like this.
 | Mechanism | What it is | What changes |
 |---|---|---|
 | `max-age=30` | A `Cache-Control` directive: keep this copy for 30 seconds | Within 30 seconds, the browser or CDN may skip the origin. |
-| `stale-while-revalidate=60` | May serve a slightly stale copy while fetching a fresh one in the background | The user sees something fast while the origin refreshes in parallel. |
+| `stale-while-revalidate=60` | May serve a stale copy for up to 60 seconds while fetching a fresh one in the background | The user sees something fast while the origin refreshes in parallel. |
 | `no-store` / `private` | Never save, or browser-only | A shared edge must not keep cookie-scoped JSON. |
 | `ETag` + `If-None-Match` | The fingerprint handshake from the headers section | The origin can answer **304** with no body when the count is unchanged. |
 
@@ -805,12 +805,12 @@ An **SLA** (service level agreement) is the contractual cousin that you sell to 
 | Term | What it is | Easy to confuse with |
 |---|---|---|
 | SLI | The measurement itself | A promise to a customer, which it is not. |
-| SLO | Your internal target on that measurement | A legal penalty, which it does not automatically carry. |
+| SLO | Your internal target on that measurement | A legal penalty, which it does not carry on its own. |
 | SLA | The external contract tied to that target | The only reason to watch the route, which it is not. |
 
-With an SLO, you know when to page. Without one, each blip turns into a debate.
+With an SLO, you know when to page. Without one, each brief spike turns into a debate.
 
-A green `/healthz` while the checkout SLI burns is a false calm. Page when the error budget (the amount of failure the SLO allows) burns fast, and skip the page for a single blip.
+A green `/healthz` while the checkout SLI burns is a false calm. Page when the error budget (the amount of failure the SLO allows) burns fast, and skip the page for one brief slowdown.
 
 Picture the speedometer (SLI), the speed limit you accept (SLO), and the ticket you owe if you sold that limit (SLA).
 
@@ -916,7 +916,7 @@ Four styles cover almost every review. Hold one job fixed: record a lesson clap,
 
 ### REST
 
-For instance, take a partner whose intern has to debug a failed clap POST on Friday night. With readable HTTP resources and JSON, the intern pastes the body into Slack and sees `created` and `count`. Without a readable wire, the incident waits for an engineer with a protobuf decoder. The readable style is **REST** (Representational State Transfer), which models the product as resources over HTTP, usually with JSON. The browser, `curl`, and every log tool can show the conversation. The cost is chatty round trips and payloads that include fields a mobile client ignores.
+For instance, take a partner whose intern has to debug a failed clap POST on Friday night. With readable HTTP resources and JSON, the intern pastes the body into Slack and sees `created` and `count`. Without a readable wire, the incident waits for an engineer with a protobuf decoder. The readable style is **REST** (Representational State Transfer), which models the product as resources over HTTP, most often with JSON. The browser, `curl`, and every log tool can show the conversation. The cost is chatty round trips and payloads that include fields a mobile client ignores.
 
 <ProductDecisions>
 
@@ -933,7 +933,7 @@ For instance, take a partner whose intern has to debug a failed clap POST on Fri
 
 For instance, take two internal services that exchange reaction events thousands of times a second on a shared network. JSON and text logs waste CPU and bandwidth, and a typo in a field name only shows up at runtime.
 
-Those services use a **remote procedure call (RPC)**, a pattern where one machine asks another machine to run a named function, such as `RecordReaction(slug, visitorId)`, and gets a typed result back. A partner with a script usually wants a public URL menu (REST). RPC fits when both ends share generated stubs on a private network.
+Those services use a **remote procedure call (RPC)**, a pattern where one machine asks another machine to run a named function, such as `RecordReaction(slug, visitorId)`, and gets a typed result back. A partner with a script often wants a public URL menu (REST). RPC fits when both ends share generated stubs on a private network.
 
 | Place | What happens |
 |---|---|
@@ -943,7 +943,7 @@ Those services use a **remote procedure call (RPC)**, a pattern where one machin
 
 Both sides agree on the function name and the argument types before runtime, so a renamed field can fail at build time instead of on Friday night in production.
 
-REST exposes resources over HTTP that a person can paste into Slack. RPC exposes procedures that usually need generated stubs to call. Picture calling a coworker on a private hotline with a shared script, in place of ordering off a public menu.
+REST exposes resources over HTTP that a person can paste into Slack. RPC exposes procedures that need generated stubs to call. Picture calling a coworker on a private hotline with a shared script, in place of ordering off a public menu.
 
 **gRPC** is Google's common RPC system, and it runs on HTTP/2. It is one implementation of the RPC idea and belongs in the same category as any other way of calling another service.
 
@@ -982,7 +982,7 @@ gRPC status codes live beside the method, and they do not appear as HTTP 404 or 
 
 For instance, take a mobile lesson list that only needs `id` and `title`, while a REST `GET /lessons` returns the full body, the author bio, and related links. On a slow radio, that overfetch burns battery and adds latency.
 
-**GraphQL** is a query style where the client names which fields it wants in one round trip, using one endpoint that serves many shapes. REST typically ships a fixed resource shape per URL, and GraphQL lets the client pick the fields.
+**GraphQL** is a query style where the client names which fields it wants in one round trip, using one endpoint that serves many shapes. REST ships a fixed resource shape per URL, and GraphQL lets the client pick the fields.
 
 | Place | What happens |
 |---|---|
@@ -992,7 +992,7 @@ For instance, take a mobile lesson list that only needs `id` and `title`, while 
 
 The phone downloads only the fields it asked for. In exchange, you take on a graph you must protect, and HTTP caching by URL gets harder than it is with REST.
 
-REST usually returns a fixed shape per path, and GraphQL lets each screen ask for a custom slice. Picture ordering à la carte instead of getting every set menu on the table.
+REST returns a fixed shape per path, and GraphQL lets each screen ask for a custom slice. Picture ordering à la carte instead of getting every set menu on the table.
 
 Watch for the **N+1** trap. One query loads a list of twenty lessons, and then the server fires one more database query per row for related data, which adds twenty extra trips. Without cost limits, one nested query can take the site down. The PM owns the query cost limits, and engineering owns the dataloaders (helpers that batch those per-row lookups) and the timeouts.
 
@@ -1000,7 +1000,7 @@ Watch for the **N+1** trap. One query loads a list of twenty lessons, and then t
 
 <ProductDecision title="GraphQL">
 
-- **Used in:** many clients and one backend, especially mobile plus web.
+- **Used in:** many clients and one backend, such as mobile plus web.
 - **Prefer GraphQL when:** overfetching is a real latency or battery problem, and you can staff query cost limits.
 - **Avoid GraphQL when:** you have one web client, simple resources, or no one to police expensive queries.
 
@@ -1086,13 +1086,13 @@ Clearing cookies makes the server see a new visitor, so another clap can count. 
 
 Next comes one clap per visitor, which is idempotency as product craft. Take a reader who double-clicks Clap, or whose browser retries after a flaky network. If the server did not store `(visitor id, lesson slug)`, each POST would bump the count and the metric would lie. The handler inserts into the Postgres `lesson_reaction` table. A first row is new, so the handler invalidates the Redis count cache and returns **201** plus `created: true`. A later insert hits the unique key, leaves the count unchanged, and returns **200** plus `created: false`. Checkout often uses **409** for "already exists," and a clap uses **200** so the UI can show "already clapped" without treating the call as an error.
 
-Try a first clap, then a second with the same cookie jar:
+Try a first clap against the live site (or swap `https://anadi.space` for `http://localhost:3000` if you cloned the repo and started `npm run dev`), then a second with the same cookie jar:
 
 ```bash
 rm -f /tmp/ap_cookies
 
 curl -sS -D - -c /tmp/ap_cookies -b /tmp/ap_cookies \
-  -X POST 'http://localhost:3000/api/lessons/engineering/apis/reactions'
+  -X POST 'https://anadi.space/api/lessons/engineering/apis/reactions'
 ```
 
 The first success has a shape you should recognize in Network:
@@ -1116,8 +1116,8 @@ Now repeat the request with the same jar:
 
 ```bash
 curl -sS -D - -c /tmp/ap_cookies -b /tmp/ap_cookies \
-  -X POST 'http://localhost:3000/api/lessons/engineering/apis/reactions'
-# expect 200, created:false, same count, new request_id, usually no new Set-Cookie
+  -X POST 'https://anadi.space/api/lessons/engineering/apis/reactions'
+# expect 200, created:false, same count, new request_id, no new Set-Cookie
 ```
 
 Read the response like a Network row. A `201` means the count went up. A `created: false` is UI state and not a failure. The `X-Request-Id` and `request_id` are what support pastes into the logs. The `Cache-Control: no-store` on the POST keeps writes out of browser and CDN caches.
@@ -1138,12 +1138,12 @@ Cache-Control: no-store
 
 Clients should wait for `Retry-After` and then back off. Success responses also return the limit headers, so a calm UI can show the remaining budget. The live code is in `src/lib/api/rate-limit.ts`.
 
-To see a 429 locally, run the loop below, which may take about 31 quick calls:
+To see a 429 response, run the loop below against a local dev server (`http://localhost:3000`) or against `https://anadi.space` (about 31 quick calls trigger the window):
 
 ```bash
 for i in $(seq 1 35); do
   code=$(curl -sS -o /tmp/rl.json -w "%{http_code}" -c /tmp/ap_rl -b /tmp/ap_rl \
-    -X POST 'http://localhost:3000/api/lessons/engineering/apis/reactions')
+    -X POST 'https://anadi.space/api/lessons/engineering/apis/reactions')
   echo "$i $code $(cat /tmp/rl.json)"
 done
 ```
@@ -1152,13 +1152,13 @@ The cache split between public count and private "me" comes next. For instance, 
 
 ```bash
 # Public: no cookie required; short shared cache
-curl -sS -D - 'http://localhost:3000/api/lessons/engineering/apis/reactions'
+curl -sS -D - 'https://anadi.space/api/lessons/engineering/apis/reactions'
 # Cache-Control: public, max-age=30, stale-while-revalidate=60
 # ETag: "4"  → later If-None-Match: "4" may return 304
 
 # Private: same cookie jar as your POSTs; never on a shared CDN
 curl -sS -D - -c /tmp/ap_cookies -b /tmp/ap_cookies \
-  'http://localhost:3000/api/lessons/engineering/apis/reactions/me'
+  'https://anadi.space/api/lessons/engineering/apis/reactions/me'
 # Cache-Control: private, no-store
 # { "reacted": true, … }
 ```
@@ -1254,6 +1254,6 @@ As a stretch, put Caddy or a Next rewrite in front so that the browser calls `/a
 | Browser Network panel | Chrome, [Network features reference](https://developer.chrome.com/docs/devtools/network/reference) | Timing, filters, copy as cURL. |
 | SLOs for routes | [System design](/learn/engineering/system-design) | SLI / SLO / SLA and rate limits at system scope. |
 | Who may call | [Auth and identity](/learn/engineering/auth-identity) | Tokens, TLS, identity. |
-| Automated test layers | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Unit, integration, E2E in the pipeline (when that lesson ships). |
+| Automated test layers | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Unit, integration, and Playwright E2E checks in GitHub Actions. |
 
 Previous: [Frontend](/learn/engineering/frontend). Next: [Auth and identity](/learn/engineering/auth-identity).

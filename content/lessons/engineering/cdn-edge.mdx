@@ -277,7 +277,7 @@ Moving your origin between GKE and a PaaS host like Vercel or Railway still take
 
 This lab turns your raw GKE Load Balancer IPs from [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) into branded, HTTPS-protected URLs (`https://anadi.space` and `https://dev.anadi.space`) backed by Cloudflare DNS, Full (Strict) TLS, verified CDN caching headers, and a basic WAF rule. Because `portfolio-lab` stays asleep (`enable_gke = false`) in `portfolio-infra/terraform/envs/platform/ci.auto.tfvars` between labs to save credits, Stage 1 wakes the cluster first and Stage 7 puts it back to sleep (or switches DNS to a low-cost PaaS host) once your proof is captured.
 
-Work through these seven stages in order, verifying each output before moving to the next stage.
+Work through these seven stages in order, verifying each output before moving to the next stage. You can run all public `dig` and `curl -I https://anadi.space/...` verification commands right now from any terminal; to execute the Cloudflare, GKE, and Terraform configuration changes yourself, fork `portfolio-infra` and use your own domain and free-tier Cloudflare and GCP accounts.
 
 ### Stage 1: Wake GKE and check origins
 

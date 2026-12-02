@@ -302,7 +302,7 @@ export function VpcPublicPrivateDiagram() {
 export function DevProdNamespaceDiagram() {
   return (
     <PaperFigure
-      title="Dev and prod as separate drawers"
+      title="Dev and prod as separate namespaces"
       alt="One cluster with dev and prod namespaces each holding Portfolio Deployment secrets and hostname"
       caption="Same image SHA can roll to dev first; prod keeps its own secrets and hostname."
       viewBox="0 0 920 340"
@@ -312,10 +312,10 @@ export function DevProdNamespaceDiagram() {
       <text x={60} y={80} fill={INK} fontSize={16} fontFamily={DIAGRAM_FONT}>
         Cluster
       </text>
-      <Box x={80} y={110} w={340} h={150} label="namespace: dev" sub="dev.portfolio.app · dev secrets" highlight />
-      <Box x={500} y={110} w={340} h={150} label="namespace: prod" sub="portfolio.app · prod secrets" />
+      <Box x={80} y={110} w={340} h={150} label="namespace: dev" sub="dev.anadi.space · dev secrets" highlight />
+      <Box x={500} y={110} w={340} h={150} label="namespace: prod" sub="anadi.space · prod secrets" />
       <text x={460} y={320} textAnchor="middle" fill={INK} fontSize={14} fontFamily={DIAGRAM_FONT}>
-        Blast radius stays in one drawer. Promote the image tag after acceptance.
+        Blast radius stays in one namespace. Promote the image tag after acceptance.
       </text>
     </PaperFigure>
   );

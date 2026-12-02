@@ -41,9 +41,9 @@ Slow or wrong code reaches the business through the screen a customer is standin
 |---|---|---|
 | Checkout or paywall | The payment page takes too long, fails, or charges twice. | More buyers abandon the purchase, so conversion and revenue fall. Duplicate charges also create refunds and damage trust. |
 | Search, feed, or lesson page | Results take too long, feel irrelevant, or fail to load. | New users take longer to reach value, which weakens activation. Returning users lose trust and visit less often, which hurts retention. |
-| Admin dashboard | Filters take seconds to respond or reports show incorrect numbers. | Teams cannot finish routine work efficiently. Customers may reduce usage, refuse to buy more seats, or leave for a faster product. |
+| Admin dashboard | Filters take seconds to respond or reports show incorrect numbers. | Teams slow down on routine work. Customers may reduce usage, refuse to buy more seats, or leave for a faster product. |
 | Background work, such as exports or emails | The product accepts the request, but the file or email arrives late or never arrives. | Support tickets increase. If sales promised "export within one hour" in a customer contract, late deliveries also break that promise and can trigger credits. That contract is a **service-level agreement**, or **SLA**. |
-| Work the system repeats continuously | Servers repeatedly recalculate results or read more data than the feature needs. | The cloud provider charges for that unnecessary computing work, which raises operating cost and shrinks profit margin. |
+| Work the system repeats around the clock | Servers recalculate results over and over or read more data than the feature needs. | The cloud provider charges for that unnecessary computing work, which raises operating cost and shrinks profit margin. |
 
 <Key>Algorithm choice is a product trade-off:</Key> you can ship a correct slow path now, or spend engineering time on a fast path that protects conversion and cost. You name the outcome and how much time you will spend, and engineering picks the structure.
 
@@ -54,7 +54,7 @@ Five factors sit behind every "which approach" argument:
 - Latency is how long the user waits to see value.
 - Throughput is how much work the system handles each second.
 - Cost is processor time, memory, database reads, and data sent over the network.
-- Freshness is whether the answer must be current or can be slightly out of date.
+- Freshness is whether the answer must be current or can be a little out of date.
 - Risk is how long the approach takes to build, operate, and debug.
 
 For instance, take Spotify search. The catalog kept growing, and checking every track title worked in a demo but became too slow for a real catalog. Search is a path into listening, so when it slows down, fewer users reach a song and start playing it. Engineers added an **index**, a separate lookup structure that finds matching tracks without checking the entire catalog, then ranked those matches so the most useful results appeared first.
@@ -88,13 +88,13 @@ The export button shows the same curve once you have the name. At small `n`, an 
 
 <TechDepth>
 
-Worst, average, and amortized cost are three different ways to describe the same operation. A hash map lookup is O(1) on average and O(n) in an unusually bad worst case. **Amortized cost** spreads an occasional expensive operation across many cheap ones. Appending to a dynamic array is O(1) amortized because most appends are cheap, while an occasional resize copies everything. Engineers ask which cost a feature can tolerate. A payment request with a strict completion deadline cares about the worst case, and a nightly job may only need the average.
+Worst, average, and amortized cost are three different ways to describe the same operation. A hash map lookup is O(1) on average and O(n) in a rare worst case. **Amortized cost** spreads an occasional expensive operation across many cheap ones. Appending to a dynamic array is O(1) amortized because most appends are cheap, while an occasional resize copies everything. Engineers ask which cost a feature can tolerate. A payment request with a strict completion deadline cares about the worst case, and a nightly job may only need the average.
 
 Log n feels like magic because binary search throws away half the remaining data at each step. A million sorted items resolve in about twenty steps, and that is the reason indexed lookup beats scanning.
 
 Constants still exist. An O(n²) approach with a tiny constant can beat O(n log n) at small `n`, which is why engineers measure instead of arguing. Big-O compares growth, not milliseconds.
 
-Watch for the nested loop. Users times users, or orders times line items, is O(n²) hiding in readable code. Coding agents produce these happily because the test data is small (see [engineering with AI](/learn/engineering/engineering-with-ai)).
+Watch for the nested loop. Users times users, or orders times line items, is O(n²) hiding in readable code. Coding agents produce these without warning because the test data is small (see [engineering with AI](/learn/engineering/engineering-with-ai)).
 
 </TechDepth>
 
@@ -102,7 +102,7 @@ A better brief names `n` today, `n` in twelve months, and what breaks first at 1
 
 ## The structures
 
-A data structure organizes data so that some operations are cheap and others are expensive. Picking one means picking which operations your feature performs constantly.
+A data structure organizes data so that some operations are cheap and others are expensive. Picking one means picking which operations your feature runs most often.
 
 Computer science uses "data structure" as an umbrella term, and two ideas sit underneath it.
 
@@ -133,7 +133,7 @@ Imagine a row of numbered lockers. If you know your item is in locker 4,000, you
 - Reading by position is direct. If the program already knows the index, it jumps to that item, and reading index 4,000 takes the same number of steps as reading index 4. Big-O calls both O(1), or constant time.
 - Finding by value can be slow. If the program knows only a value, such as the title `"Data structures and algorithms"`, it may need to inspect each item until one matches. In the worst case it checks all `n` items, so the work is O(n).
 - Inserting in the middle means moving other items. To keep order intact, adding a new item at index 2 requires moving the old item at index 2 to index 3, the old item at index 3 to index 4, and so on, so more items move as the array grows.
-- Adding at the end is usually cheap. A **dynamic array** can grow when it fills up. Most additions at the end are cheap, and occasionally the program creates a larger block of memory and copies the existing items into it.
+- Adding at the end is cheap in most cases. A **dynamic array** can grow when it fills up. Most additions at the end are cheap, and once in a while the program creates a larger block of memory and copies the existing items into it.
 
 <TechDepth>
 
@@ -169,7 +169,7 @@ Arrays fit product features where order matters:
 - a user's recent searches, newest first
 - one page of search results
 
-**Pagination** means dividing a long result set into smaller pages, such as 20 products at a time. The array usually holds the items for the current page, but the database should still find those 20 rows efficiently before the application places them in the array.
+**Pagination** means dividing a long result set into smaller pages, such as 20 products at a time. The array holds the items for the current page, and the database should still find those 20 rows fast before the application places them in the array.
 
 That split prevents a common performance problem. An array holds values inside the application process, while a database is a separate store the application queries. Suppose the application loads 100,000 customer records into an array and checks them one by one on every page request. It then repeats an O(n) scan for every visitor. A database index, explained later, lets the database locate the required rows first, and the application uses an array only for the small ordered result it needs to display.
 
@@ -179,7 +179,7 @@ That split prevents a common performance problem. An array holds values inside t
 
 - **Used in:** ordered lesson lists, shopping-cart lines, image carousels, recent searches, and one page of search results.
 - **Prefer an array when:** order matters, the feature often reads an item by position, and most additions happen at the end.
-- **Avoid an array when:** the feature constantly inserts items near the beginning, removes items from the middle, or searches a large collection by value without a separate lookup.
+- **Avoid an array when:** the feature often inserts items near the beginning, removes items from the middle, or searches a large collection by value without a separate lookup.
 
 </ProductDecision>
 </ProductDecisions>
@@ -188,7 +188,7 @@ That split prevents a common performance problem. An array holds values inside t
 
 Picture letter tiles in a row. You can read the tile at a numbered position, compare two rows, remove spaces from either end, or search one row for a smaller sequence of tiles. A **string** is an ordered sequence of characters that gives a program those operations for text: letters, numbers, spaces, punctuation, or symbols. `"Anadi"` is a string containing five characters. Because those characters sit in order, many string operations use the same techniques as arrays.
 
-Four operations come up constantly:
+Four operations come up most often:
 
 - Counting calculates how many characters or words the string contains.
 - Searching finds a smaller sequence, called a **substring**, inside the larger string. For example, `"data"` is a substring of `"database"`.
@@ -212,7 +212,7 @@ The product consequence is concrete. Missing normalization can create duplicate 
 
 <TechDepth>
 
-A visible character can use more than one byte. Unicode is the standard computers use to represent writing systems and symbols. Some visible characters, including many emoji, use multiple underlying code units. Code that assumes one visible character equals one byte can cut text incorrectly or miscount a username.
+A visible character can use more than one byte. Unicode is the standard computers use to represent writing systems and symbols. Some visible characters, including many emoji, use multiple underlying code units. Code that assumes one visible character equals one byte can corrupt text or miscount a username.
 
 Those questions are product rules before they are string algorithms. Should search ignore capital letters? Are accents significant? Should `"résumé"` match `"resume"`? Can a user include emoji in a display name?
 
@@ -252,15 +252,15 @@ Start with `Edit A → Edit B → Edit C`. To insert `Edit X` after `Edit B`, po
 
 A design tool's undo history shows the benefit. Each edit can point to the edit before and after it. Undo moves one link backward and redo moves one link forward, and the tool does not need to shift every later edit when it adds a new action.
 
-Arrays often still read faster on real hardware because their items usually occupy one continuous block of memory. A linked list scatters nodes around memory, so the processor has to follow each pointer. Better Big-O for insertion does not guarantee a faster feature if the product mostly reads the list.
+Arrays often still read faster on real hardware because their items sit in one continuous block of memory. A linked list scatters nodes around memory, so the processor has to follow each pointer. Better Big-O for insertion does not guarantee a faster feature if the product spends most of its time reading the list.
 
 <ProductDecisions>
 
 <ProductDecision title="Linked list">
 
 - **Used in:** undo and redo history, browser navigation internals, music playlists that support frequent reordering, and the recency order inside an LRU cache.
-- **Prefer a linked list when:** the program already holds the node to change and frequently inserts or removes nearby items without needing numbered access.
-- **Avoid a linked list when:** the feature often asks for "item 4,000," scans the full collection, or benefits from compact memory. An array is usually simpler and faster for ordinary product lists.
+- **Prefer a linked list when:** the program already holds the node to change and often inserts or removes nearby items without needing numbered access.
+- **Avoid a linked list when:** the feature often asks for "item 4,000," scans the full collection, or benefits from compact memory. An array is simpler and faster for most ordinary product lists.
 
 </ProductDecision>
 </ProductDecisions>
@@ -277,7 +277,7 @@ Position 1 → Banana
 Position 2 → Mango
 ```
 
-If the program asks for position `2`, it goes directly to Mango. If it asks for Banana without knowing the position, it may need to check Apple first and Banana second.
+If the program asks for position `2`, it jumps straight to Mango. If it asks for Banana without knowing the position, it may need to check Apple first and Banana second.
 
 A hash map is a cabinet of labelled drawers:
 
@@ -287,7 +287,7 @@ A hash map is a cabinet of labelled drawers:
 "mango"  → ₹80
 ```
 
-Each label is called a **key**, and the information stored under that label is the **value**. Asking for the key `"banana"` takes the program directly to the value `₹40`, without checking Apple and Mango first.
+Each label is called a **key**, and the information stored under that label is the **value**. Asking for the key `"banana"` takes the program straight to the value `₹40`, without checking Apple and Mango first.
 
 Now connect that model to a product feature, customer-profile lookup. An array could store profiles in order:
 
@@ -307,9 +307,9 @@ A hash map stores each profile under its customer ID:
 "user-7814" → Rahul's profile
 ```
 
-The application asks for `"user-9281"` and goes directly to Anadi's profile. A **hash map** therefore stores key-to-value pairs for fast lookup by a known key.
+The application asks for `"user-9281"` and jumps straight to Anadi's profile. A **hash map** therefore stores key-to-value pairs for fast lookup by a known key.
 
-The word "directly" hides the important mechanism. The map never scans its keys to discover where `"user-9281"` sits. Instead, a **hash function** runs the same calculation on that key during storage and during lookup:
+That direct jump hides the important mechanism. The map never scans its keys to discover where `"user-9281"` sits. Instead, a **hash function** runs the same calculation on that key during storage and during lookup:
 
 ```text
 hash("user-9281") → bucket 5
@@ -363,7 +363,7 @@ The product stake is response time and correctness. A keyed lookup keeps a profi
 <ProductDecision title="Hash map">
 
 - **Used in:** user ID to profile lookup, session storage, feature flags, shopping-cart items keyed by product ID, event counts, deduplication, and permission checks.
-- **Prefer a hash map when:** the feature knows a unique key and needs to retrieve or update the matching value quickly.
+- **Prefer a hash map when:** the feature knows a unique key and needs to retrieve or update the matching value fast.
 - **Prefer a hash set when:** the feature only needs to answer "has this appeared?" or enforce uniqueness.
 - **Avoid either one when:** customers need values in sorted order, need range queries such as dates between Monday and Friday, or do not have a stable key.
 
@@ -374,7 +374,7 @@ The product stake is response time and correctness. A keyed lookup keeps a profi
 
 Collisions explain the words "on average." Two different keys can produce the same bucket number, and that event is a **collision**. The map resolves collisions by keeping several entries in a bucket or checking nearby buckets. A healthy map has few entries to check in each bucket, so lookup stays O(1) on average. If all `n` keys collide, lookup falls to O(n) in the worst case.
 
-As buckets fill, collisions become more frequent. The map eventually creates more buckets and redistributes its entries, a process called **rehashing**. Most lookups stay cheap, but a resize can make one operation take longer than usual.
+As buckets fill, collisions become more frequent. Once load climbs, the map creates more buckets and redistributes its entries, a process called **rehashing**. Most lookups stay cheap, but a resize can make one operation take longer than usual.
 
 Maps cannot keep order. "Give me items 50 to 60 sorted by title" wants a sorted structure or an ordered index, not a hash map. That is why databases offer both hash indexes and tree indexes.
 
@@ -422,7 +422,7 @@ Stacks also support undo history, closing nested dialogs in reverse order, and r
 
 <ProductDecision title="Stack">
 
-- **Used in:** browser Back, undo, nested modal dismissal, spreadsheet formula evaluation, and checking whether brackets or HTML tags close correctly.
+- **Used in:** browser Back, undo, nested modal dismissal, spreadsheet formula evaluation, and checking whether brackets or HTML tags close in matching order.
 - **Prefer a stack when:** the most recent unfinished action must complete or reverse first.
 - **Avoid a stack when:** work must be processed in arrival order, by urgency, or by an arbitrary ID. Those requirements point to a queue, priority queue, or map.
 
@@ -431,13 +431,13 @@ Stacks also support undo history, closing nested dialogs in reverse order, and r
 
 <TechDepth>
 
-A **monotonic stack** keeps its values consistently increasing or decreasing. If a new value violates that order, the algorithm removes values until the order returns. That pattern answers questions such as "which later day first had a higher price?" in one pass instead of comparing every day with every later day.
+A **monotonic stack** keeps its values sorted in one direction, either increasing or decreasing. If a new value violates that order, the algorithm removes values until the order returns. That pattern answers questions such as "which later day first had a higher price?" in one pass instead of comparing every day with every later day.
 
 </TechDepth>
 
 ### Queue and deque
 
-A **queue** accepts new items at the back and removes old items from the front, so the first item in is the first item out. Customers waiting at a checkout form a queue. Customers join the back of the line, and the cashier serves the person at the front. A new arrival does not normally move ahead of someone who has already waited.
+A **queue** accepts new items at the back and removes old items from the front, so the first item in is the first item out. Customers waiting at a checkout form a queue. Customers join the back of the line, and the cashier serves the person at the front. A new arrival does not move ahead of someone who has already waited.
 
 In software, a queue is one waiting line that workers drain in arrival order. A **heap** (covered later) surfaces the highest-priority item instead of the oldest. A pub-sub bulletin board lets many readers each react to one fact, while a queue hands each job to one worker.
 
@@ -450,7 +450,7 @@ Take a large account export that can run for several minutes. If the customer ha
 3. A **worker**, a program that processes queued jobs, takes the oldest job.
 4. The product emails a download link when the file is ready.
 
-The customer gets immediate confirmation while the server does the expensive work separately. Think of taking a deli ticket, waiting while the kitchen cooks, and getting a text when your order is ready. The same pattern handles emails, notifications, video processing, and print jobs.
+The customer gets immediate confirmation while the server runs the expensive work in the background. Think of taking a deli ticket, waiting while the kitchen cooks, and getting a text when your order is ready. The same pattern handles emails, notifications, video processing, and print jobs.
 
 A **deque**, pronounced "deck," is a double-ended queue that adds and removes items at either end. One use is a **sliding window**, a moving group such as "events from the last five minutes." As time moves forward, new events enter one end and expired events leave the other.
 
@@ -495,7 +495,7 @@ Backpressure occurs when customers or services add work faster than workers comp
 
 The right response depends on the product promise:
 
-- A rate limit temporarily rejects or slows new requests.
+- A rate limit rejects or slows new requests for a short window.
 - Batching processes several similar jobs together to reduce repeated work.
 - Setting expectations shows the customer's position in line or promises an email instead of an immediate result.
 - Adding workers pays for more computing capacity so the queue drains faster.
@@ -504,7 +504,7 @@ The right response depends on the product promise:
 
 ### Heap and priority queue
 
-A **priority queue** returns the most important item next instead of the oldest item. A **heap** is the tree-shaped data structure commonly used to implement that rule. It keeps only enough order to identify the highest- or lowest-priority item, and it does not fully sort everything.
+A **priority queue** returns the most important item next instead of the oldest item. A **heap** is the tree-shaped data structure most teams use to implement that rule. It keeps only enough order to identify the highest- or lowest-priority item, without sorting the whole collection.
 
 A hospital triage desk does not always treat the person who arrived first. Staff identify the patient with the most urgent need and treat that patient next. A heap keeps the next highest-priority item available without arranging every waiting item into a complete order.
 
@@ -559,7 +559,7 @@ Suppose ticket priorities are stored as `[90, 70, 50]`. Adding priority `80` fir
 <ProductDecision title="Heap">
 
 - **Used in:** urgent-ticket routing, scheduled notifications, top-ten leaderboards, trending content, delivery dispatch, and selecting the next task by deadline.
-- **Prefer a heap when:** the product repeatedly needs the highest-, lowest-, earliest-, or latest-priority item but does not need every item fully sorted.
+- **Prefer a heap when:** the product keeps asking for the highest-, lowest-, earliest-, or latest-priority item without needing the whole set sorted.
 - **Avoid a heap when:** customers need arbitrary lookup by ID, the entire list in exact order, or frequent searches for items that are not at the top.
 
 </ProductDecision>
@@ -575,7 +575,7 @@ A course is a familiar example: it has sections, each section has lessons, and e
 
 A **binary tree** allows each node to have at most two children. Picture looking up a name in a phone book that always sits open to the middle page. Each step tells you whether the name is earlier or later, so you discard half the remaining pages. A **binary search tree**, or **BST**, encodes that rule in a tree by sending values smaller than the current node to the left and larger values to the right. In a balanced tree, that rule discards half of the remaining tree at each step, so lookup, insertion, and deletion are O(log n).
 
-A badly shaped tree can become a long chain, which makes those operations O(n). A **balanced tree**, such as an AVL or red-black tree, moves nodes after updates to keep its height under control.
+A lopsided tree can become a long chain, which makes those operations O(n). A **balanced tree**, such as an AVL or red-black tree, moves nodes after updates to keep its height under control.
 
 The shape creates product constraints:
 
@@ -596,8 +596,8 @@ The shape creates product constraints:
 
 - **Used in:** course outlines, file folders, product categories, threaded comments, organisation charts, menus, and sorted database indexes.
 - **Prefer a general tree when:** each item has one clear parent and the feature needs to preserve or walk that hierarchy.
-- **Prefer a balanced search tree when:** values must stay sorted while the application frequently adds, removes, and searches them.
-- **Avoid a tree when:** an item can have several parents, relationships form loops, or the feature mainly needs direct lookup by key. Those cases point to a graph or hash map.
+- **Prefer a balanced search tree when:** values must stay sorted while the application often adds, removes, and searches them.
+- **Avoid a tree when:** an item can have several parents, relationships form loops, or the feature needs direct lookup by key. Those cases point to a graph or hash map.
 
 </ProductDecision>
 </ProductDecisions>
@@ -692,7 +692,7 @@ If Maya belongs to `Design` and `Design` can open `Roadmap`, the map can hold `M
 
 <TechDepth>
 
-An **adjacency matrix** stores a table containing every possible pair. It uses more memory than an adjacency list but answers "are these two nodes connected?" directly. A social network usually uses adjacency lists because every member connects to a tiny fraction of all members.
+An **adjacency matrix** stores a table containing every possible pair. It uses more memory than an adjacency list but answers "are these two nodes connected?" in one lookup. A social network tends to use adjacency lists because every member connects to a tiny fraction of all members.
 
 </TechDepth>
 
@@ -705,7 +705,7 @@ An **adjacency matrix** stores a table containing every possible pair. It uses m
 
 People at an event receive coloured wristbands showing their group. Finding a person's group means checking the wristband colour. Combining the blue and green groups means giving them one shared group identity instead of comparing every blue person with every green person.
 
-Identity resolution shows why grouping matters. A customer signs up with a personal email, later uses a work email, and then buys through an Apple private relay address, which forwards messages without revealing the customer's main address. Rules may conclude that all three accounts represent one person. Union-find merges those records into one group without repeatedly comparing every account with every other account.
+Identity resolution shows why grouping matters. A customer signs up with a personal email, later uses a work email, and then buys through an Apple private relay address, which forwards messages without revealing the customer's main address. Rules may conclude that all three accounts represent one person. Union-find merges those records into one group without comparing every account with every other account over and over.
 
 <TechDepth>
 
@@ -736,7 +736,7 @@ The same structure groups devices, joins computer-network connections, and detec
 <ProductDecision title="Union-find">
 
 - **Used in:** merging duplicate customer identities, grouping devices that belong together, connecting computers into networks, clustering records, and checking whether two items already share a group.
-- **Prefer union-find when:** the application repeatedly merges groups and asks whether two items belong to the same connected group.
+- **Prefer union-find when:** the application merges groups over time and asks whether two items belong to the same connected group.
 - **Avoid union-find when:** the feature must list the path between items, remove arbitrary relationships, explain why two records were grouped, or store rich relationship details. A graph with explicit edges is more suitable.
 
 </ProductDecision>
@@ -744,14 +744,14 @@ The same structure groups devices, joins computer-network connections, and detec
 
 ### Bloom filter
 
-Imagine a quick screening card with several boxes. Each known item marks a few boxes. If a new item needs a box that remains unmarked, it is definitely absent. If all its boxes are marked, the marks may belong to that item or may overlap with marks from other items, so the answer is only "probably present."
+Imagine a quick screening card with several boxes. Each known item marks a few boxes. If a new item needs a box that remains unmarked, it is "definitely absent." If all its boxes are marked, the marks may belong to that item or may overlap with marks from other items, so the answer is only "probably present."
 
 A **Bloom filter** is a memory-efficient structure that answers that limited membership question. It gives one of two answers:
 
-- Definitely absent means the item has not appeared.
-- Probably present means the item may have appeared, so the application performs a slower, exact check.
+- "Definitely absent" means the item has not appeared.
+- "Probably present" means the item may have appeared, so the application performs a slower, exact check.
 
-The second answer can be wrong. A **false positive** occurs when the filter reports "probably present" for an item that is absent. It never produces a false negative for an item added correctly.
+The second answer can be wrong. A **false positive** occurs when the filter reports "probably present" for an item that is absent. It never produces a false negative for an item added without error.
 
 A browser safety check shows how this works. The browser checks a web address against a Bloom filter of known dangerous sites. A "definitely absent" answer avoids a network request. A "probably present" answer triggers an exact server check before the browser shows a warning. The customer gets faster browsing, and the second check keeps the probabilistic result from making the final security decision.
 
@@ -761,9 +761,9 @@ Bloom filters also help databases skip files that cannot contain a requested key
 
 <ProductDecision title="Bloom filter">
 
-- **Used in:** browser checks for dangerous web addresses, database file lookup, large-scale deduplication checks, and avoiding expensive requests for records that are certainly absent.
+- **Used in:** browser checks for dangerous web addresses, database file lookup, large-scale deduplication checks, and avoiding expensive requests for records known to be absent.
 - **Prefer a Bloom filter when:** a fast "definitely absent" answer can skip expensive work and the application can verify every "probably present" answer elsewhere.
-- **Avoid a Bloom filter when:** a false positive could directly block a payment, deny access, delete data, or produce a final customer-visible decision. Use an exact set or database lookup for those decisions.
+- **Avoid a Bloom filter when:** a false positive could block a payment, deny access, delete data, or produce a final customer-visible decision. Use an exact set or database lookup for those decisions.
 
 </ProductDecision>
 </ProductDecisions>
@@ -772,7 +772,7 @@ Bloom filters also help databases skip files that cannot contain a requested key
 
 A **cache** is a temporary copy of data that lets the application reuse it instead of repeating slower work such as a database read, a network download, or a heavy computation. The slower store remains the source of truth. A cache has limited room, so it needs an **eviction policy**, a rule for deciding which copy to remove.
 
-**LRU** means least recently used. An LRU cache removes the item nobody has requested for the longest time. It usually combines two structures: a hash map that finds a cached value quickly, and a doubly linked list that records usage order.
+**LRU** means least recently used. An LRU cache removes the item nobody has requested for the longest time. It combines two structures: a hash map that finds a cached value in O(1), and a doubly linked list that records usage order.
 
 Caches live at several layers, and each layer does a different job:
 
@@ -781,9 +781,9 @@ Caches live at several layers, and each layer does a different job:
 - A browser or content delivery network (CDN) keeps copies of HTTP responses, which is a different job from keeping product state in Redis.
 - The database or origin server stays the durable source when the cache misses.
 
-A small desk can hold only five documents while a filing cabinet holds hundreds. You keep recently used documents on the desk. If a sixth document arrives, you return the document untouched for the longest time to the cabinet. The desk is the cache, and the filing cabinet remains the original source.
+A small desk can hold only five documents while a filing cabinet holds hundreds. You keep your most recent documents on the desk. If a sixth document arrives, you return the document untouched for the longest time to the cabinet. The desk is the cache, and the filing cabinet remains the original source.
 
-Without a cache, every gallery swipe re-downloads the same image. With an LRU image cache, recently viewed images stay ready, and an image nobody has opened for a long time leaves the desk. Returning to the previous product feels instant, while opening an old product downloads its image again. Caching a balance or permission decision with no refresh rule is risky, because a stale hit can show the wrong charge or the wrong access.
+Without a cache, every gallery swipe re-downloads the same image. With an LRU image cache, the most recent images stay ready, and an image nobody has opened for a long time leaves the desk. Returning to the previous product feels instant, while opening an old product downloads its image again. Caching a balance or permission decision with no refresh rule is risky, because a stale hit can show the wrong charge or the wrong access.
 
 The product trade-off has three parts:
 
@@ -795,8 +795,8 @@ The product trade-off has three parts:
 
 <ProductDecision title="LRU cache">
 
-- **Used in:** mobile image caches, recently viewed product data, browser resources, database query results, and signed-in session data.
-- **Prefer an LRU cache when:** recent use predicts near-future use, repeated computation or download is expensive, and a missed lookup can safely fall back to the original source.
+- **Used in:** mobile image caches, recent product views, browser resources, database query results, and signed-in session data.
+- **Prefer an LRU cache when:** recent use predicts near-future use, repeated computation or download is expensive, and a missed lookup can fall back to the original source without harm.
 - **Avoid an LRU cache when:** every item must remain available, stale data could cause a wrong charge or permission decision, or usage recency does not predict what customers will request next.
 
 </ProductDecision>
@@ -808,13 +808,13 @@ Use this table after the explanations above. "Known" means the program already h
 
 | Structure | Fast operation | Expensive operation | Choose it when |
 |---|---|---|---|
-| Array | Read a known position in O(1); append usually costs O(1). | Finding a value or changing the middle costs O(n) because the program scans or shifts items. | The feature needs ordered items and usually reads by position. |
+| Array | Read a known position in O(1); append costs O(1) amortized. | Finding a value or changing the middle costs O(n) because the program scans or shifts items. | The feature needs ordered items and reads by position. |
 | Linked list | Insert or delete in O(1) after reaching the correct node. | Reaching an arbitrary position costs O(n) because each link must be followed. | The feature changes known positions more often than it jumps to numbered positions. |
-| Hash map or set | Find, add, or remove a key in O(1) on average. | Finding by an unkeyed value still costs O(n), and maintaining sorted order is not supported. | The feature repeatedly asks "give me this ID" or "have we seen this value?" |
+| Hash map or set | Find, add, or remove a key in O(1) on average. | Finding by an unkeyed value still costs O(n), and maintaining sorted order is not supported. | The feature keeps asking "give me this ID" or "have we seen this value?" |
 | Balanced binary search tree | Find, insert, or delete a sorted key in O(log n). | It carries rebalancing and pointer overhead that a simple array does not need. | The feature needs both fast updates and results kept in sorted order. |
-| Heap | Read the highest- or lowest-priority item in O(1); add or remove it in O(log n). | Finding an arbitrary item costs O(n), and the rest of the structure is not fully sorted. | The feature needs the next best item or the top few items. |
+| Heap | Read the highest- or lowest-priority item in O(1); add or remove it in O(log n). | Finding an arbitrary item costs O(n), and the rest of the structure stays unsorted. | The feature needs the next best item or the top few items. |
 | Trie | Find a word or prefix in time proportional to the word's length. | It can consume substantial memory because characters become nodes and links. | The feature searches by prefix, such as autocomplete. |
-| Union-find | Check or merge groups in near-constant time. | It does not list relationships or support arbitrary group deletion well. | The feature repeatedly asks whether two records belong to the same group. |
+| Union-find | Check or merge groups in near-constant time. | It does not list relationships or support arbitrary group deletion well. | The feature keeps asking whether two records belong to the same group. |
 
 ## Pattern map: match the requirement to a tool
 
@@ -828,7 +828,7 @@ The first group covers moving through ordered data.
 
 | Pattern and requirement | Worked product example | Product consequence |
 |---|---|---|
-| [Two pointers](#two-pointers): merge two sorted contact lists and identify duplicates. | Point to the first email in each list. Matching emails are duplicates. Otherwise, move only the pointer on the alphabetically earlier email. | The importer reads each list once instead of comparing every uploaded contact with every customer. |
+| [Two pointers](#two-pointers): merge two sorted contact lists and identify duplicates. | Point to the first email in each list. Matching emails are duplicates. Otherwise, move only the pointer on the earlier email in A-to-Z order. | The importer reads each list once instead of comparing every uploaded contact with every customer. |
 | [Sliding window](#sliding-window): lock an account after three failed logins within five minutes. | Add each new failure to the current five-minute range and remove failures that have become older than five minutes. | The application updates one small range instead of recounting the customer's full login history after each attempt. |
 | [Prefix sums](#prefix-sums): answer many spending questions between two dates. | Convert daily spend `[£4, £7, £2]` into cumulative totals `[£4, £11, £13]`. Day two through day three equals `£13 - £4 = £9`. | The dashboard calculates totals once, then answers each date-range request with one subtraction. |
 | [Intervals](#intervals): confirm a room booking without creating an overlap. | Represent each booking with start and end times. A new 10:30 to 11:30 booking overlaps the existing 10:00 to 11:00 booking. | The product rejects the conflict before confirmation and can calculate how many rooms are needed at the same time. |
@@ -839,7 +839,7 @@ The second group covers ordering, selecting, and remembering.
 |---|---|---|
 | [Sorting](#sorting): rank or arrange the complete collection. | Order lessons by a defined popularity score or products by price. | Customers receive a stable order, while the team chooses how fresh that order must be. |
 | [Binary search](#binary-search): find the largest upload between 1 MB and 100 MB that finishes within two seconds. | Test 50 MB: too slow. Test 25 MB: acceptable. Continue with 37, 31, 34, and 35 MB. The boundary is 34 MB because it passes and 35 MB fails. | The team finds the limit in about seven tests instead of testing 100 sizes. This requires larger uploads to remain at least as slow as smaller ones under comparable conditions. |
-| [Heap or priority queue](#heap-and-priority-queue): show the ten products with the highest recommendation scores. | An Amazon-style page scores thousands of candidates. A ten-item heap replaces its lowest-scoring item whenever a better product appears. | The product selects ten recommendations without fully sorting every candidate. Separate ranking logic must still calculate each score. |
+| [Heap or priority queue](#heap-and-priority-queue): show the ten products with the highest recommendation scores. | An Amazon-style page scores thousands of candidates. A ten-item heap replaces its lowest-scoring item whenever a better product appears. | The product selects ten recommendations without sorting every candidate. Separate ranking logic must still calculate each score. |
 | [Hashing](#hash-map-and-hash-set): process each payment event once when network retries occur. | Store each processed event ID in a hash set. Hash the next ID to its bucket and check whether it already exists. | Duplicate detection stays O(1) on average instead of scanning the event history, preventing repeated charges or counts. |
 | [Greedy choice](#greedy-selection): fit the largest number of non-overlapping appointments into one room. | Sort by finishing time. Choose the appointment that ends first, then the next one that starts after it. | Each choice leaves room for later appointments. Engineers still need proof that the local rule produces the best final schedule. |
 
@@ -847,7 +847,7 @@ The third group covers exploring combinations.
 
 | Pattern and requirement | Worked product example | Product consequence |
 |---|---|---|
-| [Recursion](#recursion): total the size of a folder that contains more folders to unknown depth. | Add the files directly inside the folder, then apply the same instruction to each child folder and add its result. | The code follows the hierarchy without knowing its depth in advance, though deep nesting can exhaust the call stack. |
+| [Recursion](#recursion): total the size of a folder that contains more folders to unknown depth. | Add the files inside the folder, then apply the same instruction to each child folder and add its result. | The code follows the hierarchy without knowing its depth in advance, though deep nesting can exhaust the call stack. |
 | [Backtracking](#backtracking): create a valid staff schedule under availability, hour, and overlap rules. | Assign one shift at a time. If Priya receives overlapping shifts, abandon that partial schedule and return to the previous choice. | Early rejection removes impossible branches, though large schedules can still create too many combinations for an instant answer. |
 | [Dynamic programming](#memoization-and-dynamic-programming): find the most valuable discount bundle under a fixed budget. | Several bundle paths ask the same smaller question: "What is the best remaining discount with £10?" Store that answer and reuse it. | Checkout avoids recalculating repeated combinations and finds the best permitted result with predictable work. |
 
@@ -868,7 +868,7 @@ The fifth group covers working with text and flags.
 | [Direct string matching](#direct-string-matching): find a short exact phrase in a small text. | Try the protected name at each possible starting character and stop on a complete match. | The implementation stays easy to verify when the text volume is small. |
 | [Knuth-Morris-Pratt](#knuth-morris-pratt): scan large text for one exact pattern without restarting after each partial match. | Store how much of the protected name still matches after a mismatch. | The scanner reads the text in O(n) time after building the pattern's fallback table. |
 | [Rolling hash](#rolling-hash): compare many fixed-length text windows. | Update a numeric fingerprint as the window moves, then verify characters when fingerprints match. | The scanner avoids rebuilding each window comparison while verification protects against collisions. |
-| [Bit manipulation](#bit-manipulation): store stable yes-or-no permissions compactly. | Four binary positions represent read, edit, share, and delete. `1` enables a permission, and `0` disables it. | The system stores several flags in little space. Named fields remain easier to debug when permissions change often. |
+| [Bit manipulation](#bit-manipulation): store stable yes-or-no permissions in compact bits. | Four binary positions represent read, edit, share, and delete. `1` enables a permission, and `0` disables it. | The system stores several flags in little space. Named fields remain easier to debug when permissions change often. |
 
 <FeatureToAlgorithmDiagram />
 
@@ -955,7 +955,7 @@ Products use two pointers in three common ways:
 <ProductDecision title="Two pointers">
 
 - **Prefer two pointers when:** the data is already sorted, or sorting it once supports enough later work to justify the cost.
-- **Avoid two pointers when:** the data has no useful order and a comparison does not tell you which items can be discarded. A hash set may answer a one-off duplicate check more directly.
+- **Avoid two pointers when:** the data has no useful order and a comparison does not tell you which items can be discarded. A hash set fits a one-off duplicate check with less code.
 
 </ProductDecision>
 </ProductDecisions>
@@ -1040,7 +1040,7 @@ Daily spend `[£4, £7, £2]` creates `[£0, £4, £11, £13]`. Day two through 
 
 - **Used in:** spend reports, cumulative usage, inventory movement, and analytics over date ranges.
 - **Prefer prefix sums when:** values stay stable while the product asks many total-between-two-points questions.
-- **Avoid prefix sums when:** values change constantly, because one early change may require updating every later cumulative total.
+- **Avoid prefix sums when:** values change often, because one early change may require updating every later cumulative total.
 
 </ProductDecision>
 </ProductDecisions>
@@ -1104,7 +1104,7 @@ These algorithms decide what order the data should take, or which few items the 
 
 #### Sorting
 
-A **sorting algorithm** rearranges values into an order, such as newest first, lowest price first, or highest score first. A **comparison sort** decides order by comparing pairs of values. Efficient general-purpose comparison sorts usually cost O(n log n).
+A **sorting algorithm** rearranges values into an order, such as newest first, lowest price first, or highest score first. A **comparison sort** decides order by comparing pairs of values. Efficient general-purpose comparison sorts cost O(n log n).
 
 Arrange books on a shelf by title. Compare two books, place the earlier title first, and repeat until the shelf follows one order. The rule could instead use author, publication date, or height, and the chosen rule changes the result.
 
@@ -1156,9 +1156,9 @@ Take a Learn homepage showing the ten most popular lessons this week. Product fi
 | Approach | What it means | Suitable when | Product cost or risk |
 |---|---|---|---|
 | Sort on every page request | Recalculate the order whenever a customer opens the page. | The collection is small and customers need the newest answer. | Page latency and computing cost grow with both traffic and catalog size. |
-| Keep only the top K in a heap | Track the best `K` items, such as the top ten, without fully ordering the rest. | The interface displays only a small leaderboard. | The team must still define when scores refresh, because stale scores make "popular" feel false. |
+| Keep only the top K in a heap | Track the best `K` items, such as the top ten, without ordering the rest. | The interface displays only a small leaderboard. | The team must still define when scores refresh, because stale scores make "popular" feel false. |
 | Precompute the ranking | Calculate order on a schedule and store the result for reuse. | Hourly or nightly freshness meets the product promise. | Customers may not see a sudden trend until the next calculation. |
-| Maintain an ordered database index | Ask the database to keep values arranged by a chosen field as records change. | Many requests repeatedly need the same ordering or range. | Every write must also update the index, using storage and write capacity. |
+| Maintain an ordered database index | Ask the database to keep values arranged by a chosen field as records change. | Many requests ask for the same ordering or range. | Every write must also update the index, using storage and write capacity. |
 
 The product decision is how current the ranking must be, how many items appear, and how much infrastructure cost that surface deserves.
 
@@ -1166,7 +1166,7 @@ The product decision is how current the ranking must be, how many items appear, 
 
 **Binary search** finds a value in sorted data by comparing with the middle and discarding half of the remaining possibilities. It can also find a boundary inside an ordered range of possible answers.
 
-Finding a name in an unsorted pile of cards means checking cards one by one. Finding the same name in an alphabetized phone directory lets you open near the middle, and if the target comes later alphabetically, you can discard the entire first half.
+Finding a name in an unsorted pile of cards means checking cards one by one. Finding the same name in an alphabetized phone directory lets you open near the middle, and if the target comes later in A-to-Z order, you can discard the entire first half.
 
 <TechDepth>
 
@@ -1247,7 +1247,7 @@ A **greedy algorithm** chooses the best available option now and does not revisi
 
 At each step you pick the option that looks best, cross it off, and move on. That saves the work of comparing complete combinations, but an attractive choice now can block a better result later.
 
-A meeting scheduler is one case where the greedy choice works. Repeatedly choosing the meeting that finishes earliest leaves the most room for later meetings and maximizes the number that fit. The same strategy does not solve every pricing or resource problem.
+A meeting scheduler is one case where the greedy choice works. Picking the meeting that finishes earliest at each step leaves the most room for later meetings and maximizes the number that fit. The same strategy does not solve every pricing or resource problem.
 
 <TechDepth>
 
@@ -1284,7 +1284,7 @@ If an engineer says "greedy works here," ask them to explain why the local choic
 
 ### Exploring combinations
 
-The algorithms below build an answer out of smaller decisions. They matter when the product asks for the best combination or a valid one, and the number of possible combinations is too large to check exhaustively.
+The algorithms below build an answer out of smaller decisions. They matter when the product asks for the best combination or a valid one, and the number of possible combinations is too large to check one by one.
 
 #### Recursion
 
@@ -1292,7 +1292,7 @@ The algorithms below build an answer out of smaller decisions. They matter when 
 
 Open a box containing smaller boxes. To count every object, you use the same instruction on each box: count the loose objects, open every smaller box, and add its count. The instruction repeats until it reaches a box containing no more boxes.
 
-Calculating a folder's size is a recursive example. The calculation adds the folder's files plus the sizes of every child folder. The same procedure calculates each child, so the code follows the tree naturally.
+Calculating a folder's size is a recursive example. The calculation adds the folder's files plus the sizes of every child folder. The same procedure calculates each child, so the code mirrors the shape of the tree.
 
 <TechDepth>
 
@@ -1392,13 +1392,13 @@ Dynamic programming shows up in several well-known families:
 - Coin change constructs a target total from available denominations, and pricing bundles and discount combinations can have this shape.
 - Longest increasing subsequence finds the longest ordered improvement inside a sequence, and it can detect sustained growth hidden inside noisy measurements.
 
-The phrase "exponential without memoization" means repeated work grows so quickly that the feature needs a strict input limit or stored intermediate answers before it can ship safely.
+The phrase "exponential without memoization" means repeated work grows so fast that the feature needs a strict input limit or stored intermediate answers before it is safe to ship.
 
 <ProductDecisions>
 
 <ProductDecision title="Dynamic programming">
 
-- **Prefer dynamic programming when:** the feature asks for the best result and repeatedly encounters the same smaller questions.
+- **Prefer dynamic programming when:** the feature asks for the best result and hits the same smaller questions over and over.
 - **Avoid dynamic programming when:** smaller questions do not repeat or storing every intermediate answer would consume more memory than the outcome deserves.
 
 </ProductDecision>
@@ -1449,7 +1449,7 @@ Suppose Priya and Mateo can cover morning and afternoon, but one person cannot c
 
 </TechDepth>
 
-Backtracking powers seat assignment, valid coupon combinations, and configuration tools with interacting constraints. The number of combinations can still grow exponentially. Product can reduce that cost by limiting party size, limiting how many promotions may combine, or accepting a good-enough answer after a time limit.
+Backtracking powers seat assignment, valid coupon combinations, and configuration tools with interacting constraints. The number of combinations can still grow at an exponential rate. Product can reduce that cost by limiting party size, limiting how many promotions may combine, or accepting a good-enough answer after a time limit.
 
 <ProductDecisions>
 
@@ -1742,7 +1742,7 @@ Brand monitoring can use KMP or rolling hashes to scan millions of posts for exa
 
 #### Bit manipulation
 
-**Bit manipulation** works directly with binary digits, where each **bit** is `0` or `1`. A **bitmask** assigns a meaning to each position, such as read, edit, share, or delete permission, so several yes/no settings fit inside one number.
+**Bit manipulation** operates on individual binary digits, where each **bit** is `0` or `1`. A **bitmask** assigns a meaning to each position, such as read, edit, share, or delete permission, so several yes/no settings fit inside one number.
 
 Picture a row of light switches on a panel. Each switch represents one permission. Up means allowed (`1`) and down means denied (`0`), and reading the panel shows several yes/no settings at once.
 
@@ -1774,7 +1774,7 @@ Compact storage can help at large volume, but a bitmask is harder to inspect tha
 - **Use advanced string matching when:** the product scans large text collections for exact phrases and a character-by-character restart costs too much.
 - **Avoid it when:** the collection is small or customers expect matches by meaning, synonyms, or spelling similarity. A full-text or meaning-based search system addresses a different need.
 - **Prefer bitmasks when:** the set of yes/no flags is small, stable, and processed at high volume or across a hardware-facing interface.
-- **Avoid bitmasks when:** flags change frequently, non-engineers must inspect them, or readability matters more than saving a few bytes.
+- **Avoid bitmasks when:** flags change often, non-engineers must inspect them, or readability matters more than saving a few bytes.
 
 </ProductDecision>
 </ProductDecisions>
@@ -1791,11 +1791,11 @@ A **database** organizes persistent records and provides operations for reading 
 
 Consider a customer signing in with `anadi@example.com`. Without help, the database may inspect each customer row until it finds a match. That operation is a **full scan**, and its work grows with the number of customers.
 
-An **index** is a separate data structure the database keeps on disk (and often partly in memory) that maps searchable values to the records containing them. It works like the index at the back of a book, where you find the term first and then jump to the relevant page. The table still holds the full rows, and Redis is a different cache layer outside this structure.
+An **index** is a separate data structure the database keeps on disk (with hot pages in memory) that maps searchable values to the records containing them. It works like the index at the back of a book, where you find the term first and then jump to the relevant page. The table still holds the full rows, and Redis is a different cache layer outside this structure.
 
-Four parts divide the work. The table, also called primary storage, holds the full rows. The index maps an email to a row location, or keeps ordered keys for range queries. The query planner chooses between a scan and an index for each query. Application code asks for rows and usually does not build the index by hand.
+Four parts divide the work. The table, also called primary storage, holds the full rows. The index maps an email to a row location, or keeps ordered keys for range queries. The query planner chooses between a scan and an index for each query. Application code asks for rows and leaves index upkeep to the database.
 
-Without an index on email, login cost grows with every new customer. With an index, lookup follows the map and stays closer to O(log n) or better for exact keys. Indexing every column "just in case" backfires, because each write must update every index, so you pay in disk and write latency without helping a real path. The book index sits at the back, and the chapters remain the source.
+Without an index on email, login cost grows with every new customer. With an index, lookup follows the map and stays closer to O(log n) or better for exact keys. Indexing every column out of habit backfires, because each write must update every index, so you pay in disk and write latency without helping a real path. The book index sits at the back, and the chapters remain the source.
 
 Database indexing applies the same key-to-location idea as a hash map in memory, with a different home. Hash maps in your app also serve profiles, caches, counters, sessions, and duplicate detection. A database may choose a **hash index** for exact lookups such as `user_id = 123`, or a **B-tree index** when it also needs values in order or ranges such as accounts created between Monday and Friday.
 
@@ -1815,13 +1815,13 @@ The product question is which customer action needs this query to stay fast as r
 Martin Kleppmann's *Designing Data-Intensive Applications* explains four useful storage shapes:
 
 - The hash-index model maps one key to one slot for a direct lookup. That is fast for equality, but the keys do not by themselves support "every value between A and B" without another structure.
-- The LSM-tree model works like a mailroom that accepts new letters into a small sorted tray, periodically files that tray as one sorted bundle, then merges bundles during quieter periods.
+- The LSM-tree model works like a mailroom that accepts new letters into a small sorted tray, files that tray as one sorted bundle on a schedule, then merges bundles during quieter periods.
 - The B-tree model works like a filing cabinet with labelled guide cards. Each guide sends you to a smaller range of folders until you reach the page containing the requested key.
 - The column-storage model keeps all ages in one cabinet, all countries in another, and all purchase totals in a third, instead of keeping each person's complete form together. An analytics question reading only country and total avoids opening unrelated fields.
 
 | Storage structure | How it organizes data | Suitable product workload | Cost to remember |
 |---|---|---|---|
-| Hash index | Keep a map from each key to the location of its record on disk. | Exact lookups such as session ID to session, when the complete key map fits in memory. | It does not naturally support sorted ranges such as "orders between Monday and Friday." |
+| Hash index | Keep a map from each key to the location of its record on disk. | Exact lookups such as session ID to session, when the complete key map fits in memory. | It does not support sorted ranges such as "orders between Monday and Friday." |
 | Log-structured merge tree, or LSM tree | Accept writes in memory, save them into **Sorted String Tables**, or **SSTables**: files whose records are ordered by key, then merge those files later. | Write-heavy products such as event collection, logs, and measurements recorded over time. | Background merging, called **compaction**, consumes processor and disk capacity and can slow reads. |
 | B-tree | Store sorted keys in fixed-size disk blocks called **pages**, arranged as a balanced tree. | Mixed reading and writing, including queries for values between two boundaries, in many table-based relational databases. | Updating pages creates writes at different disk locations and needs recovery protection if the machine crashes. |
 | Column-oriented storage | Store values from the same column together instead of keeping each complete row together. | Analytics that scans a few fields across millions of events, such as total revenue by country. | Reconstructing one complete record can require reading from several column locations. |
@@ -1834,9 +1834,9 @@ LSM trees suit writes. The database first writes into a sorted in-memory structu
 
 B-trees suit ranges. Each page contains sorted keys and pointers to child pages. A query such as "orders between these two dates" navigates to the first matching page, then walks nearby pages in order. A **write-ahead log** records an intended change before modifying the B-tree, which lets the database recover if a crash interrupts the update.
 
-A primary index usually follows the record's main identity, such as customer ID. A secondary index supports another lookup, such as email or creation date. Each additional index makes selected reads faster while adding storage and write work.
+A primary index follows the record's main identity, such as customer ID. A secondary index supports another lookup, such as email or creation date. Each additional index makes selected reads faster while adding storage and write work.
 
-**Compression** stores repeated values using fewer bytes. Column stores compress well because adjacent values often share a type or repeat. That is one reason analytics systems can scan selected columns across billions of rows efficiently.
+**Compression** stores repeated values using fewer bytes. Column stores compress well because adjacent values often share a type or repeat. That is one reason analytics systems can scan selected columns across billions of rows at high speed.
 
 </TechDepth>
 
@@ -1850,7 +1850,7 @@ Lesson search shows why the promise matters. It could support exact titles, the 
 |---|---|---|---|
 | Linear scan | Check each title until a match appears. | The catalog contains only dozens of lessons. | Work grows with every item and repeats for every search. |
 | Binary search | Compare with the middle of a sorted list and discard half after each step. | Data is sorted and the customer expects an exact value. | It does not handle spelling mistakes or relevance ranking by itself. |
-| Database index | Maintain a separate lookup structure for a field such as a page identifier or email address. | The application repeatedly searches the same field. | The index consumes storage and adds work whenever records change. |
+| Database index | Maintain a separate lookup structure for a field such as a page identifier or email address. | The application searches the same field over and over. | The index consumes storage and adds work whenever records change. |
 | Full-text search | Build a word-to-document lookup, then rank matching documents. | Customers expect partial text, relevance, or language-aware matching. | The team must operate a larger search system and own its ranking rules. |
 
 Before choosing technology, state these five things:
@@ -1858,8 +1858,8 @@ Before choosing technology, state these five things:
 - how many items customers will search
 - whether spelling mistakes should still match
 - whether exact, prefix, or meaning-based results are required
-- how quickly new content must appear in results
-- whether search is central to activation or a rarely used convenience
+- how fast new content must appear in results
+- whether search is central to activation or an occasional convenience
 
 <TechDepth>
 
@@ -1890,12 +1890,12 @@ These are product decisions. Writing them into the specification stops an engine
 
 ### Cost, and what "good enough" means
 
-The fastest technical design is not automatically the best product decision. A small catalog may not justify a dedicated search system. "Good enough" means the simplest approach that meets the current customer promise and has a named threshold for replacement.
+The fastest technical design is not by default the best product decision. A small catalog may not justify a dedicated search system. "Good enough" means the simplest approach that meets the current customer promise and has a named threshold for replacement.
 
 | Choice | Customer experience | Operating cost | Delivery cost | Suitable stage |
 |---|---|---|---|---|
-| Scan every item on each request | Response time grows as the catalog grows. Customers eventually wait longer for the same action. | Repeated scans consume database and processor capacity on every request. | Engineers can build and understand it quickly. | Early product with small, bounded data and low traffic. |
-| Keep a temporary copy of popular results | Repeated requests return quickly, but customers may briefly see an older answer. | Memory costs money, and the team must decide when to refresh or remove stale copies. | Engineers must add cache updates, monitoring, and fallback behaviour. | Growing product with repeated reads of the same results. |
+| Scan every item on each request | Response time grows as the catalog grows. Customers wait longer for the same action as data accumulates. | Repeated scans consume database and processor capacity on every request. | Engineers can build and understand it fast. | Early product with small, bounded data and low traffic. |
+| Keep a temporary copy of popular results | Repeated requests return fast, though customers may see an older answer for a short window. | Memory costs money, and the team must decide when to refresh or remove stale copies. | Engineers must add cache updates, monitoring, and fallback behaviour. | Growing product with repeated reads of the same results. |
 | Operate a dedicated search or ranking service | Search can support spelling tolerance, relevance, and predictable speed at large scale. | The service has a fixed bill and needs monitoring even during quiet periods. | Engineers must copy record changes into the search service and own ranking quality. | Search is a central customer journey and simpler approaches miss its target. |
 
 A useful search brief makes each trade-off explicit:
@@ -1916,7 +1916,7 @@ A product brief for algorithmic work should answer seven questions:
 2. Name the outcome metric: the measurable behaviour that changes if the feature improves.
 3. Name the input size: what `n` represents, how large it is today, and how large it could become.
 4. Set the latency target: how long the action may take, stated as a percentile such as p95 rather than an average that hides slow requests.
-5. Set the freshness rule: whether the answer must reflect changes immediately, or can update hourly or nightly.
+5. Set the freshness rule: whether the answer must reflect changes right away, or can update hourly or nightly.
 6. Set the appetite: how many engineering days this outcome is worth before the team reduces scope.
 7. Name the fallback: what the customer sees if the faster or more accurate path is unavailable.
 
@@ -1927,9 +1927,9 @@ The Learn product provides a final example. It already uses several structures e
 | Feature | Structure or pattern | Why it fits | Product outcome |
 |---|---|---|---|
 | Lessons within a track | An ordered array keeps lesson one before lesson two. | The interface renders a short sequence and often moves to the next position. | A clear sequence helps a reader continue instead of deciding where to go next. |
-| Lesson page identified by its URL slug | A keyed lookup maps a **slug**, the short text identifying a page in its web address, such as `cs-fundamentals`, to one lesson. | The page URL already provides the key, so scanning all lessons would waste work. | The requested page resolves quickly and reliably. |
+| Lesson page identified by its URL slug | A keyed lookup maps a **slug**, the short text identifying a page in its web address, such as `cs-fundamentals`, to one lesson. | The page URL already provides the key, so scanning all lessons would waste work. | The requested page resolves with low, predictable latency. |
 | Sidebar table of contents | A tree represents headings and their nested subheadings. | Parent and child headings already form a hierarchy. | Readers can understand and move through a long lesson. |
-| Quiz answer check | A map connects each answer ID to its label and correctness. | The selected ID directly identifies the answer record. | Feedback appears immediately after selection. |
+| Quiz answer check | A map connects each answer ID to its label and correctness. | The selected ID maps straight to the answer record. | Feedback appears right after selection. |
 | Waitlist signup | A normalized email plus a uniqueness check behaves like a set. | Membership answers whether that address already exists. | The demand count does not include accidental duplicates. |
 | Future trending-lessons list | A heap can retain the lessons with the highest start counts. | The page needs only the top few lessons rather than a complete ranking. | Readers find popular material without recalculating every position. |
 | Future lesson search | An inverted index maps words to lessons containing them. | Readers search by terms rather than exact lesson IDs. | Search can move a reader from intent to a lesson start. |
@@ -1948,7 +1948,7 @@ Pick one feature in an app you use daily and write down five answers:
 4. Write the p95 bar, the freshness rule, and the appetite you would give eng.  
 5. Name one edge case you would put in the spec today.
 
-If you write code, build pattern recognition deliberately rather than solving problems at random:
+If you write code, build pattern recognition with a plan rather than solving problems at random:
 
 1. Choose one pattern from the requirement table.
 2. Solve four or five problems using that pattern.
@@ -1957,7 +1957,7 @@ If you write code, build pattern recognition deliberately rather than solving pr
 
 ## Check
 
-> For feature ___, `n` is about ___, and the structure underneath is probably ___. If we take the slow path, ___ moves. I would ask for ___ and accept ___ as good enough for this appetite.
+> For feature ___, `n` is about ___, and the likely structure underneath is ___. If we take the slow path, ___ moves. I would ask for ___ and accept ___ as good enough for this appetite.
 
 <InlineLessonQuiz slug="engineering/cs-fundamentals" />
 

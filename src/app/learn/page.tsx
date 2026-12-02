@@ -55,7 +55,7 @@ export default function LearnPage() {
           <span className="text-ink">Maya</span> is the engineer who ships the
           same specimen: she builds the image, tends the cluster, and confirms a
           fix on practice before readers get it. Support joins if a ticket needs
-          a request id. Those desks stay the same from lesson to lesson.
+          a request id. Those roles stay the same from lesson to lesson.
         </p>
         <div className="horizon mt-12" />
       </header>

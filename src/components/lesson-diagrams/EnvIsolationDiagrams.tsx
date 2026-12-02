@@ -317,17 +317,17 @@ export function EnvToolsConnectDiagram() {
         Promote: same image tag, new install
       </text>
       <text x={710} y={270} textAnchor="middle" fill={INK} fontSize={12} fontFamily={DIAGRAM_FONT} opacity={0.8}>
-        Hostnames: nip.io now, real DNS later
+        Hostnames: dev.anadi.space + anadi.space
       </text>
 
       <text x={460} y={350} textAnchor="middle" fill={INK} fontSize={15} fontFamily={DIAGRAM_FONT}>
         Terraform does not invent learn-dev and learn-prod.
       </text>
       <text x={460} y={380} textAnchor="middle" fill={INK} fontSize={15} fontFamily={DIAGRAM_FONT}>
-        Charts and CI own those drawers. Platform TF owns the floor under them.
+        Charts and CI own those namespaces. Platform TF owns the cluster underneath.
       </text>
       <text x={460} y={420} textAnchor="middle" fill={INK} fontSize={13} fontFamily={DIAGRAM_FONT} opacity={0.8}>
-        charts/portfolio-web stubs name the namespaces; full templates ship with Helm / CI.
+        charts/portfolio-web deploys isolated dev and prod releases through Helm and GitHub Actions.
       </text>
       <text x={460} y={450} textAnchor="middle" fill={INK} fontSize={13} fontFamily={DIAGRAM_FONT} opacity={0.8}>
         Hard wall (second GCP project) stays a teach topic until credits and need justify it.

@@ -1,136 +1,140 @@
 ---
 title: "Monitoring and observability"
-summary: "Logs, metrics, and errors for product work: why Loki, Prometheus, Grafana, and Sentry are different desks, how this specimen ships signals to Grafana Cloud, and how alerts differ from pretty charts."
+summary: "Logs, metrics, errors, and incident triage for live products: why Loki, Prometheus, Grafana, and Sentry are separate stores, how to read the four golden signals across four stack layers, how to fix the six most common production failures, and a live lab monitoring anadi.space on GKE."
 audience: Both
 status: published
 order: 15
 ---
 
-Jordan taps Clap and gets a spinner. Support asks whether that request failed. You, the author, want to know whether tech lessons are finishing. Those are three questions for three different desks, and teams that answer all of them from one spreadsheet end up with a green dashboard and a broken product in the same week.
+Jordan taps Clap on `https://anadi.space/learn/product/how-pm-begins` and gets a spinner. Support asks why that single click failed. Engineering asks whether the whole site is slowing down. You, the author, ask whether readers are finishing the tech lessons. Those are different questions for different tools, and teams that answer all of them from one dashboard end up with green charts and a broken product in the same week.
 
-[APIs](/learn/engineering/apis) already taught what to measure: the route, the status, the latency, and the request ids. Two short names show up in every operations review. A **service level indicator (SLI)** is the number you watch, for example the share of clap POSTs that return success in under 400 milliseconds. A **service level objective (SLO)** is the promise you write down for that number, for example that 99% of those POSTs meet the SLI over 30 days. This page covers where those signals live and how you chart them and page on them. Product starts and finishes stay in Postgres ([data and databases](/learn/engineering/data-and-databases)), and warehouse copies for year-long scans live under [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store). The YAML that tells a cluster what to scrape lives with the platform and infra repo.
+In [CDN, DNS, and the edge](/learn/engineering/cdn-edge), you put `anadi.space` live behind Cloudflare and Google Kubernetes Engine (GKE). Once real readers arrive around the clock, monitoring is how you see what is happening inside that running system, trace a failing request, and fix an outage before Support hears about it first.
 
-This page is also a specimen. Key Learn API routes emit structured JSON logs (for Loki), Prometheus metrics on `GET /api/metrics`, and optional Sentry errors when you set free-tier environment variables. Grafana Cloud plays the role for monitoring that Neon plays for Postgres: it hosts managed Loki, Prometheus, and the Grafana UI, so you do not run those servers on your laptop.
+<Key>Support pastes one request id into logs, engineering charts request rate, errors, and p95 latency in metrics, and a code crash needs a stack trace in Sentry. Postgres product events still answer whether tech lessons are finishing, and no operations chart can replace them.</Key>
 
-<Key>When Jordan's clap hangs, Support pastes one request id into logs, engineering charts the rate and latency over time, and an exception needs a stack trace. Whether tech lessons are finishing is still answered by Postgres product events, and the operations chart cannot answer it.</Key>
+## Four signals from one clap
 
-## Three desks, one clap
+Teams often dump every number into one tool and assume green charts mean the product is healthy.
 
-Engineering can put every number into one tool, and you own the question of who gets misled when the desks collapse into one.
+Picture a Monday morning review. You open Grafana and see that the **p95 latency** (the 95th percentile, meaning 95% of requests finish faster than that number) on the clap Application Programming Interface (API) is a fast 90 milliseconds. At the same time, the finish rate on tech lessons has gone flat. Both numbers are true, because one measures whether the server answered fast and the other measures whether readers completed the lesson. Meanwhile, Support is pasting Jordan's `X-Request-Id` into Loki to see why his single `POST` request failed. Add a fourth store for thrown code exceptions, and each question maps to one store:
 
-For instance, take a Monday morning. You open Grafana and see that the p95 latency on the clap API looks fine, which means 95% of requests finish faster than that number. The finish rate on tech lessons is flat. Those two facts do not contradict each other, because one belongs to operations health and the other to product activation. Support, meanwhile, is pasting an `X-Request-Id` into Loki to look at one failing POST. That makes three desks, and a fourth one holds the exceptions. The table below pairs each desk with its question and with the place this specimen stores the answer.
-
-| Desk | The question it answers | Where this specimen stores it |
+| Signal type | The question it answers | Where this specimen stores it |
 |---|---|---|
-| Product event | Did Jordan start or finish a lesson? | Postgres, in the `lesson_start` and `lesson_finish` events. |
-| Log | What happened on this one `request_id`? | JSON lines on stdout that go to Loki, hosted by Grafana Cloud when configured. |
-| Metric | How many requests came in, how many failed, and what is the p95 latency? | Prometheus in the app process, exposed at `/api/metrics` or pushed by remote write to Grafana. |
-| Error | Where did the exception get thrown? | Sentry, when `SENTRY_DSN` is set. |
+| Product event | Did Jordan start or finish a lesson? | Postgres, in the `lesson_start` and `lesson_finish` tables (and ClickHouse for long-range scans). |
+| Log | What happened on this single `request_id`? | Structured JavaScript Object Notation (JSON) lines printed to standard output (`stdout`) and pushed to Loki on Grafana Cloud. |
+| Metric | How many requests arrived, how many failed, and what is the p95 latency? | Prometheus counters and histograms in the Node.js process, exposed at `GET /api/metrics` or pushed by remote write to Grafana Cloud. |
+| Error | Where in the code did an unhandled exception throw, and in which release? | Sentry, when `SENTRY_DSN` (Data Source Name, the project ingest address) is configured. |
 
-One clap POST can feed all four desks, each with a different question:
+<ObservabilityFourDesksDiagram />
 
-```text
-One clap POST can feed four desks (different questions):
+Decide which store answers which review question before the meeting starts, because a green API chart says nothing about whether the product is working for readers. If Support pastes one `X-Request-Id`, they open Loki. If leadership asks whether finishes are rising, you open Postgres or ClickHouse.
 
-  Browser ──POST /api/.../reactions──► Next.js
-                              │
-              ┌───────────────┼───────────────┐
-              ▼               ▼               ▼
-         Postgres        JSON log line    Prometheus
-      (product event)      → Loki         counters
-                              │               │
-                              └───────┬───────┘
-                                      ▼
-                                   Grafana
-                              (charts + alerts)
-                                      +
-                                   Sentry
-                              (stack if it threw)
-```
+## Four tools for four jobs
 
-Decide which desk answers which review question before the meeting starts, because a green API chart says nothing about whether the wedge is working. If Support has one request id, which desk do they open? If someone asks whether finishes are rising, which desk answers?
-
-## The four tools
-
-Four products come up in nearly every design review, and each does a different job.
+Four monitoring tools show up in almost every engineering review, and each one holds a different kind of record.
 
 ### Prometheus
 
-**Prometheus** stores **metrics**, which are numbers over time. A counter records how many POSTs arrived, and a histogram sorts latencies into buckets so you can read off p95. Prometheus gets its data when something scrapes an HTTP endpoint (here `GET /api/metrics`) or when the app pushes by remote write. You then ask PromQL, its query language, a question such as "what was the error rate on clap in the last five minutes?" Prometheus keeps no record of any single `request_id`, so it cannot tell you what happened on one request.
+**Prometheus** stores **metrics**, which are numbers tracked over time. It uses a **counter** (a number that only climbs) to count total requests, and a **histogram** (a set of duration buckets) to calculate percentiles like p50 (the median) and p95.
+
+Data reaches Prometheus in one of two ways: an agent scrapes a Hypertext Transfer Protocol (HTTP) endpoint (`GET /api/metrics`), or your app pushes batches over the network by **remote write**. Once those numbers arrive, you query them with **PromQL** (Prometheus Query Language) to ask questions like "how many `5xx` server errors (HTTP status codes 500 through 599) hit `POST /api/highlights` in the last five minutes?" Because Prometheus stores aggregates rather than individual events, it cannot tell you what happened on Jordan's single `request_id`.
 
 ### Loki
 
-**Loki** stores **logs**, which are lines of text with labels. This app writes one JSON object per instrumented request, carrying `type: "api_request"`, the route, the status, the latency, and the request id. Grafana Cloud Loki (or a local agent) ingests those lines, and Support searches them by `request_id`. Logs grow with traffic, so keep each line structured and short.
+**Loki** stores **logs**, which are timestamped lines of text tagged with labels such as `app="portfolio"` and `level="error"`. Every instrumented API route on this site writes one structured JSON line containing the route, HTTP status, elapsed milliseconds, and `request_id`.
+
+Suppose Jordan reports a broken clap. Support pastes that `request_id` into Loki and sees the exact request in seconds. Log volume grows with every visitor, so keep each line concise and never print passwords, cookies, or personal emails into logs.
 
 ### Grafana
 
-**Grafana** is the chart and alert interface. It queries Prometheus and Loki, and later Sentry, Postgres, or ClickHouse, then draws panels and evaluates alert rules. Free Grafana Cloud is the classroom host. You get one login for Loki, Prometheus, and dashboards, much as Neon gives you one login for Postgres.
+**Grafana** is the screen where you read those stores and set alarms. It connects to Prometheus and Loki (and can also connect to Sentry, Postgres, or ClickHouse), draws dashboards, and evaluates alert rules.
+
+Grafana Cloud also runs **Synthetic Monitoring**, which pings `https://anadi.space/about` every minute from outside your cluster so you know if the site stops responding even when nobody is browsing. Its free tier hosts managed Loki, Prometheus, Synthetics, and dashboards under one login, much like Neon hosts Postgres so you do not have to run those servers yourself.
 
 ### Sentry
 
-**Sentry** stores **exceptions** along with stack traces and release tags. Suppose a clap handler throws on a null field. Engineering opens the stack and the release tag in Sentry, and a Loki line that only says status `500` does not show that frame. Wire Sentry in when you need that desk. Your SLOs and product events stay on Prometheus and your analytics path, because Sentry owns the exception desk.
+**Sentry** captures **code exceptions** along with the exact source-code stack trace, browser details, and the Git commit SHA (the short commit hash that identifies which release is running). Suppose a highlight route throws an error because a database column came back `null`. A Loki log line only tells you the route returned `500`, whereas Sentry points straight to the broken line of TypeScript and the commit that introduced it.
 
-| Tool | What it holds | The PM question it answers |
+Adding `NEXT_PUBLIC_SENTRY_DSN` also turns on lightweight frontend **Real User Monitoring (RUM)**, which records browser JavaScript crashes and real page-load speed on Jordan's actual phone or laptop.
+
+| Tool | What it holds | The question it answers |
 |---|---|---|
-| Prometheus | Time series such as requests per second, errors, and latency. | Is the clap path unhealthy this hour? |
-| Loki | Log lines. | What happened on this request id? |
-| Grafana | Dashboards and alert rules. | Can we see the promise and page someone when it breaks? |
-| Sentry | Exceptions. | Which stack broke, and in which release? |
+| Prometheus | Time series numbers (request rate, error percentage, latency percentiles). | Is the clap API unhealthy or slowing down over the last hour? |
+| Loki | Searchable structured log lines tagged by app and severity. | What happened on Jordan's exact `X-Request-Id`? |
+| Grafana | Dashboards, external synthetic uptime checks, and alert rules. | Can we see our uptime promise at a glance and page an owner when it breaks? |
+| Sentry | Code exceptions, stack traces, release tags, and browser RUM errors. | Which exact function crashed, on which browser, and in which commit SHA? |
 
-If the budget only covers two of these, which one would you refuse to buy first?
+## Four layers and four golden signals
+
+Those four tools tell you which store holds each signal. Knowing where along the request path a failure lives saves you from staring at twenty unrelated charts during an outage. When something breaks, walk your live stack from outside in across four layers:
+
+1. **Browser and Edge:** Cloudflare, Synthetic checks, and browser RUM sit here. You check whether Jordan's browser reached `https://anadi.space`, whether Transport Layer Security (TLS) returned a `525` handshake error, or whether Cloudflare's Web Application Firewall (WAF) blocked a burst with `429 Too Many Requests`.
+2. **App and API:** Your Next.js routes, Loki logs, Prometheus metrics, and Sentry exceptions sit here. You check whether `/api/highlights` and `/api/lessons/.../reactions` are returning `200`/`201` on time or spiking `5xx` errors and slow `p95` times.
+3. **Cluster and Infrastructure:** Your GKE Pods and nodes run here. You check whether the Next.js Pod is hitting its `500m` Central Processing Unit (CPU) cap (`500 millicores`, half of one CPU core), approaching its `512Mi` Random Access Memory (RAM) limit (`512 mebibytes`), or restarting in a loop.
+4. **Product:** Postgres and ClickHouse sit here. Even when the first three layers are 100% green, you still check whether readers are clapping, saving highlights, and finishing lessons.
+
+<IncidentTriageLayersDiagram />
+
+Across the first three layers, four metrics called the **Four Golden Signals** (from Google's Site Reliability Engineering book) catch almost every operational problem without crowding your dashboard:
+
+| Golden signal | Plain-English meaning | What you watch on this specimen | What a sudden change tells you |
+|---|---|---|---|
+| **Traffic (Rate)** | How many requests arrive per second or per minute. | Requests per second on `anadi.space` in Cloudflare and `rate(portfolio_http_requests_total[5m])` in Prometheus. | A sudden drop to zero signals broken Domain Name System (DNS), TLS, or Load Balancer routing. A sudden 10x spike signals either a viral link or a bot flood. |
+| **Errors** | Share of requests failing, split into client `4xx` (status codes 400 to 499, such as `401` unauthorized or `429` rate-limited) versus server `5xx`. | `status=~"5.."` versus `status=~"4.."` in Prometheus, plus `429` blocks in Cloudflare Security Events. | A `5xx` spike means your server or Neon database is failing. A `401` spike points to broken auth config, while a `429` spike means Cloudflare WAF or Upstash Redis rate limits are firing. |
+| **Latency (`p50`, `p95`, `p99`)** | How long requests take to finish, read as percentiles instead of averages. | `histogram_quantile(0.95, ...)` on `portfolio_http_request_duration_seconds`. | Averages hide pain: if 95 users wait 40ms and 5 users wait 4,000ms, the average looks fast at 238ms while 5% of readers wait on a spinner. Watching `p95` (slowest 5%) and `p99` (slowest 1%) exposes slow outlier requests right away. |
+| **Saturation** | How close your hardware or database connection limits are to full. | GKE Pod CPU (`500m` limit) and memory (`512Mi` limit) via `kubectl top pods`, plus Neon connection counts. | Memory climbing toward `512Mi` warns of an impending **Out of Memory Kill (`OOMKilled`)** crash before readers feel it. CPU maxed out at `500m` pushes latency up even when your code throws zero errors. |
+
+<Key>Averages hide broken experiences: pair request rate, error percentage, p95 latency, and Pod saturation on one screen so you spot real pain in ten seconds.</Key>
 
 ## Specimen: this site and Grafana Cloud
 
-The live path is small on purpose, and self-hosted scrapers can wait until the team has earned them.
+This application uses a lean monitoring pipeline so you can watch `learn-prod` on GKE without spending half your `e2-medium` node's memory running your own monitoring databases.
 
-1. A Learn API handler finishes its work. This covers clap, view, start, finish, highlight, and comment.
-2. The shared helper records the **latency** and the **status**, emits one **JSON log** line, and updates the **Prometheus** counters and histograms in process memory.
-3. `GET /api/metrics` exposes those metrics in Prometheus text format, with an optional bearer token, for local checks or a later Alloy scrape.
-4. With the Grafana Cloud Loki environment variables set, the helper **pushes** the log line to Loki.
-5. With the Grafana Cloud Prometheus remote_write variables set, the process **pushes** a debounced snapshot of the metrics. "Debounced" means it waits a few seconds and batches changes into one push. This works like the Loki push, with the connection going outbound from your laptop.
-6. With `SENTRY_DSN` set, unhandled server errors report to Sentry.
-7. You open Grafana Cloud Explore and chart the routes.
+Every time a Learn API handler finishes (clap, view, start, finish, highlight, or comment), one shared helper records elapsed latency and HTTP status, prints a JSON log line to `stdout`, and updates the in-memory Prometheus counter and histogram. From there, the app exposes `GET /api/metrics` for local checks or an in-cluster scrape, and pushes logs and debounced metric batches (waiting a few seconds to combine updates into one outbound HTTPS request) to Grafana Cloud whenever those environment variables are set. Unhandled server errors report to Sentry when `SENTRY_DSN` is present.
 
-The environment variable names live in `.env.template`: `GRAFANA_WRITE_TOKEN` and `GRAFANA_READ_TOKEN`, the Loki and Prometheus URLs with their instance ids, `SENTRY_DSN`, and `METRICS_BEARER_TOKEN`. The pattern matches Neon and Upstash, with secrets staying on the server and out of the browser bundle. Production injects them from Secret Manager into the pod environment, as described in the [data lesson](/learn/engineering/data-and-databases) and the later platform lessons.
+All observability settings live in `Portfolio/.env.template` (your Grafana Cloud write token, Loki and Prometheus endpoints, optional Sentry DSN, and optional `METRICS_BEARER_TOKEN`). As with `DATABASE_URL` and `AUTH_SECRET`, production injects them from Google Secret Manager (GSM) through External Secrets Operator (ESO) into your Kubernetes Secret (`portfolio-web-env`) so tokens never enter Git or Docker images.
 
-This classroom stops at the habit: emit logs and metrics from the app, push them to Grafana Cloud, and page on a named rule. Scraping every Google Kubernetes Engine (GKE) pod with ServiceMonitor YAML, wiring Alertmanager Helm values, and frontend real-user monitoring belong to the infra and platform lessons, once the habit is clear.
+Because the Grafana push is best-effort (`src/lib/observability/loki.ts`), missing or expired Loki credentials never break Jordan's clap. Product events (`lesson_start` and `lesson_finish`) stay in Postgres, so finish rate comes from Structured Query Language (SQL) or ClickHouse rather than HTTP `200` counters.
 
-Product events stay in Postgres. `lesson_start` and `lesson_finish` are product records, so they are not Prometheus counters of HTTP 200 responses. Finish rate is a product question, and you chart it from SQL or a warehouse copy and never from API p95.
+Teams running on Kubernetes choose between two collection setups:
 
-If the Loki credentials are missing, do claps still work? They do, because the operations push is best-effort.
+| Monitoring architecture | How signals leave GKE | Specimen choice (`portfolio-lab`) | When to choose another option |
+|---|---|---|---|
+| **Managed Grafana Cloud (outbound push from app + Synthetics)** | Next.js pushes JSON logs and debounced Prometheus snapshots outbound over HTTPS to Grafana Cloud; Grafana Cloud pings `/about` from outside your cluster. | **Classroom and v1 production standard** (uses zero extra RAM on your single `e2-medium` node). | Switch to an in-cluster agent once you run many microservices or want automatic Kubernetes node and Pod metrics without custom app push code. |
+| **In-cluster Grafana Alloy or Prometheus Operator (`ServiceMonitor`) + Alertmanager** | A Kubernetes **DaemonSet** (a controller running one collector pod on every node) scrapes `GET /api/metrics` using a **`ServiceMonitor`** config (which names which Services to poll), reads live container `stdout` logs, and routes alerts through Alertmanager to Slack or PagerDuty. | Deferred until multi-service scale earns the extra cluster memory and Helm chart maintenance. | Pick this when compliance requires keeping telemetry inside your own Virtual Private Cloud (VPC) or when scraping dozens of services on a multi-node cluster. |
 
 ## How this site wires logs and metrics
 
-For instance, take Jordan tapping Clap. The browser calls `POST /api/lessons/…/reactions`, and Postgres may insert a clap row. Separately, once the handler knows the HTTP status, it stamps the operations signals. Those stamps do not form the product scoreboard. They work like a clerk writing "this sale took 40 ms and returned 201," so Support and Grafana can answer questions later.
+Take Jordan tapping Clap on `https://anadi.space/learn/product/how-pm-begins`. The browser sends `POST /api/lessons/product/how-pm-begins/reactions`, and Postgres inserts a clap row. Once the handler knows the HTTP status, it records the operations signals so Support and Grafana can inspect the duration and status afterward without slowing down the clap.
 
-The path has four hops you can retell: a stopwatch in the route, one shared helper, numbers in memory, and then a push or a scrape to Grafana Cloud.
+Four small steps carry that signal from the route handler into Grafana Cloud: recording the start time in the route, calling one shared helper, updating counters in memory, and pushing or scraping to Grafana Cloud.
 
-### The handler stamps the stopwatch
+### The handler records the start time
 
-The route notes `started` when the request arrives. After the clap work finishes or fails, it calls `logApiRequest` with the route name, the method, the status, and the elapsed milliseconds. The live file is `src/app/api/lessons/[track]/[lesson]/reactions/route.ts`.
+The route captures `started` when the request arrives. After the clap work succeeds or fails, it calls `logApiRequest` with the route name, HTTP method, status code, and elapsed milliseconds. The live file is `src/app/api/lessons/[track]/[lesson]/reactions/route.ts`.
 
 ```ts
 const started = Date.now();
-// … rate limit, Postgres clap insert, build response …
+// ... rate limit, Postgres clap insert, build response ...
 await logApiRequest({
   requestId,
   route: `POST /api/lessons/${slug}/reactions`,
   method: "POST",
-  status, // 201, 200, 429, …
+  status, // 201, 200, 429, ...
   latencyMs: Date.now() - started,
   lessonSlug: slug,
 });
 ```
 
-Views, starts, finishes, highlights, and comments use the same stamp, so no endpoint needs its own monitoring style.
+Views, starts, finishes, highlights, and comments call the exact same helper, so every route speaks one consistent log schema.
 
-### One helper writes the log and ticks metrics
+### One helper writes logs and updates metrics
 
-`logApiRequest` in `src/lib/api/request-log.ts` does three jobs, which keeps every route thin:
+`logApiRequest` in `src/lib/api/request-log.ts` does three jobs so every route stays thin:
 
-1. It builds one JSON object with the timestamp, `request_id`, route, method, status, and latency.
-2. It prints that line with `console.info` and, when the environment variables are set, **pushes** it to Loki.
-3. It calls `recordHttpMetric` so the Prometheus counters and histograms move.
+1. It builds one JSON line with the timestamp, `request_id`, route, method, status, and latency.
+2. It prints that line with `console.info` (which `kubectl logs` reads right off container `stdout`) and pushes it to Loki when Grafana credentials are present.
+3. It calls `recordHttpMetric` so the in-memory Prometheus counters and histograms advance.
 
 ```ts
 const line = JSON.stringify({
@@ -147,93 +151,283 @@ recordHttpMetric({ /* method, route, status, latencyMs */ });
 pushLogToLoki(line, { level: input.status >= 500 ? "error" : "info" });
 ```
 
-Loki is the log store, with searchable lines and labels. Support pastes a `request_id` and finds that JSON line. If the Loki URL or user or `GRAFANA_WRITE_TOKEN` is missing, the clap still succeeds, because the push is best-effort (`src/lib/observability/loki.ts`).
-
 ### Counters and histograms in memory
 
-Prometheus metrics are named numbers kept in the Node process, in a structure called a **registry**, and they never become Postgres rows. This specimen defines two instruments in `src/lib/observability/metrics.ts`:
+Prometheus metrics live in Node.js process memory inside a structure called a **registry** (`src/lib/observability/metrics.ts`) and never write rows into Postgres. This specimen defines two instruments:
 
-- A **counter** named `portfolio_http_requests_total` only goes up, and it records how many requests arrived.
-- A **histogram** named `portfolio_http_request_duration_seconds` sorts durations into buckets so you can ask for p95 later.
+- A **counter** named `portfolio_http_requests_total` that only increments, recording total requests.
+- A **histogram** named `portfolio_http_request_duration_seconds` that sorts request durations into buckets so PromQL can compute `p50`, `p95`, and `p99`.
 
-**Labels** are dimensions attached to each series (`method`, `route`, `status`), and they let you filter down to, say, only `POST` clap requests with status 429.
+**Labels** (`method`, `route`, `status`) attach dimensions to each series so you can filter to one subset, such as only `POST` clap requests returning `429`.
 
 ```ts
 httpRequests().inc({ method, route, status: String(status) });
 httpDuration().observe(
   { method, route, status: String(status) },
-  latencyMs / 1000, // Prometheus durations are usually seconds
+  latencyMs / 1000, // Prometheus records durations in seconds
 );
 ```
 
-Until something reads them, the numbers live only in memory, and restarting the server resets the in-process totals. That behavior is normal for this classroom setup.
+Restarting a Pod resets its in-memory counter back to zero; Prometheus handles counter resets on its own when computing `rate(...)` over a time window.
 
 ### From memory to Grafana Cloud
 
-The numbers leave the process by one of two exits, and this lesson teaches both.
+Numbers leave the Node.js process in two ways, and this repository supports both:
 
-| Exit | Direction | When to use it |
+| Method | Direction | When to use it |
 |---|---|---|
-| `GET /api/metrics` | Something outside **pulls** the numbers, which is called a scrape. | You are on localhost, or a later Alloy agent sits next to a public app. |
-| Remote write | The app **pushes** a snapshot. | You are on a laptop sending to Grafana Cloud, with `GRAFANA_WRITE_TOKEN` and the Prometheus URL and user set. |
+| `GET /api/metrics` | External agent **pulls** (scrapes) the text output every 15 to 60 seconds. | Local debugging or an in-cluster Grafana Alloy / Prometheus agent running inside your cluster. |
+| Remote write (`src/lib/observability/remote-write.ts`) | The app **pushes** a debounced batch over HTTPS with basic authentication. | Managed Grafana Cloud from a single GKE Pod or a laptop without exposing an inbound scrape endpoint. |
 
-After each `recordHttpMetric`, the app schedules a debounced remote write (`src/lib/observability/remote-write.ts`). It waits a few seconds, packages the registry, and POSTs it to the Prometheus remote-write URL with basic auth, the same outbound idea as Loki. Grafana Cloud cannot scrape your `localhost`, so remote write is what fills the Prometheus charts from a laptop.
+<PullScrapeVsPushDiagram />
 
-Support searches by id in the log line, and the counter answers "how many clap POSTs in five minutes."
+## Reading charts and fixing common failures
 
-## Alerts and charts
+Charts by themselves do not prevent outages. A dashboard with no owner goes unread during an outage, and an alert with no runbook wakes an engineer at 2 AM without telling them what to check first.
 
-A dashboard with no owner turns into wallpaper that nobody trusts, and an alert with no runbook pages people without telling them what to do next.
+Suppose an engineer builds a clean panel for clap `POST` volume, yet creates zero alert rules. Next Tuesday, a bad database migration pushes the `5xx` error rate to 25% for an hour overnight. Jordan's claps fail while the chart turns red and nobody gets notified. An **alert** pairs a threshold on error rate, latency, or uptime with a notification channel (email, Slack, or PagerDuty) and a clear first action.
 
-For instance, take an engineer who adds a panel for the clap POST count. The panel looks good, and it pages nobody. Next week the error rate hits 20% for an hour overnight, and nobody wakes up. Jordan's claps fail with no one paged while the chart sits there. The chart existed, and the **alert** did not. An alert is a rule on error rate or SLO burn, a channel (Slack or PagerDuty later), and a human who knows whether to roll back.
+### Six failure patterns that explain most incidents
 
-Before you call an alert done, write four fields into the ticket:
+Six common failure patterns account for the vast majority of real production incidents on a web application like this one. Learn to recognize each pattern on a chart and follow its first fix:
 
-- The signal, meaning which metric or log pattern triggers it, for example the 5xx rate on `POST …/reactions` over five minutes.
-- The threshold, meaning when it pages someone and when it only opens a ticket.
-- The owner, meaning who is on call for that path.
-- The user symptom, meaning what Jordan sees while the problem burns.
+| What you see on charts or checks | Most likely root cause | First diagnostic check | Immediate fix |
+|---|---|---|---|
+| **1. Synthetic uptime check fails and traffic drops to 0** | DNS misconfiguration, expired or missing TLS certificate (`525`/`526`), or broken GKE Ingress Load Balancer. | Run `curl -sSI https://anadi.space/about` and `kubectl get ingress -A`. | Fix the Cloudflare DNS/TLS setting or restore the Ingress TLS secret; verify `HTTP/2 200` before closing. |
+| **2. `5xx` error rate spikes right after a deploy** | Bad code release, broken schema change, or missing environment variable in the new build. | Check the deploy timestamp against the spike, inspect Loki `{app="portfolio", level="error"}`, and check Sentry's release tag. | **Roll back first, debug second:** run `helm rollback portfolio-web <prev-rev> -n learn-prod --wait` to restore readers in under 60 seconds. |
+| **3. `p95` latency jumps (for example 120ms to 2,500ms) while `p50` stays fast** | Neon Postgres cold start, an unindexed slow SQL query, or the Pod hitting its `500m` CPU limit. | Filter Loki logs for `latency_ms > 1000` to find the slow route, and run `kubectl top pods -n learn-prod`. | Add the missing database index, tune connection pooling, or raise Pod CPU limit / replica count in `values-prod.yaml`. |
+| **4. Pod restart count climbs (`CrashLoopBackOff` or `OOMKilled`)** | Application memory crept past the `512Mi` container limit, or a missing secret crashed startup, putting the Pod into **`CrashLoopBackOff`** (Kubernetes restarting a crashing Pod with growing delays). | Run `kubectl describe pod -n learn-prod` (look for `Reason: OOMKilled`) and `kubectl logs <pod> -n learn-prod --previous`. | Fix the memory leak or missing secret, or raise `resources.limits.memory` in `values-prod.yaml` and redeploy. |
+| **5. `401`, `403`, or `429` errors spike** | `401` burst means broken `AUTH_URL` or rotated `AUTH_SECRET`; `429` burst means Cloudflare WAF or Upstash Redis rate limiting is blocking a bot or a shared office IP. | Open **Cloudflare -> Security -> Events** for edge `429` blocks, or search Loki by `X-Request-Id` for `401` app responses. | If bots caused the `429`, leave the rule working. If legitimate users hit `401`, verify `AUTH_SECRET` and `AUTH_URL` in Google Secret Manager and ESO sync status. |
+| **6. All Grafana and Cloudflare charts stay green, yet finish rate drops** | A broken frontend button, confusing copy, or an analytics ingestion bug that still returns HTTP `200`. | Open `https://anadi.space` in a real browser, test the Clap and Quiz flow in DevTools, and query Postgres `lesson_finish` rows. | Ship a targeted UI fix with a Playwright end-to-end test so Continuous Integration (CI) catches that broken button before future merges. |
 
-Grafana Cloud can host alert rules against Prometheus, and the cluster path of Alertmanager to Slack comes later in the infra lessons. The PM still owns which routes earn an SLO and a page. Name one signal that should page tonight and one that should only send a weekly email.
+### Writing an alert ticket that earns a page
 
-## What stays elsewhere
+Before setting an alert threshold, write down what "healthy" means in numbers so the team agrees on when to wake someone up. Two short terms from [APIs](/learn/engineering/apis) anchor that agreement: a **service level indicator (SLI)** is the measurement you watch (such as the share of clap `POST` requests succeeding under 400 milliseconds), and a **service level objective (SLO)** is the promise you commit to (such as 99% of those requests meeting the target over 30 days).
 
-Several neighboring topics live in other lessons on this track:
+An alert should fire when your system threatens that promise, not on random background noise. Before calling any alert rule done, write four fields into the ticket so the on-call owner knows why they were paged and what to run in the first sixty seconds:
 
-| Topic | Owner |
-|---|---|
-| Contract, Network tab, rate limits, "what to measure" | [APIs](/learn/engineering/apis) |
-| Product start/finish, warehouses, extract-transform-load (ETL) | [Data and databases](/learn/engineering/data-and-databases) |
-| Column scans for product analytics | [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store) |
-| Images, rollouts, Terraform, Helm scrape YAML | Docker, Kubernetes, Terraform, Helm, infra repo |
-| Stage-based product analytics and Goodhart | [Product analytics and GTM](/learn/product/product-analytics-gtm) |
+- **Signal:** The exact metric or synthetic check that fires, such as `5xx` rate above 5% on `anadi.space` for 5 consecutive minutes, or the `/about` synthetic check failing from 2 regions.
+- **Threshold:** The boundary separating a wake-up page (an active outage hurting readers right now) from a morning Slack ticket (a warning such as Pod memory passing 80%).
+- **Owner:** The named team or person responsible for that route and authorized to trigger a rollback.
+- **User symptom and first runbook step:** What Jordan sees while the outage lasts (for example "saving highlights returns a red error banner") and the first check to run (`curl -sSI https://anadi.space/about` -> check Cloudflare -> check Loki `level="error"` -> `helm rollback`).
+
+Pair one high-signal wake-up alert (external `/about` synthetic down or sustained `5xx` spike) with one daytime warning (Pod memory above 80% of `512Mi`), and review every alert that fired each month to delete noisy rules that nobody acted on.
+
+## Practice lab: monitor anadi.space on GKE
+
+This lab wires your live `learn-prod` Pod behind `https://anadi.space` into Grafana Cloud and Sentry so you can trace real production requests by `X-Request-Id`, chart live PromQL latency, configure an external uptime check and alert rule, and capture runtime errors before putting GKE back to sleep. You can run the public `curl` checks against `https://anadi.space` right now; to run the cluster, Grafana Cloud, and Sentry stages yourself, fork `portfolio-infra` and use your own GCP project plus free-tier Grafana Cloud and Sentry accounts.
+
+### Stage 1: Inspect GKE Pods and metrics
+
+Start by checking your cluster's live infrastructure health and reading structured logs and metrics straight from the running `learn-prod` Pod.
+
+1. Check live Pod status, restart count, and CPU/memory usage against your Helm limits (`500m` CPU, `512Mi` RAM):
+   ```bash
+   kubectl get pods -n learn-prod
+   kubectl top pods -n learn-prod
+   ```
+   Verified live output on `portfolio-lab`:
+   ```text
+   NAME                             READY   STATUS    RESTARTS   AGE
+   portfolio-web-6856dd6d5b-r7slm   1/1     Running   0          13h
+
+   NAME                             CPU(cores)   MEMORY(bytes)
+   portfolio-web-6856dd6d5b-r7slm   24m          118Mi
+   ```
+   `24m` CPU (~5% of `500m`) and `118Mi` RAM (~23% of `512Mi`) with `0` restarts confirm plenty of headroom away from throttling or `OOMKilled`.
+2. Hit `https://anadi.space/api/lessons/product/how-pm-begins/reactions`, copy the `x-request-id` header, and match it in `kubectl logs`:
+   ```bash
+   curl -sS -i https://anadi.space/api/lessons/product/how-pm-begins/reactions | grep -iE "HTTP/|x-request-id:"
+   kubectl logs deployment/portfolio-web -n learn-prod --tail=15
+   ```
+   Verified live output (showing a real `1160ms` Neon Postgres cold start after 13 hours idle):
+   ```text
+   HTTP/2 200
+   x-request-id: req_2c3cc1e1bf49
+
+   {"ts":"2026-12-01T19:05:38.951Z","type":"api_request","request_id":"req_2c3cc1e1bf49","route":"GET /api/lessons/product/how-pm-begins/reactions","method":"GET","status":200,"latency_ms":1160,"lesson_slug":"product/how-pm-begins"}
+   ```
+3. Check the production scrape guard on `GET /api/metrics`:
+   ```bash
+   curl -sS -i https://anadi.space/api/metrics | head -n 8
+   ```
+   With `NODE_ENV=production` and `METRICS_BEARER_TOKEN` unset, the route returns `HTTP/2 401 Unauthorized` (`cache-control: no-store`, `cf-cache-status: DYNAMIC`) so unauthenticated strangers cannot scrape internal metrics. Pass `-H "Authorization: Bearer <token>"` whenever `METRICS_BEARER_TOKEN` is configured.
+
+### Stage 2: Sync Grafana secrets via ESO
+
+Set up a free Grafana Cloud stack and connect `learn-prod` without putting any tokens into Git or Helm values files.
+
+1. Create a free account at [Grafana Cloud](https://grafana.com/auth/sign-up/create-user) (which provisions a free stack with managed Loki, Prometheus, Synthetics, and dashboards). Inside your Grafana Cloud portal (**My Account -> Details**):
+   - Open **Loki -> Details** and copy the Push URL (`GRAFANA_LOKI_URL`) and numeric User ID (`GRAFANA_LOKI_USER`).
+   - Open **Prometheus -> Details** and copy the Remote Write Endpoint (`GRAFANA_PROM_URL`) and numeric User ID (`GRAFANA_PROM_USER`).
+   - Open **Access Policies -> Create access policy** with `metrics:write` and `logs:write` scopes, create a token, and copy it as `GRAFANA_WRITE_TOKEN`.
+2. Create five secret slots in Google Secret Manager (`portfolio-prod-grafana-write-token`, `portfolio-prod-grafana-loki-url`, `portfolio-prod-grafana-loki-user`, `portfolio-prod-grafana-prom-url`, `portfolio-prod-grafana-prom-user`), add version `1` for each value without printing tokens to terminal history, and grant `portfolio-eso-reader` the `roles/secretmanager.secretAccessor` role on all five.
+3. Map those five keys under `externalSecret.data` in `portfolio-infra/charts/portfolio-web/values-prod.yaml`, run `helm upgrade` on `learn-prod`, confirm `portfolio-web-env` shows `DATA: 7` (`DATABASE_URL`, `AUTH_SECRET`, plus all five Grafana keys), and restart the Deployment:
+   ```bash
+   helm upgrade --install portfolio-web portfolio-infra/charts/portfolio-web \
+     -n learn-prod --values portfolio-infra/charts/portfolio-web/values-prod.yaml \
+     --set image.tag=<verified-sha> --wait
+
+   kubectl get externalsecret portfolio-web-env -n learn-prod
+   kubectl get secret portfolio-web-env -n learn-prod
+   kubectl rollout restart deployment/portfolio-web -n learn-prod
+   kubectl rollout status deployment/portfolio-web -n learn-prod
+   ```
+   *(On a single-node `e2-medium` lab cluster, if the new surge Pod stays `Pending` due to CPU headroom while both `learn-dev` and `learn-prod` run together, scale `learn-dev` to zero with `kubectl scale deployment portfolio-web -n learn-dev --replicas=0` so the new `learn-prod` Pod schedules right away.)*
+
+### Stage 3: Query Loki logs and PromQL
+
+Generate two waves of live production traffic on `https://anadi.space` (spaced 8 seconds apart so Prometheus `rate(...[5m])` receives at least two remote-write samples), then import the 6-panel dashboard as code.
+
+1. Send two waves of `200` and `401` requests to `https://anadi.space`:
+   ```bash
+   for wave in 1 2; do
+     for i in 1 2 3; do
+       curl -sS -o /dev/null https://anadi.space/api/lessons/product/how-pm-begins/reactions
+     done
+     curl -sS -o /dev/null -X POST https://anadi.space/api/highlights \
+       -H "Content-Type: application/json" \
+       -d '{"lessonSlug":"engineering/observability","quote":"test"}'
+     [ "$wave" = "1" ] && sleep 8
+   done
+   ```
+   You can also run `cd Portfolio && npx tsx scripts/verify-grafana.ts` from your laptop to confirm your write and read tokens (`loki_push 204 ok`, `prom_push 200 OK ok`).
+2. Open **Grafana Cloud -> Explore -> Loki**, run `{app="portfolio"} |= "<your-x-request-id>"`, and confirm the exact JSON log line (`route`, `status`, `latency_ms`) appears.
+3. Import the ready-made 6-panel dashboard from `portfolio-infra/grafana/anadi-space-production-health.json` via **Dashboards -> New -> Import -> Upload dashboard JSON file**, pick your Prometheus and Loki data sources, click **Import**, and star the dashboard. It puts all six production queries on one screen:
+   ```text
+   # 1. External uptime % (Stat, Prometheus)
+   avg(probe_success{job="anadi-space-about"}) * 100
+
+   # 2. Global probe latency (Time series, Prometheus)
+   avg by (probe) (probe_duration_seconds{job="anadi-space-about"})
+
+   # 3. API request rate per second by route (Time series, Prometheus)
+   sum by (route) (rate(portfolio_http_requests_total[5m]))
+
+   # 4. API error rate split into 4xx and 5xx (Time series, Prometheus)
+   sum by (status) (rate(portfolio_http_requests_total{status=~"4..|5.."}[5m]))
+
+   # 5. API latency p50 vs p95 in seconds (Time series, Prometheus)
+   histogram_quantile(0.50, sum by (le, route) (rate(portfolio_http_request_duration_seconds_bucket[5m])))
+   histogram_quantile(0.95, sum by (le, route) (rate(portfolio_http_request_duration_seconds_bucket[5m])))
+
+   # 6. Live slow (>500ms) and error (>=400) logs (Logs, Loki)
+   {app="portfolio"} | json | status >= 400 or latency_ms > 500
+   ```
+
+### Stage 4: Add synthetic check and alert
+
+Make sure you hear about an outage before Jordan does, and light up Panels 1 and 2 on your dashboard.
+
+1. In Grafana Cloud, open **Testing & synthetics -> Synthetics -> Create a new check**, select **API Endpoint -> HTTP**, and walk the five wizard tabs:
+   - **Request:** Set **Job name** to `anadi-space-about` (matching Panels 1 and 2) and **Request target** to `https://anadi.space/about`. Click **Test** to confirm green `200`.
+   - **Uptime:** Keep `200` valid status code.
+   - **Labels:** Keep defaults.
+   - **Execution:** Pick 2 probe locations (for example Calgary and Paris) and set **Frequency** to `1m`.
+   - **Alerting:** Turn ON the built-in uptime alert using your default email contact point, then click **Save**.
+2. Wait 2 minutes and refresh **anadi.space: Production Health** so all six panels display live data. For custom metric alerts (such as `5xx` error spikes), open **Alerts & IRM -> Alert rules -> New alert rule**, set condition `sum(rate(portfolio_http_requests_total{status=~"5.."}[5m])) > 0.05` for `5m`, attach your email contact point, and include the four-step runbook in **Description** (`1) curl -sSI https://anadi.space/about  2) Check Cloudflare Security & TLS  3) Check Loki level=error  4) helm rollback portfolio-web <prev> -n learn-prod`).
+
+<GrafanaProdDashboardScreenshot />
+
+### Stage 5: Wire free Sentry error tracking
+
+Wire the fourth signal store (code exceptions and browser RUM) using Sentry's free Developer plan (5,000 errors per month, no credit card required).
+
+1. Sign up free at [Sentry](https://sentry.io/signup/), pick the **Developer** plan, create a **Next.js** project named `portfolio`, and skip the CLI wizard because this repository already wires the SDK in `src/lib/observability/sentry.ts` and `src/instrumentation.ts`.
+2. Open **Settings -> Projects -> `portfolio` -> Client Keys (DSN)** and copy the **DSN** URL.
+3. Store the DSN in Google Secret Manager as `portfolio-prod-sentry-dsn`, grant `portfolio-eso-reader` `secretAccessor`, map `SENTRY_DSN` inside `portfolio-infra/charts/portfolio-web/values-prod.yaml`, and run `helm upgrade` plus `kubectl rollout restart deployment/portfolio-web -n learn-prod` (confirming `portfolio-web-env` shows `DATA: 8`).
+4. Send one controlled smoke-test event from inside the running `learn-prod` Pod tagged with `environment: "production"`, `release: "7f7cb7c"`, and `namespace: "learn-prod"`, and verify Sentry returns `HTTP 200` with an event id.
+5. Open **Sentry -> Issues** and click the event to inspect what each part of the issue screen tells you during an incident:
+
+<SentryIssueDetailScreenshot />
+
+- **Top bar (`Events (total)` and `Users (30d)`):** Shows how many times the crash happened and how many distinct readers felt it, helping you weigh urgency before waking someone up.
+- **Release and Tags panel (top right: `First seen / Last seen in release 7f7cb7c`, `100% production`, `100% learn-prod`):** Pinpoints the exact Git commit SHA and Kubernetes namespace where the error started, telling you whether `helm rollback` to the previous SHA will stop it.
+- **Action bar (`Resolve`, `Archive`, `Priority`, `Assignee`):** Tracks who owns the fix. Clicking **Resolve** marks the bug fixed in the current release; if the same exception returns in a later deploy, Sentry re-opens it as a regression.
+- **Stack Trace panel:** For a real unhandled exception (with source maps uploaded at build time), this panel prints the exact TypeScript file, function name, and line number that threw (our smoke test sent a synthetic test payload without a stack frame).
+- **Trace Preview and Session Replay:** Connects the thrown error to its distributed trace id (`Trace ID`), and when frontend RUM is enabled, lets you replay the reader's clicks right before a browser crash.
+
+### Stage 6: Sleep GKE or swap origin
+
+Once your Chapter 14 and Chapter 15 proofs are captured, close out billable GKE compute:
+
+1. **Optional Platform as a Service (PaaS) handoff:** If you want `https://anadi.space` to stay live at zero cluster cost, deploy `Portfolio` to Vercel (adding the same Grafana Cloud env vars so Loki, Prometheus, and Synthetics keep working) and update the Cloudflare DNS record.
+2. **Sleep GKE (zero orphaned Load Balancers):** Uninstall both Helm releases first, confirm zero Google Cloud Platform (GCP) forwarding rules remain, and set `enable_gke = false` in `portfolio-infra/terraform/envs/platform/ci.auto.tfvars` via pull request and **Terraform apply**:
+   ```bash
+   helm uninstall portfolio-web -n learn-dev
+   helm uninstall portfolio-web -n learn-prod
+   gcloud compute forwarding-rules list --project=<your-gcp-project-id>
+   ```
+   Wait until `forwarding-rules list` prints `Listed 0 items.` before applying `enable_gke = false` (and pause your Grafana Synthetic check if you do not keep a PaaS origin live, so it does not email you while sleeping).
+
+## What the PM owns
+
+<ProductDecisions intro="Use these guidelines when deciding what to monitor, where to store signals, and which alerts earn a wake-up page.">
+
+<ProductDecision title="Keep operations telemetry separate from product analytics">
+
+- **Used in:** storing `lesson_start` and `lesson_finish` in Postgres/ClickHouse while sending latency, error rates, and request logs to Grafana Cloud and Sentry.
+- **Prefer when:** leadership needs honest activation and retention numbers alongside API uptime.
+- **Avoid when:** someone treats HTTP `200` counts in Prometheus as a substitute for product finish rate.
+
+</ProductDecision>
+<ProductDecision title="Monitor the four golden signals before adding niche charts">
+
+- **Used in:** charting traffic rate, 4xx/5xx error share, p95 latency, and Pod CPU/memory saturation on one primary dashboard.
+- **Prefer when:** you want an engineer or PM to diagnose 80% of production issues in under two minutes.
+- **Avoid when:** dashboards accumulate forty unowned panels that nobody opens during an incident.
+
+</ProductDecision>
+<ProductDecision title="Managed Grafana Cloud before self-hosted Alertmanager">
+
+- **Used in:** pushing logs and metrics from `learn-prod` to Grafana Cloud free tier while running a small GKE cluster.
+- **Prefer when:** a solo builder or small team wants Loki, Prometheus, Synthetics, and alerts without spending cluster RAM and engineering weeks operating monitoring databases.
+- **Avoid when:** strict data-residency rules forbid sending operational logs outside your own cloud VPC.
+
+</ProductDecision>
+<ProductDecision title="Roll back first on post-deploy 5xx spikes">
+
+- **Used in:** running `helm rollback portfolio-web <prev-rev> -n learn-prod` right away when errors climb after a release, then reading Loki and Sentry afterward.
+- **Prefer when:** readers are hitting broken pages right now and a known-good previous revision exists.
+- **Avoid when:** engineers spend thirty minutes debugging live in production while users keep hitting `500` errors.
+
+</ProductDecision>
+<ProductDecision title="Page only on user-visible symptoms with a runbook">
+
+- **Used in:** alerting on external `/about` synthetic failure or sustained `5xx` error rate, paired with a four-step runbook.
+- **Prefer when:** you want on-call engineers to trust every notification that arrives.
+- **Avoid when:** noisy alerts fire on every brief one-second spike until the team mutes the channel.
+
+</ProductDecision>
+</ProductDecisions>
 
 ## Common mistakes
 
 | Mistake | What goes wrong |
 |---|---|
-| Treating API p95 as the finish rate | Operations looks green while activation stays flat. |
-| Storing every request as a Postgres operations table forever | The login path shares disk with log growth, and Loki exists to take that job. |
-| Buying Grafana with no Prometheus or Loki behind it | The panels stay empty because no desk sits behind them to query. |
-| Alerting on every blip | On-call engineers burn out, and the real fires get muted. |
-| Logging secrets or full personal data in JSON lines | The line Support pastes becomes a privacy incident. |
-| Skipping request ids | Support cannot join a user report to one log line. |
+| Treating API p95 as the product finish rate | Operations charts stay green while lesson activation or completion stays flat. |
+| Watching average latency instead of p95 and p99 | Fast cached hits hide the slowest 5% of readers who wait three seconds or time out. |
+| Storing every HTTP request log as a Postgres table forever | Login and highlight queries share disk throughput with runaway log growth instead of offloading logs to Loki. |
+| Buying Grafana with no Prometheus, Loki, or Synthetic checks behind it | Dashboards stay empty because Grafana visualizes data stores rather than storing telemetry itself. |
+| Alerting on every brief one-second spike with no runbook | On-call engineers burn out and mute notifications, missing the real outage next week. |
+| Logging secrets, cookies, or personal emails in JSON log lines | Every line Support pastes into a ticket turns into a security and privacy incident. |
+| Skipping `X-Request-Id` on API responses | Support cannot connect a reader's bug screenshot to the exact log line in Loki. |
+| Debugging a bad deploy live while `5xx` errors climb | Readers suffer thirty minutes of downtime instead of getting restored in 60 seconds via `helm rollback`. |
 
 ## Exercise
 
-1. Write Jordan's clap failure as three questions, one for product, one for logs, and one for metrics. Name the desk for each.
-2. Paste an imaginary `X-Request-Id` into a sentence and say which tool you open first.
-3. Retell the four hops from clap POST to Grafana (stopwatch, helper, registry, push or scrape) without looking.
-4. Name the counter and the histogram this specimen uses, and say what a label is for.
-5. Open `.env.template` and list which variables are the shared write token and which are the Loki and Prometheus instance ids.
-6. Sketch `GET /api/metrics` next to remote write and mark which direction is pull and which is push.
-7. Write one alert rule in plain English for clap POST, with the signal, threshold, owner, and user symptom.
-8. Explain why `lesson_finish` rows are a different thing from HTTP 200 counts on `/finishes`.
-9. Name one thing this lesson leaves out (cluster ServiceMonitor) and the later lesson that owns it.
+1. Write Jordan's clap failure as four questions, one for product, one for logs, one for metrics, and one for exceptions, and name the store that answers each.
+2. Walk the four layers from outside in (Browser/Edge -> App/API -> GKE Infra -> Product) for a report saying "anadi.space will not load," listing the first check you run at each layer.
+3. Explain why an average latency of 200ms can hide a terrible user experience that `p95` catches right away.
+4. Retell the four steps from a clap `POST` to Grafana Cloud (start time, `logApiRequest`, in-memory registry, push or scrape) without looking back at the code.
+5. Open `Portfolio/.env.template` and list which environment variables carry the Grafana write token, the Loki endpoint, the Prometheus endpoint, and the Sentry DSN.
+6. Look at a scenario where `5xx` errors spike two minutes after a `learn-prod` release: write the exact first command you run and explain why it comes before reading stack traces.
+7. Write one four-field alert ticket (signal, threshold, owner, user symptom + first runbook step) for `POST /api/highlights`.
+8. Explain why `lesson_finish` rows in Postgres are a different fact from HTTP `200` counts on `/finishes` in Prometheus.
 
 ## Check
 
-> Product events live in ___. One request id is a ___ query. p95 over time is a ___ query. The shared helper is ___. Counters live in ___ until scrape or remote write. Exceptions go to ___. Charts and alert rules live in ___. Missing Loki credentials must not ___.
+> Product events live in ___. One `X-Request-Id` lookup is a ___ query. Rate, error percentage, and p95 latency over time are ___ queries. Stack traces and commit release tags live in ___. The four golden signals are traffic, ___, ___, and ___. When an alert fires, walking outside-in checks Browser and Edge, App and API, ___, and Product. If `5xx` errors spike right after a release, the first operational move is to run ___ before debugging. Missing Loki credentials must never ___.
 
 <InlineLessonQuiz slug="engineering/observability" />
 
@@ -241,14 +435,13 @@ Several neighboring topics live in other lessons on this track:
 
 | Learning goal | Start here | What it adds beyond this lesson |
 |---|---|---|
-| What to measure on an API | [APIs](/learn/engineering/apis) | RED, SLI/SLO, request ids, synthetics habit |
-| Product start/finish | [Data and databases](/learn/engineering/data-and-databases) | Postgres events vs ops desks |
-| Product analytics craft | [Product analytics and GTM](/learn/product/product-analytics-gtm) | Stages, Goodhart, waitlist vs vanity |
-| Warehouse scans | [ClickHouse](/learn/engineering/data-and-databases#clickhouse-the-analytics-store) | Analytics store, not Prometheus |
-| Grafana Cloud | [Grafana Cloud docs](https://grafana.com/docs/grafana-cloud/) | Free-tier Loki + Prometheus + Grafana |
-| Prometheus | [Prometheus docs](https://prometheus.io/docs/introduction/overview/) | Metric types and scrape model |
-| Loki | [Grafana Loki](https://grafana.com/docs/loki/latest/) | Log aggregation model |
-| Sentry | [Sentry docs](https://docs.sentry.io/) | Error tracking and releases |
-| Ship path | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | CI vs CD vs later scrape robots |
+| Four golden signals | [Google SRE Book: Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/) | Original framing of traffic, errors, latency, saturation, and symptom-based alerting |
+| What to measure on an API | [APIs](/learn/engineering/apis) | Request contracts, SLI/SLO basics, and `X-Request-Id` headers |
+| Product start and finish events | [Data and databases](/learn/engineering/data-and-databases) | Postgres product ledgers and ClickHouse warehouse scans |
+| Grafana Cloud free tier | [Grafana Cloud documentation](https://grafana.com/docs/grafana-cloud/) | Managed Loki, Prometheus, Synthetic Monitoring, and Alerting |
+| Prometheus and PromQL | [Prometheus documentation](https://prometheus.io/docs/introduction/overview/) | Counters, histograms, `rate()`, `histogram_quantile()`, and scrape configs |
+| Grafana Loki | [Grafana Loki documentation](https://grafana.com/docs/loki/latest/) | Structured log labels and LogQL queries |
+| Sentry error tracking | [Sentry Next.js documentation](https://docs.sentry.io/platforms/javascript/guides/nextjs/) | Server exceptions, source maps, release tags, and browser RUM |
+| Edge and cluster layers | [CDN, DNS, and the edge](/learn/engineering/cdn-edge) | Cloudflare DNS, TLS, caching, and WAF rules in front of GKE |
 
 Previous: [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Next: back to [Learn](/learn), or [APIs](/learn/engineering/apis) to revisit what to measure.

@@ -6,7 +6,7 @@ status: published
 order: 5
 ---
 
-Jordan opens the home page of this site and sees headings, buttons, motion, and the waitlist form. Everything on that screen belongs to the **frontend**: whatever a person sees and touches in the browser (or in a mobile WebView), including its structure, style, behavior, network calls, and reusable **components**. A PM needs enough of this vocabulary to brief a screen and review one. A product engineer who wants to ship a landing page people remember also needs to read a UI repo, stand up a first page, and pick a motion budget.
+Jordan opens the home page of `anadi.space` and sees the night shore, the rotating lighthouse beam, the headline, the Day/Night toggle, and the two free learning tracks on scroll. Everything on that screen belongs to the **frontend**: whatever a person sees and touches in the browser (or in a mobile WebView), including its structure, style, behavior, network calls, and reusable **components**. A PM needs enough of this vocabulary to brief a screen and review one. A product engineer who wants to ship a landing page people remember also needs to read a UI repo, stand up a first page, and pick a motion budget.
 
 [The stack for the app](/learn/engineering/why-this-stack) named the tool families, and those tools paint this surface. [Vision, brand, and Figma](/learn/product/design-vision-branding) owns the brief and the tokens. This lesson picks up where that brief meets the way engineers build, animate, and reuse UI.
 
@@ -14,7 +14,7 @@ Jordan opens the home page of this site and sees headings, buttons, motion, and 
 
 ## What happens when you open a URL
 
-Jordan types `https://…/learn/engineering/frontend` into the address bar, or clicks a link. Every website takes the same trip before any framework or design file matters:
+Jordan types `https://anadi.space/learn/engineering/frontend` into the address bar, or clicks a link. Every website takes the same trip before any framework or design file matters:
 
 ```text
 You (browser)
@@ -28,7 +28,7 @@ You (browser)
 
 The first step is **DNS** (Domain Name System), the phone book of the internet. Jordan's laptop knows a name like `example.com` and needs a numeric machine address, so it asks the network for one and then connects.
 
-Next comes **HTTPS**, which encrypts the conversation between the browser and the server. The [auth lesson](/learn/engineering/auth-identity) covers the encryption (TLS) in more depth. For now, remember that the request does not travel as plain text across café Wi-Fi.
+Next comes **HTTPS**, which encrypts the conversation between the browser and the server. The [auth lesson](/learn/engineering/auth-identity) covers the encryption (TLS) in more depth. That keeps the request from traveling as plain text across café Wi-Fi.
 
 The server then answers with files. The first is **HTML**, the document the browser downloads before anything else. It is text marked up with tags such as `<h1>` and `<button>` for headings, paragraphs, buttons, and links, and the browser turns that text into boxes on screen.
 
@@ -76,7 +76,7 @@ Almost every web UI has three layers:
 - Look comes from CSS. Type, color, space, layout, and breakpoints set how the structure appears.
 - Behavior comes from JavaScript. Clicks, typing, scrolling, and submitting drive actions such as opening a modal, validating a field, fetching data, or playing motion.
 
-**Design tokens** are named values the product reuses for color, space, type, and radius, for example `color-bg` or `space-4`. Without them, fifty components end up with fifty slightly different greys. Figma can host those names, and the token set becomes the shared vocabulary that engineers and designers both reference.
+**Design tokens** are named values the product reuses for color, space, type, and radius, for example `color-bg` or `space-4`. Without them, fifty components end up with fifty different shades of grey. Figma can host those names, and the token set becomes the shared vocabulary that engineers and designers both reference.
 
 In practice, a theme file defines each name and its value once. Components then refer to `color-bg` instead of hard-coding `#0a0a0a`, so one token change updates every screen that uses it. Brand stays consistent when an engineer swaps a token, while "make it warmer" without tokens means hunting hex codes across files.
 
@@ -98,7 +98,7 @@ SSR rebuilds the page per request (or per cache miss), and SSG reprints the flye
 
 **Hydration** is the step after SSR or SSG HTML arrives. The browser already shows the words, and JavaScript now attaches event handlers and React state to that existing markup so buttons and forms work. SSR and SSG decide how the HTML got there, and hydration hands that static-looking page over to a live app. The server (or the build) must send HTML that matches what React expects, because if server HTML and client React disagree you get warnings or a flash of wrong UI.
 
-Before hydration finishes, the page may look right and still ignore clicks. Afterward, the Clap button and the theme controls respond. A purely client-rendered widget has nothing useful to show until JavaScript runs, while a hydrated lesson already shows text and uses JavaScript only to wake the interactive parts. Picture a stage set that is already built, with hydration as the actors walking on and picking up their props.
+Before hydration finishes, the page may look right and still ignore clicks. Afterward, the Clap button and the theme controls respond. A client-rendered widget has nothing useful to show until JavaScript runs, while a hydrated lesson already shows text and uses JavaScript only to wake the interactive parts. Picture a stage set that is already built, with hydration as the actors walking on and picking up their props.
 
 ### How this site is rendered
 
@@ -122,13 +122,13 @@ Next.js App Router uses four rendering modes, and this product uses three of the
 |---|---|---|
 | Client-side rendering (CSR) | In the browser after the page loads. | `"use client"`, `useEffect`, and fetch calls, as in the shore canvas and the clap UI. |
 | Static generation (SSG) | At build time, for paths known ahead. | `generateStaticParams` for Learn slugs. |
-| Incremental static regeneration (ISR) | At build, then refreshed on a timer. | It needs a server, and this site barely uses it. |
+| Incremental static regeneration (ISR) | At build, then refreshed on a timer. | It needs a server, and this site keeps almost all pages static instead. |
 | Server rendering (SSR, "dynamic") | On each request, or whenever the page depends on the session. | `auth()`, account pages, and many API routes. |
 
 Three questions help you pick a mode for any surface:
 
 1. Does rendering need a secret or a per-request server check, such as a session or a permission? Then the page needs a server path, either SSR or an `/api` call, because a public baked file cannot hold the secret.
-2. Must the data sit in the HTML for search engines or link previews? If it changes rarely, choose SSG. If it changes constantly and must still be in the HTML, choose SSR or ISR.
+2. Must the data sit in the HTML for search engines or link previews? If it stays fixed between deploys, choose SSG. If it changes often and must still be in the HTML, choose SSR or ISR.
 3. Is the data personal, or does it live only in the browser, like the theme, the canvas, or "did I clap"? Then CSR after the shell loads is the right fit.
 
 Applied to this product:
@@ -168,7 +168,7 @@ Before you approve a screen, ask what its empty, loading, success, and error sta
 
 ## React enough to read the code
 
-This section aims at literacy for a pull request, not a bootcamp. Skip the samples if you only need the product spine, and come back when a diff lands on your desk.
+This section aims at literacy for a pull request, not a bootcamp. Skip the samples if you only need the product spine, and come back when a pull request arrives for review.
 
 <ReactComponentTreeDiagram />
 
@@ -180,7 +180,7 @@ On this site the waitlist button, the Learn header, and the lesson quiz each liv
 
 **Props** are the inputs to a component, such as `label="Join waitlist"` or `disabled={true}`. The parent decides the values, and the child renders them. **Children** are the content nested between a component's tags, for example the text inside a button or the body of a card inside a layout.
 
-When a PM asks to change the primary button, the engineer looks for one `Button` with `variant="primary"` and does not hunt through fifty one-off styles. Design systems exist for that reason.
+If a PM asks to change the primary button, the engineer looks for one `Button` with `variant="primary"` and does not hunt through fifty one-off styles. Design systems exist for that reason.
 
 ### State and hooks
 
@@ -224,7 +224,7 @@ Chrome DevTools has many tabs, and each one answers a different question about a
 |---|---|---|---|
 | Elements | Read the structure, see which CSS wins, inspect the box model, and use the device toolbar. | Inspect a pathway card or a lesson heading at 390px wide. | This lesson. |
 | Console | Read JavaScript errors and warnings. | Reload `/` and look for red text when something feels broken. | This lesson, and [engineering with AI](/learn/engineering/engineering-with-ai) when a model broke a build. |
-| Sources | Set breakpoints in JavaScript. | Pause inside a client component on a click. | This lesson, briefly. |
+| Sources | Set breakpoints in JavaScript. | Pause inside a client component on a click. | This lesson, in short. |
 | Network | Read HTTP status, timing, payload, and cache behavior. | Load a lesson and filter fetch calls apart from documents. | [APIs](/learn/engineering/apis). |
 | Application | Read cookies, storage, and caches. | Confirm that v1 Learn sets no session cookie. | The auth lesson, when login ships. |
 | Performance | Find long tasks, frame rate, and blocked paint. | Record a reload of `/` with the video hero. | This lesson, in the budget sections. |
@@ -261,7 +261,7 @@ Moving a leaf component to `"use client"` pulls that module, and often its child
 
 SSR and SSG describe when the HTML is produced, while server and client components describe which files may touch the browser. Picture kitchen staff (server) and floor staff with a tablet (client): both serve the diner, and only the floor staff can tap the tablet.
 
-`ShoreHero` is a client component, and lesson MDX can stay mostly on the server.
+`ShoreHero` is a client component, while almost all lesson MDX stays on the server.
 
 Keys in lists (`key={id}`) help React match list items across updates. If QA reports that the wrong row flashed, ask whether the list has stable ids.
 
@@ -332,7 +332,7 @@ Put one primary interaction beat in the prompt, and say how it behaves for reduc
 
 | Beat | What to write in the prompt | Example |
 |---|---|---|
-| Timed reveal | "After N seconds show X; reduced-motion shows X immediately." | The pathways appear after the walk. |
+| Timed reveal | "After N seconds show X; reduced-motion shows X at once." | The pathways appear after the walk. |
 | Cursor or pointer | "Parallax only on fine pointers; disable on touch." | Optional desktop parallax. |
 | Scroll story | "Scroll drives the opacity of Y; the call to action stays visible." | Narrative landing pages. |
 | Responsive stack | "At 390px stack; at 768px use two columns." | This home's nav and pathways. |
@@ -357,7 +357,7 @@ A header, a footer, and a content column are the easy part, and kits get you the
 </ProductDecision>
 </ProductDecisions>
 
-When you build alone, work in this order: the job of the first viewport, three references and two refusals, tokens and `Button`, one hero idea, a written motion budget, and then ship, measure, and cut.
+Building alone works best in this order: the job of the first viewport, three references and two refusals, tokens and `Button`, one hero idea, a written motion budget, and then ship, measure, and cut.
 
 ### Illustration and still graphics
 
@@ -423,7 +423,7 @@ This site's theme control is not a Lottie asset today. `ThemeSwitch` in `src/com
 <ProductDecision title="Lottie">
 
 - **Where products use it:** empty states, success checkmarks, theme toggles, and onboarding mascots that loop once.
-- **Prefer Lottie when:** motion design already lives in After Effects, you need crisp vectors at any size, and interaction is mostly play, reverse, and seek.
+- **Prefer Lottie when:** motion design already lives in After Effects, you need crisp vectors at any size, and interaction comes down to play, reverse, and seek.
 - **Avoid when:** CSS can do the job (opacity, color, simple transforms), as it does for this site's Night and Day switch, or when the control must branch on many inputs, in which case look at Rive.
 
 </ProductDecision>
@@ -456,7 +456,7 @@ function onToggle() {
 }
 ```
 
-Open a raw Lottie JSON and skim `layers`. Each layer is a shape or group with transform keyframes (`ks`), in and out frames (`ip` and `op`), and a frame rate (`fr`), and the player interpolates between the keys. You rarely edit this by hand, and you re-export from After Effects when design changes. For looping day and night clips, agree on which frame means "dark stays" before you wire the theme.
+Open a raw Lottie JSON and skim `layers`. Each layer is a shape or group with transform keyframes (`ks`), in and out frames (`ip` and `op`), and a frame rate (`fr`), and the player interpolates between the keys. You do not edit this by hand; you re-export from After Effects when design changes. For looping day and night clips, agree on which frame means "dark stays" before you wire the theme.
 
 The live chrome on this site is in `src/app/learn/layout.tsx`, which mounts `<LearnThemeToggle />`, and that component wraps `ThemeSwitch`. The Fumadocs built-in `themeSwitch` slot stays disabled, so the control does not also appear in the sidebar foot.
 
@@ -519,33 +519,33 @@ A brief that ships names the first viewport, the medium budget, the phone accept
 
 ## Specimen: the shore home
 
-Open `/`. The first viewport is one composition: a shore scene, the brand and headline, a cue into two pathways, and a beam coupled to light and dark. The files today are `src/components/home/ShoreHero.tsx`, `shore-scene.ts`, `Pathways.tsx`, and `src/app/page.tsx`.
+Open [`/`](/). The sticky scroll track is one composition: a shore scene, the brand and headline, a brief interlude line as you scroll, two pathway cards that rise into view, and a lighthouse beam coupled to the site's Day/Night theme. The files in `Portfolio` are `src/components/home/ShoreHero.tsx`, `ShoreView.tsx`, `Pathways.tsx`, and `src/app/page.tsx`.
 
 ### What the page is made of
 
 | Layer | Its job | File cue |
 |---|---|---|
-| Shore canvas | Draws the sky, sea, rocks, tower, and rotating beam. | `createShoreScene` in `shore-scene.ts`. |
-| Theme coupling | Switches to light when the beam points toward the content and to dark when it points away. | `ShoreHero` and `next-themes`. |
-| UI | Holds the headline, the "Two ways in" label, and the hold or sweep control. | The children of `ShoreHero`. |
-| Pathways | Gives two free tracks into Learn. | `Pathways.tsx`. |
+| Shore canvas | Draws the sky, sea, rocks, tower, and rotating beam. | `ShoreView.tsx` and the shore scene helpers. |
+| Theme coupling | Runs the rotating lamp on the night sky by default, and turns the lamp off in daylight when the visitor picks Day. | `ShoreHero.tsx` and `next-themes`. |
+| UI | Holds the headline, CTAs (`Start learning free`, `See both paths`), and the pause/play motion button. | Children passed into `ShoreHero`. |
+| Pathways | Reveals the two free Learn tracks (`Product management` and `Product engineering`) at the bottom of the scroll journey (or inline when reduced motion is active). | `Pathways.tsx` rendered inside `ShoreHero`. |
 
 ```tsx
-// src/app/page.tsx
-import { Pathways } from "@/components/home/Pathways";
-import { ShoreHero } from "@/components/home/ShoreHero";
+// src/app/page.tsx (simplified)
+import { ShoreHero, ShoreScrollTo } from "@/components/home/ShoreHero";
 
 export default function Home() {
   return (
-    <main>
-      <ShoreHero>{/* headline + offer copy */}</ShoreHero>
-      <Pathways />
+    <main className="flex flex-1 flex-col">
+      <ShoreHero interlude={<p>Every product starts in the dark...</p>}>
+        {/* headline + Start learning free + ShoreScrollTo CTAs */}
+      </ShoreHero>
     </main>
   );
 }
 ```
 
-`ShoreHero` starts with `"use client"` because it runs the canvas loop, the beam angle, and the theme writes. Lesson MDX can stay mostly server-rendered, and this landing page cannot.
+`ShoreHero` starts with `"use client"` because it runs the canvas loop, the beam angle, and the theme writes. Most lesson MDX stays server-rendered, and this landing page cannot.
 
 ### Same vision, wrong medium
 
@@ -571,7 +571,7 @@ The first follow-up resembles what produced the screenshot above, because it nam
 
 > Make the lighthouse more realistic and aesthetic. Add 3D animation. It looks too blurry and fake.
 
-The agent can keep polishing Canvas 2D. The soft blur gets worse, and the squares become slightly nicer squares.
+The agent can keep polishing Canvas 2D. The soft blur gets worse, and the squares turn into neater squares.
 
 The brief to give next names the medium:
 
@@ -704,6 +704,6 @@ Watch with a repo open and rebuild what you see. Binge-watching does not replace
 | Next.js from the source | [Vercel / Next.js](https://www.youtube.com/@Vercel) | Align with App Router docs |
 | Visual CSS and React craft | [Josh W Comeau](https://www.youtube.com/@JoshComeau) | Animation intuition; read the essays too |
 
-A good cold-start path runs from Duckett or MDN HTML and CSS, to Eloquent JavaScript (functions and the Document Object Model (DOM)), to Kevin Powell layouts, to the React docs Learn React, and finally to one Vite or Next first viewport. Use AI only after you can read the file it generated.
+A good cold-start path runs from Duckett or MDN HTML and CSS, to Eloquent JavaScript (functions and the Document Object Model (DOM)), to Kevin Powell layouts, to the React docs Learn React, and then to one Vite or Next first viewport. Use AI only after you can read the file it generated.
 
 Previous: [The stack for the app](/learn/engineering/why-this-stack). Next: [APIs](/learn/engineering/apis).

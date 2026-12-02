@@ -16,7 +16,7 @@ Three jobs sit on that mart:
 - Plug Apache Superset into the ClickHouse marts, build an author chart, tell business intelligence (BI) tools apart from Grafana, and write SQL that fits the database engine underneath.
 - Name grain, fact, and dimension, compare the common BI tools (Superset, Looker, Hex, and others), and apply basic chart craft.
 
-<Key>One reviewed mart feeds three screens: the runner that presses `dbt run`, the BI chart an author opens, and the Grafana board the ops desk watches for API health.</Key>
+<Key>One reviewed mart feeds three screens: the runner that presses `dbt run`, the BI chart an author opens, and the Grafana board the operations team watches for API health.</Key>
 
 | Keep reading if you need | Section |
 |---|---|
@@ -68,16 +68,16 @@ For this specimen the choice depends on where ClickHouse runs.
 
 - If the warehouse is remote, with Slack on red, GitHub Actions or cron is enough. The graph, the retry, and the notification already come with it.
 - This Compose lab's ClickHouse runs on Docker Desktop, so prefer Airflow in Compose, or host cron, or `run-dbt.sh`. GitHub Actions runners live in GitHub's cloud and cannot open `localhost:8123` on your laptop. Free or paid makes no difference, because the two networks never meet. Actions becomes useful for hourly dbt after ClickHouse is deployed somewhere reachable, and it already works for `dbt test` CI on a public repo that does not need your laptop warehouse.
-- If you want one conductor for CDC health, then dbt, then optional Spark, then a notification, across many DAGs with backfills and sensors, use Airflow (or Dagster or Prefect). The `dbt run` underneath is the same, and you gain richer ordering and ops. This specimen's DAG is `portfolio_dbt_hourly` in the `portfolio-data` repo, with its UI at http://localhost:8088, and it starts paused.
+- If you want one conductor for CDC health, then dbt, then optional Spark, then a notification, across many DAGs with backfills and sensors, use Airflow (or Dagster or Prefect). The `dbt run` underneath is the same, and you gain richer ordering and ops. This specimen's DAG is `portfolio_dbt_hourly` in the `portfolio-data` repo, with its local Docker UI at `http://localhost:8088`, and it starts paused.
 - If the cluster already hosts ClickHouse, a Kubernetes CronJob is another light clock, covered below, and a single timer still needs no Airflow.
 
 Airflow starts a Spark job the same way it starts dbt: a task submits the work. Spark does the heavy computing, and the runner only orders "run Spark after dbt" if you need that later. Finish rate does not need Spark here.
 
 ### Compose and Kubernetes as the clock
 
-Docker Compose already runs Redpanda, Connect, and ClickHouse for this specimen, so a Compose cron sidecar can run dbt on an interval while that stack is up. That path does not teach VPC networking, load balancers, or identity and access management (IAM) across several services. Those topics belong with kind and GKE in the deploy lessons. A Compose sidecar is the same idea as a Kubernetes CronJob with a smaller blast radius.
+Docker Compose already runs Redpanda, Connect, and ClickHouse for this specimen, so a Compose cron sidecar can run dbt on an interval while that stack is up. That path does not teach VPC networking, load balancers, or identity and access management (IAM) across several services. Those topics sit in [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) and [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud). A Compose sidecar is the same idea as a Kubernetes CronJob with a smaller blast radius.
 
-After the warehouse and a dbt image move onto a cluster (kind or GKE), a Kubernetes CronJob becomes the native timer. The API server starts a short-lived Job pod on a schedule, the pod runs `dbt run` next to ClickHouse in the same VPC, and then it exits. You get no Airflow UI and no sensors, only a blender pressed every hour. This specimen does not ship that CronJob yet, and the kind and GKE install lives in the deploy lessons. Until then, manual `run-dbt.sh` or a Compose sidecar is enough to learn the mart.
+Inside a cluster (kind or GKE) that hosts a warehouse and a dbt image, a Kubernetes CronJob becomes the native timer. The API server starts a short-lived Job pod on a schedule, the pod runs `dbt run` next to ClickHouse in the same VPC, and then it exits. You get no Airflow UI and no sensors, only a blender pressed every hour. In `portfolio-data`, ClickHouse stays in local Docker Compose to keep cloud spend near zero, so manual `run-dbt.sh` or the Compose Airflow DAG runs the mart.
 
 ### Two graphs that look alike
 
@@ -85,9 +85,9 @@ Teams often say they want Airflow so they can see the dbt models. Two different 
 
 dbt already draws model order and dependencies. Airflow does not open that graph for you by default. A typical DAG has one task that runs the whole project, so its UI shows whether that single box went green, and it does not show each `stg_` and `fct_` edge. Teams can expand every model into its own Airflow task with tools like Astronomer Cosmos, but that is optional wiring. Use `dbt docs` to see how models depend on each other, and use Airflow for the operations path of CDC healthy, then dbt, then notify. You can use both.
 
-### What this specimen runs today
+### How this specimen runs the schedule
 
-The CDC stream runs through a Debezium connector, which you can pause and resume, and the same idea carries over in a cluster later. The dbt marts run through the Airflow DAG `portfolio_dbt_hourly` in Compose, paused by default, or through manual `run-dbt.sh`. Later options are Actions for CI or a remote warehouse, and a Kubernetes CronJob after kind or GKE exist. App deploys are a different topic, covered in [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd).
+The CDC stream runs through a Debezium connector, which you can pause and resume, and the same pattern applies in a cloud cluster. The dbt marts run through the Airflow DAG `portfolio_dbt_hourly` in Compose, paused by default, or through manual `run-dbt.sh`. Teams running a cloud warehouse can also trigger `dbt` from GitHub Actions or a Kubernetes CronJob ([Kubernetes](/learn/engineering/kubernetes-networking), [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)).
 
 ### The Airflow lab
 
@@ -97,7 +97,7 @@ Take you-the-author with Docker Desktop already running Redpanda, Connect, and C
 
 Redpanda, Connect, and ClickHouse stay on in Compose, along with the Debezium connector `portfolio-neon` that you registered. The DAG `portfolio_dbt_hourly` pings ClickHouse, fails if the connector is not `RUNNING`, and then runs `dbt run` followed by `dbt test`. Airflow never starts or stops the CDC stream. It only conducts the blender.
 
-To monitor runs, open http://localhost:8088. The lab login comes from `portfolio-data/.env` and defaults to `airflow` / `airflow`. The DAGs home page lists every schedule this control plane owns, and for this lab you should see one row, `portfolio_dbt_hourly`.
+To monitor runs on your machine, open `http://localhost:8088`. The lab login comes from `portfolio-data/.env` and defaults to `airflow` / `airflow`. The DAGs home page lists every schedule this control plane owns, and for this lab you should see one row, `portfolio_dbt_hourly`.
 
 <DataAirflowDagsListFigure />
 
@@ -165,7 +165,7 @@ The password is not in the DAG. It travels from `portfolio-data/.env` into the C
 | Item | Where it lives |
 |---|---|
 | Repo | `portfolio-data`, a separate repo from the Next app |
-| Monitor UI | http://localhost:8088, DAG `portfolio_dbt_hourly` |
+| Monitor UI | `http://localhost:8088` (local Docker Compose), DAG `portfolio_dbt_hourly` |
 | dbt from the host | `scripts/run-dbt.sh`, which talks to `localhost:8123` |
 | dbt from Airflow | the container talks to `clickhouse:8123` |
 | Superset input | `marts.fct_lesson_engagement` after a green `dbt_run` |
@@ -235,7 +235,7 @@ Warehouse design and BI tools share one vocabulary, and each tool renames it a l
 - A **star schema** puts fact tables in the center with dimension tables around them, joined by keys. In this lab you start with the fact table and join dimensions when a chart needs human-readable titles.
 - A **semantic layer** is a set of reviewed names for dimensions and measures, so every chart and exploration agrees. On this specimen the dbt marts play that role, and richer stacks add LookML, Hex models, or MetricFlow.
 
-In Superset's chart builder, a dimension corresponds to "break down by" (the X-axis or group), and a metric is "the number", typically `SUM` or `AVG` of a fact column. Looker calls the same ideas dimensions and measures inside an Explore, its query-building screen. Hex's semantic models use the same pair, with dimensions to filter and group and measures to aggregate.
+In Superset's chart builder, a dimension corresponds to "break down by" (the X-axis or group), and a metric is "the number", such as `SUM` or `AVG` of a fact column. Looker calls the same ideas dimensions and measures inside an Explore, its query-building screen. Hex's semantic models use the same pair, with dimensions to filter and group and measures to aggregate.
 
 A `lesson_start` event in `raw` is still a raw change row, and staging cleans those events. The fact is the reviewed aggregate at a declared grain. If two charts disagree, check first whether they share a grain and the same measure definition.
 
@@ -251,7 +251,7 @@ docker compose --env-file ../.env up -d clickhouse superset-db superset-redis su
 ../scripts/bootstrap-superset.sh
 ```
 
-Open http://localhost:8089 and log in with the defaults `admin` / `admin` from `.env`. Then open Dashboards and choose Author lesson engagement, or go straight to http://localhost:8089/superset/dashboard/author-lesson-engagement/ for the bar charts of finish rate and of starts against finishes by lesson.
+On your laptop with Compose running, open `http://localhost:8089` and log in with the defaults `admin` / `admin` from `.env`. Then open Dashboards and choose Author lesson engagement, or go straight to `http://localhost:8089/superset/dashboard/author-lesson-engagement/` for the bar charts of finish rate and of starts against finishes by lesson.
 
 <DataSupersetDashboardFigure />
 
@@ -312,7 +312,7 @@ On this specimen's author scoreboard, a horizontal bar chart of `finish_rate` by
 The English question "finish rate by lesson" makes a bad query on Neon for BI, because the scan and aggregate fight the clap path. The same question makes a good query on a ClickHouse mart, which reads only the columns it needs from a pre-aggregated table. Good query craft follows what each engine was built to do. Postgres on Neon is an online transaction processing (OLTP) database, built for many small reads and writes with strong consistency. ClickHouse is an online analytical processing (OLAP) database, built to scan and aggregate large tables.
 
 - Postgres and Neon serve few rows at a time with strong consistency. Filter on indexed keys (`WHERE id = $1`), avoid `SELECT *` on hot paths, and use `EXPLAIN (ANALYZE, BUFFERS)` on product endpoints. Learn it from the Postgres docs on Indexes and Using EXPLAIN, and measure the clap and `/account` path.
-- ClickHouse scans and aggregates. Select only the columns you need, filter early, and respect `ORDER BY` and the primary key. Prefer pre-aggregated marts over re-scanning `raw` on every dashboard refresh, and use `FINAL` sparingly because each use is expensive. Learn it from the ClickHouse docs on primary indexes and query optimization, and from the bytes read in `EXPLAIN` and the query log.
+- ClickHouse scans and aggregates. Select only the columns you need, filter early, and respect `ORDER BY` and the primary key. Prefer pre-aggregated marts over re-scanning `raw` on every dashboard refresh, and limit `FINAL` because each use is expensive. Learn it from the ClickHouse docs on primary indexes and query optimization, and from the bytes read in `EXPLAIN` and the query log.
 - Superset SQL Lab is for human exploration. Start from marts, move the reviewed metric into dbt once two people need the same number, and keep secrets out of saved SQL. Build one chart end to end and compare the SQL Lab text with the dbt model.
 
 Three ClickHouse habits matter on this specimen.
@@ -381,7 +381,7 @@ These dbt files are the ones a runner invokes. The model shapes and the finish_r
 | Mistake | What goes wrong underneath |
 |---|---|
 | Charting `raw.*` for finish rate | Three SQL Lab snippets produce three different numbers in the meeting. |
-| Using Grafana for author finish rate | The ops desk answers API health questions, and product metrics live in Superset, Looker, or Hex. |
+| Using Grafana for author finish rate | Operations monitoring answers API health questions, and product metrics live in Superset, Looker, or Hex. |
 | Standing up Airflow only for the graph, the retry, and the Slack ping | Actions already covers those on a reachable warehouse, and Airflow adds the cost of an always-on control plane. |
 | Triggering a paused Airflow DAG and expecting green | A paused DAG leaves tasks queued until someone unpauses it. |
 | Pointing Airflow or Superset at `localhost` inside Compose | Inside the lab network the warehouse host is `clickhouse`. |

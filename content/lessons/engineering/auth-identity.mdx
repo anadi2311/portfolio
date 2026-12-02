@@ -6,7 +6,7 @@ status: published
 order: 7
 ---
 
-Jordan can tap Clap on this site without signing in, but saving a highlight needs an account, and a bank transfer needs proof of exactly who is moving the money. **Identity** is the product's answer to three questions: who is this caller, what may they do, and who else can see the conversation on the wire?
+Jordan can tap Clap on this site without signing in, but saving a highlight needs an account, and a bank transfer needs proof of who is moving the money. **Identity** is the product's answer to three questions: who is this caller, what may they do, and who else can see the conversation on the wire?
 
 [APIs](/learn/engineering/apis) already raised the question of who is allowed to call. This lesson covers the mechanism. **Authentication** means proving who you are. **Authorization** means deciding what you may do once that proof is accepted. **TLS** (Transport Layer Security, which people still call SSL after its older name) encrypts the trip so someone on café Wi-Fi cannot read passwords or session cookies in clear text.
 
@@ -14,7 +14,7 @@ This page is also a live specimen. Open [/login](/login) and you will find that 
 
 <Key>Identity is a product decision about who gets hurt when login fails, and how much friction you add to prevent that.</Key>
 
-Schemas live in [data and databases](/learn/engineering/data-and-databases). Edge certificates on a cluster belong to the platform lessons. Token shapes and header sketches sit inside Optional details.
+Schemas live in [data and databases](/learn/engineering/data-and-databases). Edge TLS certificates and origin protection live in [CDN, DNS, and the edge](/learn/engineering/cdn-edge). Token shapes and header sketches sit inside Optional details.
 
 ## Why identity is a product decision
 
@@ -22,7 +22,7 @@ Engineering picks the libraries: Passport, Auth.js, Clerk, or a hand-rolled sess
 
 Six decisions shape the answer.
 
-- Pick the job that needs proof. Name that job before you name the login form. Reading a free lesson usually does not need an account, saving highlights across devices does, and charging a card always does.
+- Pick the job that needs proof. Name that job before you name the login form. Reading a free lesson does not need an account, saving highlights across devices needs one, and charging a card always needs one.
 - Identify the caller. A browser user, a mobile app, a partner batch job, and an internal service each need a different kind of proof. A "log in with Google" button proves a person in a browser, while a partner batch job needs an API key stored in a vault.
 - Size the damage of a leak. A leaked credential might reset one person's password or empty every tenant. The PM locks down that blast radius, and engineering chooses rotation and storage.
 - Count the conversion cost. Every extra field and every "check your email" step loses some people, so measure the drop-off. Security theater that does not shrink who gets hurt after a leak only adds to that loss.
@@ -48,7 +48,7 @@ Five things happen between the browser and the server before any HTTP is sent ov
 | Place | What happens there |
 |---|---|
 | Browser or app | Opens `https://…` and runs the TLS handshake before it sends any HTTP. |
-| Your host or content delivery network (CDN) edge | Usually terminates TLS, which means it unwraps the tunnel and forwards plain HTTP to your app over the private network. |
+| Your host or content delivery network (CDN) edge | Terminates TLS in most setups, which means it unwraps the tunnel and forwards plain HTTP to your app over the private network. |
 | Your Next route handlers | Receive ordinary HTTP after the edge. Nobody writes OpenSSL code under `src/app/api`. |
 
 For a public site you own, the work is a checklist: register a domain, turn on HTTPS at the host, and set the `https://` address in configuration (Auth.js reads it from `AUTH_URL`). Local `http://localhost` has no TLS, and that is fine for development but not for production.
@@ -121,7 +121,7 @@ A certificate moves through four stages, and each stage has a product stake.
 |---|---|---|
 | Issue | The CA checks that you control the domain and issues the certificate, often for 90 days with Let's Encrypt. | Someone must automate renewal or remember to do it. |
 | Serve | The edge presents the certificate during the TLS handshake. | A wrong hostname or an expired certificate shows the browser's warning page instead of your product. |
-| Renew | A new certificate replaces the old one before it expires, and some hosts do this automatically. | A missed renewal causes an outage on whatever day the date arrives, often launch day. |
+| Renew | A new certificate replaces the old one before it expires, and many hosts rotate it on a schedule. | A missed renewal causes an outage on whatever day the date arrives, often launch day. |
 | Revoke | The CA marks a compromised certificate as bad. | Revocation is rare, and you still have to rotate the key and certificate yourself. |
 
 <ProductDecisions>
@@ -130,7 +130,7 @@ A certificate moves through four stages, and each stage has a product stake.
 
 - **Used in:** every public HTTPS product, mobile apps that talk to APIs, and partner webhooks.
 - **Prefer managed edge certs (Cloudflare, Vercel, cloud LB) when:** you do not want to run OpenSSL by hand.
-- **Avoid shipping money or login over HTTP "just for staging" when:** staging URLs leak into bookmarks and screenshots.
+- **Avoid shipping money or login over HTTP "only for staging" when:** staging URLs leak into bookmarks and screenshots.
 
 </ProductDecision>
 </ProductDecisions>
@@ -192,7 +192,7 @@ Browser holds a cookie (small note the server set earlier)
 
 A **cookie** is a small name=value string that the server asks the browser to store and send back on later requests to the same site. After a successful login, the server issues that string as a ticket for the session, or as a visitor id for anonymous claps. Users never type it the way they type a password. The next section covers how session cookies differ from tokens.
 
-Authorization usually rests on roles. A support tool might ship three named jobs: `user` reads their own tickets, `agent` replies, and `admin` refunds. Engineering stores those labels on the account and checks the label before each action. That scheme is **RBAC** (role-based access control), where a named **role** on the account decides which actions are allowed. This specimen uses `user` and `admin` in the same way.
+Authorization often rests on roles. A support tool might ship three named jobs: `user` reads their own tickets, `agent` replies, and `admin` refunds. Engineering stores those labels on the account and checks the label before each action. That scheme is **RBAC** (role-based access control), where a named **role** on the account decides which actions are allowed. This specimen uses `user` and `admin` in the same way.
 
 | Place | What happens there |
 |---|---|
@@ -226,7 +226,7 @@ Set-Cookie: authjs.session-token=…; Path=/; HttpOnly; Secure; SameSite=Lax
 
 **HttpOnly** is a flag on a cookie, and the server sets it when it creates the cookie. The single word `HttpOnly` tells the browser two things:
 
-- Send this cookie automatically on later requests to this site.
+- Send this cookie on every later request to this site without extra client code.
 - Do not let page JavaScript read it through `document.cookie`.
 
 | Place | What happens there |
@@ -544,7 +544,7 @@ The server never stores that reader's password. It stores a scrambled form of it
 | Server (`bcryptjs` here, cost 12) | Hashes the password on register and runs `bcrypt.compare` on sign-in. |
 | Database `passwordHash` column | Stores the hash and never the clear password. |
 
-A fast hash such as SHA-256 alone is the wrong choice for passwords, because attackers can try huge lists against a stolen table in very little time. Use a slow password hash such as bcrypt, and never log the password field.
+A fast hash such as SHA-256 alone is the wrong choice for passwords, because attackers can try huge lists against a stolen table in seconds. Use a slow password hash such as bcrypt, and never log the password field.
 
 The flow has three steps:
 
@@ -752,7 +752,7 @@ Bring this checklist to the review and assign an owner to every line.
 
 ## Specimen walkthrough with real values
 
-Anyone can read a free lesson without an account. Signing in unlocks highlights and comments, and claps stay anonymous through `ap_vid`. This section uses a captured localhost run for one fake person and shows the cookie, the encrypted token, and the follow-on API calls with real ids.
+Anyone can read a free lesson without an account. Signing in unlocks highlights and comments, and claps stay anonymous through `ap_vid`. You can create an account and follow this exact flow live on `https://anadi.space/login`; the screenshots and decrypted values below come from a local capture for one test user (`jordan.spec@example.com`) so we can inspect the raw session claims without exposing a real reader's session.
 
 ### Fake user for this classroom
 
@@ -790,19 +790,19 @@ The Network tab shows four steps for that sign-in, and every password login has 
 
 ### Session cookie in the browser
 
-In DevTools, open Application then Cookies then `localhost:3000`, and look for `authjs.session-token`.
+In DevTools, open Application then Cookies for `https://anadi.space` (or `http://localhost:3000` when running `npm run dev` on your laptop). Over production HTTPS, Auth.js prefixes the cookie name with `__Secure-` (`__Secure-authjs.session-token`, `Secure: true`); over local HTTP, the capture below shows `authjs.session-token`:
 
-| Cookie field | Captured value |
-|---|---|
-| Name | `authjs.session-token` |
-| Domain | `localhost` |
-| Path | `/` |
-| Expires | `2026-10-15T00:40:40.000Z` (14-day `maxAge`) |
-| Value length | 563 bytes |
-| HttpOnly | true |
-| Secure | false on localhost HTTP, and production HTTPS sets Secure |
-| SameSite | Lax |
-| `document.cookie` | An empty string, because JavaScript cannot read an HttpOnly cookie. |
+| Cookie field | Captured value (local HTTP) | On `https://anadi.space` (HTTPS) |
+|---|---|---|
+| Name | `authjs.session-token` | `__Secure-authjs.session-token` |
+| Domain | `localhost` | `anadi.space` |
+| Path | `/` | `/` |
+| Expires | `2026-10-15T00:40:40.000Z` (14-day `maxAge`) | 14-day rolling `maxAge` |
+| Value length | 563 bytes | ~560 bytes |
+| HttpOnly | true | true |
+| Secure | false (plain HTTP in local dev) | true |
+| SameSite | Lax | Lax |
+| `document.cookie` | Empty string (HttpOnly blocks JS) | Empty string (HttpOnly blocks JS) |
 
 A truncated preview of the value:
 

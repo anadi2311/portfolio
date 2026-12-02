@@ -38,12 +38,12 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "job",
-    successMessage: "Great — you are ready for Lesson 2.",
+    successMessage: "Great. You are ready for Lesson 2.",
     nextLessonHref: "/learn/product/business-objective",
     nextLessonLabel: "Lesson 2 · The business objective",
     readAgainHref: "/learn/product/how-pm-begins#lesson-top",
     readAgainHint:
-      "Re-read the opening of this lesson — the job is named in the first paragraphs, before “How PM work starts.”",
+      "Re-read the opening of this lesson. The job is named in the first paragraphs, before “How PM work starts.”",
   },
   "product/business-objective": {
     lessonHeading: "Lesson 2 · The business objective",
@@ -57,7 +57,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
       {
         id: "stack",
-        label: "The stack, login plan, and price — those unlock the objective",
+        label: "The stack, login plan, and price, because those unlock the objective",
       },
       {
         id: "roadmap",
@@ -69,12 +69,12 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "case",
-    successMessage: "Great — you are ready for Lesson 3.",
+    successMessage: "Great. You are ready for Lesson 3.",
     nextLessonHref: "/learn/product/product-strategy",
     nextLessonLabel: "Lesson 3 · Product strategy",
     readAgainHref: "/learn/product/business-objective#lesson-top",
     readAgainHint:
-      "Re-read the one-page case shape — objective links diagnosis to beachhead and a metric.",
+      "Re-read the one-page case shape. Objective links diagnosis to beachhead and a metric.",
   },
   "product/product-strategy": {
     lessonHeading: "Lesson 3 · Product strategy",
@@ -99,12 +99,12 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "refuse",
-    successMessage: "Great — you are ready for Lesson 4.",
+    successMessage: "Great. You are ready for Lesson 4.",
     nextLessonHref: "/learn/product/experiments",
     nextLessonLabel: "Lesson 4 · Experiments",
     readAgainHref: "/learn/product/product-strategy#lesson-top",
     readAgainHint:
-      "Re-read play / win / refuse — strategy is the no list doing work.",
+      "Re-read play / win / refuse. Strategy is the no list doing work.",
   },
   "product/experiments": {
     lessonHeading: "Lesson 4 · Experiments",
@@ -129,7 +129,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "card",
-    successMessage: "Great — you are ready for Lesson 5.",
+    successMessage: "Great. You are ready for Lesson 5.",
     nextLessonHref: "/learn/product/mvp-weekly-scope",
     nextLessonLabel: "Lesson 5 · From MVP to weekly scope",
     readAgainHref: "/learn/product/experiments#lesson-top",
@@ -143,7 +143,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       {
         id: "slice",
         label:
-          "A thin vertical slice that can move the scoreboard this week — not the whole dream roadmap",
+          "A thin vertical slice that can move the scoreboard this week, not the whole dream roadmap",
       },
       {
         id: "v1",
@@ -159,12 +159,12 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "slice",
-    successMessage: "Great — you are ready for Lesson 6.",
+    successMessage: "Great. You are ready for Lesson 6.",
     nextLessonHref: "/learn/product/product-leadership",
     nextLessonLabel: "Lesson 6 · Product leadership",
     readAgainHref: "/learn/product/mvp-weekly-scope#lesson-top",
     readAgainHint:
-      "Re-read Now / Next / Later and the one-page slice — MVP is learning scope, not crappy v1.",
+      "Re-read Now / Next / Later and the one-page slice. MVP is learning scope, not a rough v1.",
   },
   "product/product-leadership": {
     lessonHeading: "Lesson 6 · Product leadership and stakeholders",
@@ -173,7 +173,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       {
         id: "intent",
         label:
-          "Clear intent: outcome, constraints, appetite, and scoreboard — then trust on the how",
+          "Clear intent: outcome, constraints, appetite, and scoreboard, then trust on the how",
       },
       {
         id: "tickets",
@@ -189,12 +189,12 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "intent",
-    successMessage: "Great — you are ready for Lesson 7.",
+    successMessage: "Great. You are ready for Lesson 7.",
     nextLessonHref: "/learn/product/product-led-growth",
     nextLessonLabel: "Lesson 7 · Product-led growth",
     readAgainHref: "/learn/product/product-leadership#lesson-top",
     readAgainHint:
-      "Re-read “Empowered team: turn the ship” — clarity and competence before control; leader-leader, not a ticket bottleneck.",
+      "Re-read “Empowered team: turn the ship.” Clarity and competence come before control; leader-leader, not a ticket bottleneck.",
   },
   "product/product-led-growth": {
     lessonHeading: "Lesson 7 · Product-led growth vs sales-led",
@@ -219,12 +219,12 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "activation",
-    successMessage: "Great — you are ready for Lesson 8.",
+    successMessage: "Great. You are ready for Lesson 8.",
     nextLessonHref: "/learn/product/product-analytics-gtm",
     nextLessonLabel: "Lesson 8 · Product analytics and GTM",
     readAgainHref: "/learn/product/product-led-growth#lesson-top",
     readAgainHint:
-      "Re-read “Activation is the first metric” — signup is not success; define the first value behavior.",
+      "Re-read “Activation is the first metric.” Signup is not success; define the first value behavior.",
   },
   "product/product-analytics-gtm": {
     lessonHeading: "Lesson 8 · Product analytics and go-to-market",
@@ -252,7 +252,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "cohort",
-    successMessage: "Great — you are ready for Lesson 9.",
+    successMessage: "Great. You are ready for Lesson 9.",
     nextLessonHref: "/learn/product/pricing-business-case",
     nextLessonLabel: "Lesson 9 · Pricing as a business case",
     readAgainHref: "/learn/product/product-analytics-gtm#lesson-top",
@@ -284,7 +284,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "five",
-    successMessage: "Great — you are ready for Lesson 10.",
+    successMessage: "Great. You are ready for Lesson 10.",
     nextLessonHref: "/learn/product/product-sense-and-ai",
     nextLessonLabel: "Lesson 10 · Product sense, taste, and AI",
     readAgainHref: "/learn/product/pricing-business-case#lesson-top",
@@ -315,7 +315,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "own",
-    successMessage: "Great — you are ready for Lesson 11.",
+    successMessage: "Great. You are ready for Lesson 11.",
     nextLessonHref: "/learn/product/design-vision-branding",
     nextLessonLabel: "Lesson 11 · Vision, brand, and Figma",
     readAgainHref: "/learn/product/product-sense-and-ai#lesson-top",
@@ -346,7 +346,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       },
     ],
     correctOptionId: "brief",
-    successMessage: "Great — continue to the specimen workbook.",
+    successMessage: "Great. Continue to the specimen workbook.",
     nextLessonHref: "/learn/product/specimen-workbook",
     nextLessonLabel: "Specimen workbook · this site",
     readAgainHref: "/learn/product/design-vision-branding#lesson-top",
@@ -604,7 +604,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
     nextLessonLabel: "Eng 9 · Orchestration and BI",
     readAgainHref: "/learn/engineering/data-and-databases#lesson-top",
     readAgainHint:
-      "Re-read three desks, the CDC specimen (Neon → Kafka → ClickHouse → dbt marts), and why the clap path must not double-write.",
+      "Re-read the three stores, the CDC specimen (Neon → Kafka → ClickHouse → dbt marts), and why the clap path must not double-write.",
   },
   "engineering/data-orchestration-and-bi": {
     lessonHeading: "Eng 9 · Orchestration and BI",
@@ -614,7 +614,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
       {
         id: "superset-mart",
         label:
-          "Chart the dbt mart in Superset (or Looker/Hex); keep the metric definition in git — not a one-off SQL Lab calc on raw.*",
+          "Chart the dbt mart in Superset (or Looker/Hex); keep the metric definition in git instead of a one-off SQL Lab calc on raw.*",
       },
       {
         id: "grafana-raw",
@@ -768,7 +768,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
     nextLessonLabel: "Eng 14 · CDN, DNS, and the edge",
     readAgainHref: "/learn/engineering/helm-git-cicd#lesson-top",
     readAgainHint:
-      "Re-read CI vs CD, soft-wall promote (same SHA), Helm values stubs, and what .github/workflows/ci.yml proves today.",
+      "Re-read CI vs CD, soft-wall promotion (same image SHA), values-dev.yaml vs values-prod.yaml, and how ci.yml, publish-image.yml, and deploy-prod.yml split verification from release.",
   },
   "engineering/cdn-edge": {
     lessonHeading: "Eng 14 · CDN, DNS, and the edge",
@@ -807,7 +807,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
   "engineering/observability": {
     lessonHeading: "Eng 15 · Monitoring and observability",
     question:
-      "Support pastes an X-Request-Id from a failed clap. Which desk do they open first, and what is Prometheus for instead?",
+      "Support pastes an X-Request-Id from a failed clap. Which store do they open first, and what is Prometheus for instead?",
     options: [
       {
         id: "loki-prom",
@@ -833,7 +833,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
     nextLessonLabel: "Learn hub",
     readAgainHref: "/learn/engineering/observability#lesson-top",
     readAgainHint:
-      "Re-read three desks, how logApiRequest + recordHttpMetric wire clap, and Loki push vs Prom remote write.",
+      "Re-read the four signal stores, how logApiRequest + recordHttpMetric wire clap, and Loki push vs Prom remote write.",
   },
 };
 

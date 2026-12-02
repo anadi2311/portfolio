@@ -36,9 +36,9 @@ Docker uses three words that sound alike, and each names a different thing on th
 |---|---|---|
 | Image | A sealed package of operating system files, the app, and the start command, built from a Dockerfile. | `portfolio:local` after `docker build` |
 | Container | A running copy of an image, with its own process, filesystem view, and network. | What `docker run … portfolio:local` starts |
-| Registry | A server that stores tagged images so other machines can pull them. | GitHub Container Registry (GHCR) later; today the image can stay on your Docker Desktop |
+| Registry | A server that stores tagged images so other machines can pull them. | GitHub Container Registry (`ghcr.io/anadi2311/portfolio`, wired in [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd)); for local practice the image stays on Docker Desktop |
 
-Tag images with something that points at git, such as a short commit SHA. Prefer that over `latest`, because `latest` moves and a SHA tells you exactly which code is running.
+Tag images with something that points at git, such as a short commit SHA. Prefer that over `latest`, because `latest` moves and a SHA names the exact code that is running.
 
 Picture the image as a sealed appliance, the container as that appliance switched on, and the registry as the warehouse that shelves appliances for other machines.
 
@@ -133,7 +133,7 @@ docker build -t portfolio:local .
 docker run --rm -p 3000:3000 --env-file .env.local portfolio:local
 ```
 
-Open http://localhost:3000, sign in, save a highlight, and tap Clap. You are now talking to the containerized Next server, and its environment came from `--env-file`, not from a layer in the image.
+On your machine, open `http://localhost:3000`, sign in, save a highlight, and tap Clap. You are now talking to the containerized Next server (the exact same `Dockerfile` that serves `https://anadi.space`), and its environment came from `--env-file`, not from a layer in the image.
 
 If you omit `--env-file` and the shell has no matching variables, the app may fall back to classroom defaults, for example PGlite when `DATABASE_URL` is unset. That fallback decides how long your data lasts. It gives no reason to bake secrets into the image.
 
@@ -160,9 +160,9 @@ These three tools sit at different scales, and each fits a different moment.
 | Compose | Starts many containers on one network with a single up or down command. | You are testing the app with its dependencies, or running the change-data-capture lab. |
 | Kubernetes (next lesson) | Schedules the same images across a cluster and keeps them in the desired state. | You need a shared or production-shaped deploy, first on kind or k3s and then on Google Kubernetes Engine (GKE). |
 
-Compose is a good way to test on your machine. Running Learn at scale on Google Kubernetes Engine (GKE) still needs a cluster that pulls the same image you build here, and Compose does not replace that image. It usually runs images you already built.
+Compose is a good way to test on your machine. Running Learn at scale on Google Kubernetes Engine (GKE) still needs a cluster that pulls the same image you build here, and Compose does not replace that image. In most setups it runs images you already built.
 
-You have already felt the network rule. Inside Compose, ClickHouse answers at `http://clickhouse:8123`. From the Mac browser you open `localhost:8089` for Superset, because that port is published. Mixing up those two viewpoints produces "connection refused" errors while the lab is perfectly healthy.
+You have already felt the network rule. Inside Compose, ClickHouse answers at `http://clickhouse:8123`. From the Mac browser you open `localhost:8089` for Superset, because that port is published. Mixing up those two viewpoints produces "connection refused" errors while the lab is healthy.
 
 ## Checklist for a shippable image
 
@@ -210,7 +210,7 @@ Before you schedule any pods, five checks decide whether the image is ready:
 | Tagging only `latest` | Nobody can say which git commit is live. |
 | Expecting `localhost` inside a container to reach ClickHouse on the Mac | Inside Compose the service name is the address, and you publish ports for the browser. |
 | Skipping `.dockerignore` | The build context grows huge, secret files slip in, and builds slow down. |
-| Treating a working Compose stack as a production deploy | You tested locally, and the cluster lesson still has to run the image under a scheduler. |
+| Treating a working Compose stack as a production deploy | You tested on your laptop, and the cluster lesson still has to run the image under a scheduler. |
 
 ## Exercise
 
@@ -234,7 +234,7 @@ Before you schedule any pods, five checks decide whether the image is ready:
 | Official Docker concepts | [Docker overview](https://docs.docker.com/get-started/docker-overview/) | Image, container, client, daemon. |
 | Next.js in Docker | [Next.js → Docker](https://nextjs.org/docs/app/getting-started/deploying#docker-image) | Standalone output pattern this specimen follows. |
 | Compose networks | [Networking in Compose](https://docs.docker.com/compose/networking/) | Service DNS on a shared network. |
-| Ticket → image → cluster map | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | Where the image hop sits in ship robots. |
+| Ticket → image → cluster map | [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) | How container images fit into automated CI/CD pipelines. |
 | Analytics Compose lab | [Data, databases, and pipelines](/learn/engineering/data-and-databases) | Multi-service specimen already running under Compose. |
 | Next classroom | [Kubernetes and VPC networking](/learn/engineering/kubernetes-networking) | Schedule this image on kind/k3s, then GKE. |
 

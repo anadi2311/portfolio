@@ -185,7 +185,7 @@ export function CloudPathToUrlDiagram() {
     <PaperFigure
       title="From Google account to a public URL"
       alt="Flow from Google account through GCP project and billing, Secret Manager, Portfolio on a cluster, then load balancer IP or nip.io or a real domain"
-      caption="A public Learn URL needs a billable project, secrets outside git, a running image, and a hostname plan. CI/CD promotes the image; CDN polishes DNS later."
+      caption="A public Learn URL needs a billable project, secrets outside git, a running image, and a hostname plan. CI/CD promotes the image; Cloudflare fronts the public domain."
       viewBox="0 0 920 420"
     >
       <ArrowDefs />
@@ -199,7 +199,7 @@ export function CloudPathToUrlDiagram() {
       <Box x={670} y={40} w={210} h={70} label="Portfolio on cluster" sub="same Docker image" />
 
       <Arrow x1={775} y1={110} x2={775} y2={150} />
-      <Box x={320} y={160} w={280} h={70} label="Load balancer / nip.io" sub="or later anadi.space" highlight />
+      <Box x={320} y={160} w={280} h={70} label="Ingress + Cloudflare" sub="dev.anadi.space / anadi.space" highlight />
       <Arrow x1={600} y1={195} x2={650} y2={195} />
       <Box x={650} y={160} w={230} h={70} label="Reader opens URL" sub="Learn in the browser" />
 
@@ -343,10 +343,10 @@ export function SecretManagerToPodDiagram() {
         Same names as the app: DATABASE_URL, AUTH_SECRET
       </text>
       <text x={460} y={270} textAnchor="middle" fill={INK} fontSize={14} fontFamily={DIAGRAM_FONT}>
-        Lab today: create and read a placeholder in Secret Manager with gcloud.
+        Practice lab: create and read a test secret in Secret Manager with gcloud.
       </text>
       <text x={460} y={310} textAnchor="middle" fill={INK} fontSize={13} fontFamily={DIAGRAM_FONT} opacity={0.8}>
-        Full ExternalSecret YAML hardens with portfolio-infra and Helm.
+        ExternalSecret YAML in portfolio-infra syncs keys into learn-dev and learn-prod.
       </text>
     </PaperFigure>
   );

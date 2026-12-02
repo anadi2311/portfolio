@@ -22,4 +22,10 @@ export const talks: Talk[] = [
     uploaded: "2025-07-04",
     note: "DCTRL talk on why Ethereum’s consensus layer needs more operators, not fewer, and how distributed validators push that goal. Companion to the staking and infra work on Obol.",
   },
+  {
+    title: "Leverage infra for real-world assets",
+    youtubeId: "t2vSMW_lNLQ",
+    uploaded: "2026-11-20",
+    note: "DCTRL talk on the infrastructure behind real-world assets (RWA): property, bonds, and other assets represented on a blockchain, and how operators put that rail to work.",
+  },
 ];

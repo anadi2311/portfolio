@@ -838,12 +838,12 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
   "engineering/move-to-vercel": {
     lessonHeading: "Bonus · Moving off GKE to Vercel",
     question:
-      "Maya wants to stop paying for the idle GKE cluster without breaking anadi.space. Which order is safe?",
+      "This site moved off an idle GKE cluster to stop paying for quiet hours. Which statement matches the lesson?",
     options: [
       {
-        id: "order",
+        id: "relative",
         label:
-          "Deploy and test on Vercel, switch the Cloudflare records to Vercel with the gray cloud, uninstall Helm until zero forwarding rules remain, then turn GKE off in Terraform",
+          "Hobby PaaS can be free for a quiet personal site; larger companies often pick cloud or bare metal because a managed platform gets expensive with seats, traffic, and features, and the safe cutover deploys Vercel before switching DNS and deleting GKE",
       },
       {
         id: "delete-first",
@@ -851,9 +851,9 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
           "Turn GKE off in Terraform first to stop the bill, then set up Vercel and switch DNS",
       },
       {
-        id: "orange",
+        id: "always-vercel",
         label:
-          "Switch DNS to Vercel but keep the orange cloud on, so Cloudflare keeps its cache and certificate in front of Vercel",
+          "Every product should move to Vercel Hobby once traffic is low, including commercial apps that need private networks",
       },
       {
         id: "skip-helm",
@@ -861,13 +861,13 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
           "Skip helm uninstall, because deleting the cluster also deletes the load balancers its Ingress created",
       },
     ],
-    correctOptionId: "order",
-    successMessage: "Great. That order leaves a working site and a way back after every step.",
+    correctOptionId: "relative",
+    successMessage: "Great. Cost is relative, and the cutover still leaves a way back after every step.",
     nextLessonHref: "/learn",
     nextLessonLabel: "Learn hub",
     readAgainHref: "/learn/engineering/move-to-vercel#lesson-top",
     readAgainHint:
-      "Re-read the cutover order, why the cloud turns gray, and why Helm uninstall comes before the Terraform change.",
+      "Re-read the cost spectrum table, the cutover order, why the cloud turns gray, and why Helm uninstall comes before the Terraform change.",
   },
 };
 

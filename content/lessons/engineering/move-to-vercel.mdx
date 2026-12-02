@@ -1,31 +1,38 @@
 ---
 title: "Bonus: Moving off GKE to Vercel"
-summary: "Maya moves anadi.space from a Google Kubernetes Engine cluster to Vercel's free Hobby plan: why an idle cluster still bills, which jobs the edge and the host trade, the safe cutover order, copying secrets without printing them, the DNS switch to gray cloud, replacing edge rules, and turning the cluster and its deploy workflows down so nothing keeps charging."
+summary: "This site moves anadi.space from Google Kubernetes Engine to Vercel's free Hobby plan to stop paying for idle cloud hours, then teaches the relative cost of managed hosts versus cloud and bare metal, the safe cutover order, DNS and certificates, edge rules, teardown, and project deletion."
 audience: Both
 status: published
 order: 16
 ---
 
-Maya opens the Google Cloud billing page on the first of the month. Learn had a quiet week, a few hundred readers, and the invoice still shows a full month of one node, one cluster, and four load-balancer forwarding rules. The cluster ran every hour of every night whether Jordan opened a lesson or not.
+This site deleted its Google Kubernetes Engine (GKE) path and moved `anadi.space` to Vercel's free Hobby plan for one reason: to stop paying for idle cloud hours on a personal teaching product. The earlier lessons built that path on purpose. [Platform and cloud](/learn/engineering/platform-cloud) created the network and the cluster, [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) shipped the same image to `learn-dev` and `learn-prod`, and [CDN, DNS, and the edge](/learn/engineering/cdn-edge) put the domain in front of it. This bonus lesson walks the reverse: same domain, code, and database; a free personal host; then the cluster and the Google Cloud project go away so nothing keeps charging.
 
-The earlier lessons built that path on purpose. [Platform and cloud](/learn/engineering/platform-cloud) created the network and the cluster, [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) shipped the same image to `learn-dev` and `learn-prod`, and [CDN, DNS, and the edge](/learn/engineering/cdn-edge) put `anadi.space` in front of it with Cloudflare. This bonus lesson walks the move in the other direction: Maya keeps the same domain, code, and database, hands hosting to Vercel, and turns the cluster off so it stops charging.
+That choice is relative. Vercel Hobby fits a single author hosting a quiet Next.js site. Larger companies with steady traffic, many seats, private networks, long-running workers, or compliance needs often stay on a cloud they control, or on bare metal they lease, because a managed platform like Vercel gets expensive once those features and that scale stack up.
 
-<Key>Move the traffic first, prove the new host serves the same pages, and only then delete the old one.</Key>
+<Key>More managed hosting saves operator time and often costs more per unit of work once traffic, seats, and features grow.</Key>
 
-## The bill for an idle cluster
+## Free PaaS, cloud hours, and bare metal
 
-A Google Kubernetes Engine (GKE) cluster charges by the hour for the machines and network pieces that exist, not for the readers who visit. Picture Jordan reading one lesson at 9 p.m. and nobody else visiting until morning. The cluster still pays for these parts through the whole night:
+Hosting sits on a spectrum. At one end, a platform as a service (PaaS) such as Vercel builds from Git, issues certificates, runs a content delivery network (CDN), and starts a short-lived **function** per request. At the other end, bare metal means you or a landlord own or lease physical servers and pay for power, network, and replacements. A public cloud sits in between: you rent virtual machines and managed services by the hour, and you still size the network and the cluster yourself.
 
-- **The node.** A node is the virtual machine that runs your Pods. This specimen used one `e2-medium` machine, which lists at about twenty-five US dollars a month in `us-central1`.
-- **The cluster fee.** Google charges a management fee per cluster per hour. One zonal cluster per billing account fits inside Google's free-tier credit, so this lab paid nothing for it, and a second cluster would.
-- **The forwarding rules.** Each GKE Ingress (the Kubernetes object that holds host and path rules) makes Google create a load balancer, and each load balancer has forwarding rules, the public entry points that hold its Internet Protocol (IP) address. Two environments, each with one rule for plain HTTP and one for encrypted HTTPS, made four rules, and the first five rules list at about eighteen dollars a month together.
-- **The disk.** Each node has a boot disk that bills by size and time.
+List prices change, so treat the numbers below as order-of-magnitude examples for `us-central1` and recheck the linked pricing pages before a review:
 
-Prices change, so check the [GKE](https://cloud.google.com/kubernetes-engine/pricing) and [load balancing](https://cloud.google.com/vpc/network-pricing) pricing pages before you quote numbers in a review.
+| What you run | How it meters | Example list rate | What that means for a quiet personal site |
+|---|---|---|---|
+| One GKE `e2-medium` node (2 vCPU, 4 GiB) | Per second while the virtual machine exists | About **$0.034 per hour** (~$25 per month if it runs all month) | You pay through the night even when Jordan is asleep. |
+| GKE cluster management fee | Flat **$0.10 per cluster per hour** (~$73 per month) | Google's free-tier credit covers about one zonal or Autopilot cluster per billing account | A second cluster starts the real fee. |
+| Load-balancer forwarding rules | **$0.025 per hour** for the first five rules (~$18 per month), then $0.01 per hour each | Two Ingress environments with HTTP and HTTPS made four rules inside that first band | The rules bill while they exist, with or without readers. |
+| Boot disk on the node | Size × time | A few dollars per month at classroom sizes | Stops when the disk is deleted. |
+| Vercel Hobby | Plan fee | **$0**, personal and non-commercial | Quiet nights cost nothing. Plan limits and the non-commercial clause still apply. |
+| Vercel Pro | Seat fee plus usage | About **$20 per user per month**, then bandwidth, builds, and function execution | Fine for a small commercial team. Cost climbs with seats, traffic, and preview builds. |
+| Bare metal / colo | Hardware (or lease) plus power and network | A leased 1U machine can list in the tens to low hundreds of dollars per month, with no per-request markup | Wins when load is high and steady, and a team can own the machines. |
 
-A platform as a service (PaaS) bills a different way. Vercel's **Hobby** plan is free for personal, non-commercial projects. Vercel builds the Next.js app from GitHub and runs each server request in a short-lived **function** that starts when a request arrives and can pause when nobody is visiting. Quiet nights cost nothing. The trade is control. You give up the Kubernetes objects you can inspect, the long-running Node process, and the private network you sized yourself. Vercel's plan limits also apply, and a commercial product needs the paid Pro plan.
+Picture Jordan opening one lesson at 9 p.m. and nobody else visiting until morning. On GKE, the node, the cluster fee (after free credit), the forwarding rules, and the disk keep metering every hour of that night. On Vercel Hobby, those hours cost zero. On bare metal the machine was already paid for that month, so one quiet night does not change the invoice either, but you already bought capacity whether anyone showed up.
 
-For a teaching site with a few hundred readers a week, the idle cluster is most of the bill. For a product with steady traffic, background workers, or private network requirements, the cluster can still be the right call.
+Companies pick further down the spectrum for scale, not for sport. A product with thousands of concurrent users, background workers, a private network path to a database, or a compliance rule that forbids a shared multi-tenant host often needs cloud virtual machines or bare metal. At that size, Vercel's seat fees plus function and bandwidth usage can outrun renting equivalent compute on Google Cloud or AWS, and the team may want Kubernetes objects, custom sidecars, and network rules they control. The reverse is also true: a teaching site with a few hundred readers a week should not rent a cluster overnight to prove a point after the lab is done.
+
+This specimen used the free PaaS end after the GKE lab. The rest of the page is the cutover, not a claim that every product should follow.
 
 ## Two paths to the same page
 
@@ -76,7 +83,7 @@ Steps 4 and 5 happen only after step 3 has held for a while. DNS answers can sta
 
 ## Specimen: moving anadi.space to Vercel
 
-This section follows Maya through the real move on this site. It covers the Vercel project and its secrets, a build fix, testing before cutover, the DNS switch, the replacement edge rules, the teardown, the deploy workflows, and the way back if the cluster ever needs to wake up.
+This section follows Maya through the real move on this site. It covers the Vercel project and its secrets, a build fix, testing before cutover, the DNS switch, the replacement edge rules, the teardown, the deploy workflows, and the choice between keeping the Google Cloud project and deleting it.
 
 ### Create the project and copy secrets
 
@@ -197,7 +204,7 @@ The apply workflow runs only when someone starts it by hand. Maya starts it from
 gcloud container clusters list --project=$PROJECT_ID
 ```
 
-`Listed 0 items.` means the cluster bills nothing. The network, Secret Manager, and the Terraform runner identity stay, because they cost little or nothing idle and the cluster needs them to wake again.
+`Listed 0 items.` means the cluster bills nothing. The project still holds the network, Secret Manager, the Terraform state bucket, and the runner identity. The last step below decides whether to keep them.
 
 ### Retire the deploy workflows
 
@@ -210,20 +217,28 @@ gh workflow disable "Publish and deploy learn-dev"
 gh workflow disable "Deploy to learn-prod (manual)"
 ```
 
-Disabling keeps the files in the repository, so `gh workflow enable` restores them in one command. The `ci` workflow stays on, because lint, type checks, and tests on each pull request protect the code no matter where it runs. The two Terraform workflows in `portfolio-infra` stay on as well. The plan runs only on infrastructure pull requests, and the apply runs only by hand.
+Disabling keeps the files in the repository, so `gh workflow enable` restores them in one command. The `ci` workflow stays on, because lint, type checks, and tests on each pull request protect the code no matter where it runs. The two Terraform workflows in `portfolio-infra` can stay on while the Google Cloud project exists, because the plan runs only on infrastructure pull requests and the apply runs only by hand.
 
 Deploys now follow Vercel's Git rules. Pushing to `main` deploys Production, and pushing any other branch gives Maya a Preview URL to test before she merges.
 
 One part of [observability](/learn/engineering/observability) changes on functions. The app schedules its Prometheus metrics push five seconds after a request, and it sends Loki log lines without waiting for them. On an always-on Pod those pushes run. On Vercel, a function can pause as soon as it sends the response, so some pushes never leave. Vercel's own runtime logs still record each JSON log line. Next.js offers `after()` to run work once the response has gone out, and wrapping the pushes in it is the fix for this gap.
 
-### Wake the cluster again
+### Keep the project or delete it
 
-Each step has a way back, so the Kubernetes path stays a lab Maya can reopen:
+With the cluster gone, Maya has two ways to finish. Keeping the Google Cloud project leaves a few cents of storage and secrets on the bill, and the Kubernetes path stays a lab she can reopen:
 
 1. Set `enable_gke = true` in a pull request, review the plan, merge, and run the apply workflow.
 2. Install External Secrets and its `ClusterSecretStore` on the new cluster, as in [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd).
 3. Enable the two deploy workflows and run them, or `helm install` the chart into `learn-dev` and `learn-prod` by hand.
 4. Point the Cloudflare records at the new load balancer IPs, turn the orange cloud back on, and restore the Cloudflare rules.
+
+Deleting the project brings the Google Cloud bill to zero, and it removes everything inside at once: secrets, the Terraform state bucket, the network, and the service accounts. Maya runs three checks first. She confirms Vercel holds every secret the app reads, because Secret Manager stops being a backup. She revokes any token that lived only in Secret Manager, such as the GitHub token the cluster used to pull private images, so it cannot outlive its purpose. She disables the Terraform workflows, because they sign in through the project's identity setup and would fail on the next run. Then she deletes it:
+
+```bash
+gcloud projects delete $PROJECT_ID
+```
+
+Google keeps a deleted project for 30 days, and `gcloud projects undelete $PROJECT_ID` restores it inside that window. After that, waking the cluster means rebuilding the project from the [Platform and cloud](/learn/engineering/platform-cloud) lab. This site took the second path.
 
 The domain and the database never moved, so readers keep their bookmarks and their highlights through every switch.
 
@@ -231,11 +246,11 @@ The domain and the database never moved, so readers keep their bookmarks and the
 
 <ProductDecisions intro="Use these guidelines when deciding where a product runs and how to move it.">
 
-<ProductDecision title="Free PaaS for a quiet product">
+<ProductDecision title="Free or low-cost PaaS for a quiet personal product">
 
-- **Used in:** personal sites, teaching specimens, and early products where most nights see no traffic.
-- **Prefer when:** the app is a Next.js site with light server rendering and managed data stores, and the plan's terms fit the product.
-- **Avoid when:** the product earns money on a Hobby-style plan, needs long-running workers, or needs a private network path to its database.
+- **Used in:** personal sites and teaching specimens where most nights see no traffic and the plan's non-commercial terms fit.
+- **Prefer when:** idle cloud hours would be most of the bill, and the app is light server rendering plus managed data stores.
+- **Avoid when:** seats, traffic, workers, private networks, or compliance make a managed platform's usage bill larger than cloud or bare-metal rent, or the product earns money on a Hobby-style plan.
 
 </ProductDecision>
 <ProductDecision title="Cutover in an order you can undo">
@@ -276,7 +291,7 @@ The domain and the database never moved, so readers keep their bookmarks and the
 
 ## Exercise
 
-1. List each resource on your own cloud bill that runs while nobody visits, and write next to each one what it costs per month at list price.
+1. Pick one resource you run today (a VM, a PaaS project, or a laptop-only demo). Write its list price per hour or per month, then write one sentence on why a larger company with the same app shape might pick a different point on the managed-to-bare-metal spectrum.
 2. Draw the request path for your product before and after a host move, and mark which hop owns TLS, caching, the firewall, and redirects in each version.
 3. Write the five cutover steps for your product, and next to each one write the exact action that undoes it.
 4. Name every secret your app reads in production, where it lives today, and which system becomes the source of truth after the move.
@@ -286,7 +301,7 @@ The domain and the database never moved, so readers keep their bookmarks and the
 
 ## Check
 
-> A GKE cluster bills for nodes, the cluster fee, disks, and ___ while nobody visits. The safe order is build on Vercel, test the vercel.app address, switch ___, uninstall Helm, and then turn GKE off in ___. The gray cloud means Cloudflare answers ___ and leaves the request path. With the gray cloud, Vercel gets its HTTPS certificate from ___. Helm uninstall runs first so the cluster can delete its ___. The command that proves the load balancers are gone prints ___.
+> On the cost spectrum, a free PaaS fits a quiet personal site, while larger companies often pick ___ or ___ once seats, traffic, and features grow. A GKE `e2-medium` node lists near ___ per hour. The safe order is build on Vercel, test the vercel.app address, switch ___, uninstall Helm, and then turn GKE off in ___. The gray cloud means Cloudflare answers ___ and leaves the request path. With the gray cloud, Vercel gets its HTTPS certificate from ___. Helm uninstall runs first so the cluster can delete its ___.
 
 <InlineLessonQuiz slug="engineering/move-to-vercel" />
 
@@ -295,8 +310,9 @@ The domain and the database never moved, so readers keep their bookmarks and the
 | Learning goal | Start here | What it adds beyond this lesson |
 |---|---|---|
 | GKE costs | [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) | Cluster fees, the free-tier credit, and node pricing by machine type |
-| Load balancer costs | [Cloud networking pricing](https://cloud.google.com/vpc/network-pricing) | Forwarding rule and data processing charges |
-| Vercel plans | [Vercel pricing](https://vercel.com/pricing) | Hobby limits, the non-commercial clause, and Pro features |
+| Compute Engine VM rates | [Compute Engine pricing](https://cloud.google.com/compute/all-pricing) | Per-hour list rates for machine types such as `e2-medium` |
+| Load balancer costs | [Cloud Load Balancing pricing](https://cloud.google.com/load-balancing/pricing) | Forwarding rule and data processing charges |
+| Vercel plans | [Vercel pricing](https://vercel.com/pricing) | Hobby limits, the non-commercial clause, Pro seats, and usage |
 | Custom domains on Vercel | [Vercel domains documentation](https://vercel.com/docs/domains) | Apex and `www` records, redirects, and certificate issuance |
 | Vercel environment variables | [Vercel environment variables](https://vercel.com/docs/environment-variables) | Production, Preview, and Development targets, and Sensitive variables |
 | Vercel firewall | [Vercel WAF custom rules](https://vercel.com/docs/vercel-firewall/vercel-waf/custom-rules) | Rate limits, challenges, and blocks at Vercel's edge |

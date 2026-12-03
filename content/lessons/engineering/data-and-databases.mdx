@@ -20,7 +20,7 @@ Airflow, Superset, and chart craft continue in [Orchestration and BI](/learn/eng
 
 Engineering picks Postgres, MongoDB, or a warehouse product. You own who gets hurt when that choice fails and how late a report copy may be. Four questions come up in almost every review.
 
-- Which job needs the store? Reading a free lesson does not need a database write. Saving a highlight across devices does need a database write. Charging a card needs a must-keep store on the click path.
+- Which job needs the store? Reading a free lesson usually does not need a database write. Saving a highlight across devices does. Charging a card needs a must-keep store on the click path.
 - Who may see the raw fact? For instance, take an intern who exports every highlight row (quote, email, user id) into a company Google Sheet titled "Lesson engagement." Leadership likes the chart. Legal sees personal data in a file half the company can open, and that is a privacy incident.
 - How late may the copy be? Support answering "did my highlight save?" needs seconds. A weekly author email can wait until Monday. A team that streams data because Kafka looks good on a resume ends up with an always-on pager for a nightly job.
 - What does a wrong schema cost? Renaming `lessonSlug` after a thousand rows exist means a migration, a dual-write window, and a support script. The PM decides whether the change is worth that week.
@@ -45,19 +45,19 @@ Store A is Postgres, which this site uses. The fact becomes two related **rows**
 | `highlight` | `lessonSlug` | `engineering/data-and-databases` |
 | `highlight` | `quote` | `Pick the store for the job` |
 
-Think of that table pair as a filing card. The named slots are the columns, there is one card per highlight, and a pointer runs from the highlight back to Jordan's user row. If you delete the user, the highlights go with them (`onDelete: cascade`). Tomorrow on another laptop, Jordan still has the quote. That promise makes this store a **ledger**, also called the system of record. If the ledger is empty, the product lied to him.
+Think of that table pair as a form with named fields. The fields are the columns, there is one row per highlight, and a pointer runs from the highlight back to Jordan's user row. If you delete the user, the highlights go with them (`onDelete: cascade`). Tomorrow on another laptop, Jordan still has the quote. That promise makes this store a **ledger**, also called the system of record. If the ledger is empty, the product lied to him.
 
 Store B is a MongoDB-shaped document. The same facts become one nested **document**, a record shaped like JavaScript Object Notation (JSON) that you intend to keep.
 
 ```json
 {
- "_id": "c0a6d3af-86dd-4fa6-9ded-9f6fa760bb30",
- "user": {
- "id": "e53096c4-2aa7-4746-85e4-9a31d3e2d231",
- "email": "jordan.spec@example.com"
- },
- "lessonSlug": "engineering/data-and-databases",
- "quote": "Pick the store for the job"
+  "_id": "c0a6d3af-86dd-4fa6-9ded-9f6fa760bb30",
+  "user": {
+    "id": "e53096c4-2aa7-4746-85e4-9a31d3e2d231",
+    "email": "jordan.spec@example.com"
+  },
+  "lessonSlug": "engineering/data-and-databases",
+  "quote": "Pick the store for the job"
 }
 ```
 
@@ -160,7 +160,7 @@ Open [/login](/login), sign in, select text on this lesson, save a highlight, an
 | Clap | `POST …/reactions` writes Postgres `lesson_reaction`, invalidates the Redis count cache, and sets the `ap_vid` cookie. |
 | Pass Check | `POST …/finishes` creates at most one `lesson_finish` row per visitor. |
 
-The schema source of truth in code is `src/db/schema.ts`. Two connection strings matter. `DATABASE_URL` is the app's Postgres pooler connection. `DATABASE_CDC_URL` is a Neon **direct** (non-pooler) URL that only change-data-capture tooling uses, covered in [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc). The Upstash keys drive the Redis cache and rate limits, and `.env.template` lists their names. Match the filing-card columns above to the TypeScript fields. If highlights or claps are missing after a server restart and you never set `DATABASE_URL`, you were on PGlite, which is the classroom demo and gives no Neon durability. With Neon wired, both survive. A Redis flush alone must not wipe clap totals. The API routes also emit ops logs and Prometheus metrics, but those go to Grafana and Loki and are not product ledgers (see [observability](/learn/engineering/observability)).
+The schema source of truth in code is `src/db/schema.ts`. Two connection strings matter. `DATABASE_URL` is the app's Postgres pooler connection. `DATABASE_CDC_URL` is a Neon **direct** (non-pooler) URL that only change-data-capture tooling uses, covered in [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc). The Upstash keys drive the Redis cache and rate limits, and `.env.template` lists their names. Match the table columns above to the TypeScript fields. If highlights or claps are missing after a server restart and you never set `DATABASE_URL`, you were on PGlite, which is the classroom demo and gives no Neon durability. With Neon wired, both survive. A Redis flush alone must not wipe clap totals. The API routes also emit ops logs and Prometheus metrics, but those go to Grafana and Loki and are not product ledgers (see [observability](/learn/engineering/observability)).
 
 ### Schema and migrations
 
@@ -215,7 +215,7 @@ If you can retell the three stores, the difference between a ledger and a cache,
 - [Kinds of databases](#kinds-of-databases) covers warehouses, search, and other store types.
 - [When the product database is not enough](#when-the-product-database-is-not-enough) explains why "keep adding rows" fails for reports.
 - [From a click to a report](#from-a-click-to-a-report) covers ETL, ELT, reverse ETL, batch, stream, and CDC.
-- [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc) walks this site's path from Postgres to ClickHouse, with a cast of parts, the ports, and a table of data shapes. Its **Tech depth** panel has the YAML and SQL.
+- [Specimen: author analytics via CDC](#specimen-author-analytics-via-cdc) walks this site's path from Postgres to ClickHouse, with the services involved, the ports, and a table of data shapes. Its **Tech depth** panel has the YAML and SQL.
 - [Pipeline components in depth](#pipeline-components-in-depth) teaches Postgres, Kafka, ClickHouse, and dbt one at a time.
 - [dbt and transforms on the warehouse](#dbt-and-transforms-on-the-warehouse) explains the raw, staging, marts, and `fct_` names, with a snapshot from the lab.
 - [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) covers who runs dbt, Superset, BI tools, and chart craft.
@@ -435,9 +435,9 @@ For instance, take two analysts who each paste a "highlights per lesson" query i
 
 <TechDepth>
 
-**Orchestration (short).** Something has to press `dbt run` on a timer. This specimen's runner is **Airflow** in the `portfolio-data` Compose lab (directed acyclic graph (DAG) `portfolio_dbt_hourly`, UI at `:8088`, paused by default). [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) has the full menu and the lab steps. You can still run `run-dbt.sh` by hand on the host.
+**Orchestration (short).** Something has to press `dbt run` on a timer. This specimen's runner is **Airflow** in the `portfolio-data` Compose lab (directed acyclic graph (DAG) `portfolio_dbt_hourly`, UI at `:8088`, paused by default). [Orchestration and BI](/learn/engineering/data-orchestration-and-bi) has the full walkthrough and the lab steps. You can still run `run-dbt.sh` by hand on the host.
 
-**CI/CD is a different job from data pipelines.** For instance, take an engineer merging a fix to highlight save. **Continuous integration (CI)** is the automated workflow that runs tests on that pull request. **Continuous delivery or deployment (CD)** is the automated workflow that ships a release to a host after the merge. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) teaches that craft. A **data** pipeline reshapes finishes for the author chart, and green CI does not prove the chart is correct.
+**CI/CD is a different job from data pipelines.** For instance, take an engineer merging a fix to highlight save. **Continuous integration (CI)** is the automated workflow that runs tests on that pull request. **Continuous delivery or deployment (CD)** is the automated workflow that ships a release to a host after the merge. [Helm, Git, and CI/CD](/learn/engineering/helm-git-cicd) teaches that craft. A **data** pipeline reshapes finishes for the author chart, and a green pull-request check does not prove the chart is correct.
 
 **Idempotent jobs.** An **idempotent** job can run twice and leave the same correct result. Re-running Tuesday's batch should not double-count finishes. Engineers design replace-by-partition or merge-by-key for this. The product symptom of a miss is a dashboard that jumps to twice its value after a retry.
 
@@ -518,7 +518,7 @@ Engineering and analytics agree on a contract made of four pieces:
 | Warehouse tables | Database `raw`, MergeTree tables keyed like the Postgres primary keys | A Kafka retry double-counts rows. |
 | Freshness | Seconds to minutes is fine for author charts | Support treats Superset as the live clap UI. |
 
-Hallway talk mixes up four names, and each one has a separate job in this specimen:
+People mix up four names in review, and each one has a separate job on this site:
 
 | Name | Plain job on this specimen |
 |---|---|
@@ -540,7 +540,7 @@ A **port** is a numbered door on a machine so that traffic finds the right progr
 | `localhost:8083` | The Connect REST API | The worker (register, pause, and status) |
 | `localhost:8123` | The ClickHouse HTTP API | The warehouse (ping and SQL) |
 
-Industry habit often puts Kafka on **9092**, Connect REST on **8083**, and ClickHouse HTTP on **8123**. This specimen pins those in `compose/docker-compose.yml`, where `"8083:8083"` maps the Mac door to the container door. You could remap the left side, and then your curl URL would change.
+Industry habit often puts Kafka on **9092**, Connect REST on **8083**, and ClickHouse HTTP on **8123**. This site pins those in `compose/docker-compose.yml`, where `"8083:8083"` maps the port on your laptop to the port inside the container. You could remap the left side, and then your curl URL would change.
 
 Follow one clap down the pipe and watch its shape change:
 

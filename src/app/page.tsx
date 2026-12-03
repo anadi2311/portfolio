@@ -23,8 +23,8 @@ export default function Home() {
           </span>
         </h1>
         <p className="shore-rise mt-5 max-w-[34rem] text-[1rem] leading-6 text-ink-2 sm:text-[1.125rem] sm:leading-7">
-          Free PM and tech lessons on one live product. Beyond vibe coding: from
-          a PoC to products that scale.
+          Free PM and tech lessons on one live product. From a proof of concept
+          to products that scale.
         </p>
         <div className="shore-rise mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
           <Link href={TRACKS[0].href} className="btn-lamp">

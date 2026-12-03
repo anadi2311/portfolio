@@ -660,7 +660,7 @@ Values flow like this:
 ```text
 ci.auto.tfvars / terraform.tfvars  (project id, flags)
         ↓
-variables.tf      (declares which knobs exist and their types)
+variables.tf      (declares which inputs exist and their types)
         ↓
 main.tf           (module "network" / "secrets" / "runner")
         ↓
@@ -745,7 +745,7 @@ Two different objects matter here:
 
 The `portfolio_runner` module does both when you set `create_terraform_runner_sa = true`. The `google_service_account` block opens the identity. Each `google_project_iam_member` block is one binding made of a project, a role, and `member = "serviceAccount:…email…"`. Terraform's plan shows the service account plus its IAM member rows.
 
-Picture a coat-check tag. The service account is the tagged jacket, and it says who is there. Each IAM binding is a stamp that says which rooms that jacket may enter. Without stamps, the jacket hangs in the closet and nobody opens the VPC door.
+Picture a badge at a desk. The service account is the badge: it names who is calling. Each IAM binding stamps which actions that badge may take. Without those stamps, the identity exists and still cannot open the VPC.
 
 #### Roles the classroom runner gets
 
@@ -961,7 +961,7 @@ your-classroom-project-id
 
 That string must match the Project ID column in the console, and the display name alone does not count. Typing the word `PROJECT_ID` fails on purpose.
 
-### Stage 3: region for later labs
+### Stage 3: pick a region
 
 ```bash
 gcloud config set compute/region YOUR_REGION
@@ -1676,7 +1676,7 @@ Stages 1 through 7 taught the loop on your laptop with local state. This stage p
 
 Dev and prod: what you isolate already covers the soft wall versus the hard wall (app installs versus a second project). Here you seed the bucket, confirm the platform backend, and watch GitHub Actions plan that one root.
 
-The specimen repo is `anadi2311/portfolio-infra`. Because the public repo reflects the finished curriculum through Chapter 15, you will also see the completed Helm chart, External Secrets store, and Grafana dashboard alongside `terraform/`:
+The specimen repo is `anadi2311/portfolio-infra`. The public tree already holds the finished Helm chart, External Secrets store, and Grafana dashboard next to `terraform/`, because the later lessons ship in the same repo:
 
 ```text
 portfolio-infra/
@@ -1687,8 +1687,8 @@ portfolio-infra/
     modules/portfolio_gke/   # gated by enable_gke (Stage 9)
     envs/platform/           # GCS prefix terraform/portfolio/dev
   charts/portfolio-web/      # Helm chart + values-dev.yaml + values-prod.yaml (Chapters 13-15)
-  k8s/external-secrets/      # ClusterSecretStore for ESO (Chapter 13)
-  grafana/                   # Grafana Cloud dashboard JSON (Chapter 15)
+  k8s/external-secrets/      # ClusterSecretStore for External Secrets
+  grafana/                   # Grafana Cloud dashboard JSON
   .github/workflows/
     terraform-plan.yml
     terraform-apply.yml
@@ -1770,7 +1770,7 @@ State no longer lives only on your Mac. One prefix holds the platform notebook, 
 
 #### How GitHub Actions becomes portfolio-tf-runner
 
-Maya already has a Google identity for software: the service account `portfolio-tf-runner@….iam.gserviceaccount.com`. On her laptop she can impersonate it with an export (Stage 7). GitHub Actions is a different computer in GitHub's cloud. That computer also needs to act as `portfolio-tf-runner` when it runs `terraform plan` or `terraform apply`. The question is how Google knows the job is allowed to wear that jacket.
+Maya already has a Google identity for software: the service account `portfolio-tf-runner@….iam.gserviceaccount.com`. On her laptop she can impersonate it with an export (Stage 7). GitHub Actions is a different computer in GitHub's cloud. That computer also needs to act as `portfolio-tf-runner` when it runs `terraform plan` or `terraform apply`. The question is how Google knows the job is allowed to act as that service account.
 
 **The fragile way.** Someone downloads a JSON key file for `portfolio-tf-runner`, pastes it into a GitHub secret, and every job reads that file. The key is a long-lived password. If it leaks into a fork, a screenshot, or a log, it keeps working until a human rotates it. Teams avoid that for this classroom.
 
@@ -1807,7 +1807,7 @@ The first line tells Google which identity provider trust setup to use. The seco
 | Binding on the service account | A stamp that says which outside identities may **act as** this service account. | Role `roles/iam.workloadIdentityUser` on `portfolio-tf-runner`, limited to jobs whose repository attribute is `anadi2311/portfolio-infra`. |
 | JSON key in GitHub secrets | A downloaded permanent key file for the service account. | Not used for this Terraform CI path. |
 
-The classroom project already has that pool, provider, and binding. You are not asked to recreate them in Stage 8. You only need to recognize why the Actions job can plan without a key file on the runner disk.
+The classroom project already has that pool, provider, and binding. Stage 8 does not recreate them. You only need to recognize why the Actions job can plan without a key file on the runner disk.
 
 If a job from some other GitHub repo tried the same provider path, Google would refuse the token. The allow-list is the product control: which automation may change your VPC.
 
@@ -1838,7 +1838,7 @@ Wire `anadi.space` only after DNS is ready ([CDN, DNS, and the edge](/learn/engi
 
 Stage 8 left you with remote state, a plan on every pull request, and a manual apply workflow on `main`. Stage 9 is optional and adds the classroom cluster as Terraform, without creating nodes until someone flips a flag on purpose.
 
-Maya needs one GKE on the soft-wall VPC so later chapters can install Helm into `learn-dev` and `learn-prod`. Creating that cluster from a laptop apply skips the review trail from Stage 8. The company-shaped move is: put the module in git, keep the create flag off until credits are intentional, open a branch, let Actions print the plan, merge only after a human accepts that plan, then run **Terraform apply** from the Actions tab when you are ready for Google to change.
+Maya needs one GKE on the soft-wall VPC so Helm can install into `learn-dev` and `learn-prod`. Creating that cluster from a laptop apply skips the review trail from Stage 8. The safer path is: put the module in git, keep the create flag off until credits are intentional, open a branch, let Actions print the plan, merge only after a human accepts that plan, then run **Terraform apply** from the Actions tab when you are ready for Google to change.
 
 #### What landed in the specimen
 

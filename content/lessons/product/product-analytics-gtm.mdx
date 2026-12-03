@@ -1,6 +1,6 @@
 ---
 title: Product analytics and go-to-market
-summary: Analytics follow the stage of the bet. Collect data that can kill a hypothesis, watch Goodhart's Law, pick tools by surface and scope, and measure channels the same way you measure the product.
+summary: Analytics follow how far the product idea has been proven. Collect data that can kill a hypothesis, watch Goodhart's Law, pick tools by surface and scope, and measure channels the same way you measure the product.
 audience: Both
 status: published
 order: 8
@@ -8,7 +8,7 @@ order: 8
 
 [Lesson 4](/learn/product/experiments) chose the instrument. [Lesson 7](/learn/product/product-led-growth) put activation first. Measurement craft comes next: what to collect, what to analyze, which metrics fit which stage, how tools map to the job, and how go-to-market shows up in the same scoreboard.
 
-Skip the warehouse until you have a metric tied to a hypothesis and a stop rule. The tech rail ([ClickHouse for product analytics](/learn/engineering/data-and-databases#clickhouse-the-analytics-store) and later platform lessons) shows how to plug pipelines in. Start with what a PM asks for before anyone writes warehouse **Structured Query Language (SQL)** queries.
+Skip the warehouse until you have a metric tied to a hypothesis and a stop rule. [ClickHouse for product analytics](/learn/engineering/data-and-databases#clickhouse-the-analytics-store) and the later platform lessons show how to plug pipelines in once you know what to ask. Start with what a PM needs answered before anyone writes warehouse **Structured Query Language (SQL)** queries.
 
 An **A/B** test assigns eligible users at random to a control or a changed experience and compares outcomes. [Lesson 4](/learn/product/experiments) covers the card; this lesson covers the measurement craft around it.
 
@@ -48,7 +48,7 @@ Lead with inputs you can change this week. Keep the lagging outcome on the score
 
 ## Named lenses and where each fits
 
-Product teams inherit several named metric frames, and those frames overlap. Pick one primary lens for the bet instead of running twelve dashboards because an acronym exists.
+Product teams inherit several named metric frames, and those frames overlap. Pick one primary lens for the hypothesis you are testing instead of running twelve dashboards because an acronym exists.
 
 ### OMTM and metrics by business model
 
@@ -70,7 +70,7 @@ This site (education / **product-led growth (PLG)** content): early OMTM is non-
 
 Google's [HEART framework](https://research.google/pubs/pub36299/) (Rodden, Hutchinson, Fu): **Happiness, Engagement, Adoption, Retention, Task success**. Pair each with **Goals → Signals → Metrics** so you do not invent numbers without a goal.
 
-Use HEART when the bet is experience quality (onboarding friction, task completion, satisfaction). Skip it when the bet is still "does anyone care?" at 0→1 interviews.
+Use HEART when you are testing experience quality (onboarding friction, task completion, satisfaction). Skip it when you are still asking "does anyone care?" in early interviews.
 
 ### AARRR (Pirate metrics)
 
@@ -92,15 +92,15 @@ The sequence reveals where the product leaks. More visitors cannot repair weak a
 
 ## Stage picks the analytics
 
-Reuse the stage idea from Lesson 4. Analytics maturity follows the **bet**, not the age of the logo on the building.
+Reuse the stage idea from Lesson 4. Analytics maturity follows how far the product idea has been proven, not the age of the logo on the building.
 
-| Stage of the bet | What you collect | What you analyze | Experiments that fit |
+| Stage of the idea | What you collect | What you analyze | Experiments that fit |
 |---|---|---|---|
 | **0→1 / pre-product** | Interview notes, waitlist emails, prototype task success, manual counts | Themes, willingness to act, "friends vs strangers" | Interviews, fake door, concierge, landing demand |
-| **Early product** | Activation event, return within N days, completion, support themes | Tiny funnels, qualitative + quantitative together | Mixed discovery; underpowered A/B is theater |
+| **Early product** | Activation event, return within N days, completion, support themes | Tiny funnels, qualitative + quantitative together | Mixed discovery; an A/B test with almost no traffic is fake rigor |
 | **Product-market fit (PMF) pursuit** | Activation, retention cohorts, channel → activate, early revenue or expansion | Cohort curves, drop-off steps, segment by beachhead | Funnel fixes; thin A/B if volume allows |
 | **Continuous product** | Full event taxonomy, experiments platform, revenue, reliability | Causal A/B, holdouts, funnel + power analysis | Online controlled experiments ([Kohavi](https://experimentguide.com/)) |
-| **New line in a mature company** | Separate events for the new beachhead; do not drown in parent metrics | 0→1 analytics for the new bet; parent traffic only when the question is causal on a live surface | Discovery first; steal the parent's A/B stack only when earned |
+| **New line in a mature company** | Separate events for the new beachhead; do not drown in parent metrics | Early-stage analytics for the new line; parent traffic only when the question is causal on a live surface | Discovery first; borrow the parent's A/B stack only when volume earns it |
 
 Follow the scheduling product through those stages:
 
@@ -108,7 +108,7 @@ Follow the scheduling product through those stages:
 2. **Early product:** measure whether target customers book a first meeting, how long that takes, where setup fails, and whether support themes reveal a broken promise. Thin traffic calls for customer observation beside the numbers.
 3. **Product-market-fit pursuit:** compare retention cohorts, interview customers who stop, and trace each acquisition channel through activation. More signups from a weak channel can hide falling product quality.
 4. **Growth:** measure **customer acquisition cost (CAC)** by channel, contribution, payback, and estimated **customer lifetime value (LTV)** from observed cohorts. Run controlled experiments on onboarding or pricing when the sample can detect a change large enough to matter. [Pricing as a business case](/learn/product/pricing-business-case) owns the formulas and worked economics.
-5. **Continuous product or new line:** use mature experimentation tools for established journeys, but reset to early-stage evidence for a new customer or job. Company scale does not prove a new bet.
+5. **Continuous product or new line:** use mature experimentation tools for established journeys, but reset to early-stage evidence for a new customer or job. Company scale does not prove a new product line.
 
 ### Read customers who started together
 
@@ -269,7 +269,7 @@ Optimizing pageviews alone is Goodhart bait for a teaching site. Count activated
 | Mistake | What is happening |
 |---|---|
 | Optimize the proxy, forget the job | Goodhart |
-| A/B at n=40 | Theater |
+| A/B at n=40 | Fake rigor; the sample cannot detect a real change |
 | Tool creep (three analytics products) | No source of truth |
 | Only frontend events for API products | False success |
 | Group PM reading ticket velocity | Wrong altitude |
@@ -284,7 +284,7 @@ Optimizing pageviews alone is Goodhart bait for a teaching site. Count activated
 ## Exercise
 
 1. Write your **outcome**, **OMTM**, two **guardrails**, and whether the OMTM is leading or lagging.
-2. Name the **stage of the bet** and the analytics that fit (not the company's founding year).
+2. Name how far the idea is proven and the analytics that fit (not the company's founding year).
 3. Pick a lens for this month: **HEART**, **AARRR**, or neither (and why).
 4. Draft a five-row **tracking plan** (event, properties, owner, client/server).
 5. Circle your **scope** (IC, growth, platform, group) and the metrics you will ignore this month.

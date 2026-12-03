@@ -46,16 +46,16 @@ export default function LearnPage() {
           Learn
         </h1>
         <p className="mt-6 max-w-xl text-[1.0625rem] leading-7 text-ink-2">
-          Product management first, then product engineering on the same site.
+          Product management and product engineering, both taught on this site.
         </p>
         <p className="mt-4 max-w-xl text-[1.0625rem] leading-7 text-ink-2">
-          Two people recur in the scenes. <span className="text-ink">Jordan</span>{" "}
-          is a PM learning on this live product: he reads lessons, saves
-          highlights, taps Clap, and notices if save or login fails.{" "}
-          <span className="text-ink">Maya</span> is the engineer who ships the
-          same specimen: she builds the image, tends the cluster, and confirms a
-          fix on practice before readers get it. Support joins if a ticket needs
-          a request id. Those roles stay the same from lesson to lesson.
+          You will keep meeting <span className="text-ink">Jordan</span> and{" "}
+          <span className="text-ink">Maya</span>. Jordan is the PM using this
+          live product: he reads a lesson, saves a highlight, taps Clap, and
+          notices when save or login fails. Maya ships that product: she builds
+          the image, tends the cluster, and confirms a fix on a practice URL
+          before readers get it. Support shows up when a ticket needs a request
+          id.
         </p>
         <div className="horizon mt-12" />
       </header>

@@ -22,7 +22,7 @@ Engineering picks the libraries: Passport, Auth.js, Clerk, or a hand-rolled sess
 
 Six decisions shape the answer.
 
-- Pick the job that needs proof. Name that job before you name the login form. Reading a free lesson does not need an account, saving highlights across devices needs one, and charging a card always needs one.
+- Pick the job that needs proof. Name that job before you name the login form. Reading a free lesson usually does not need an account. Saving highlights across devices does. Charging a card always does.
 - Identify the caller. A browser user, a mobile app, a partner batch job, and an internal service each need a different kind of proof. A "log in with Google" button proves a person in a browser, while a partner batch job needs an API key stored in a vault.
 - Size the damage of a leak. A leaked credential might reset one person's password or empty every tenant. The PM locks down that blast radius, and engineering chooses rotation and storage.
 - Count the conversion cost. Every extra field and every "check your email" step loses some people, so measure the drop-off. Security theater that does not shrink who gets hurt after a leak only adds to that loss.
@@ -145,7 +145,7 @@ Take a billing worker that calls a ledger service on the same cloud network. If 
 
 <TechDepth>
 
-**Termination.** Many hosts terminate TLS at the edge and forward plain HTTP to the app inside a private network. The café still cannot read the outer hop. Inside the VPC (virtual private cloud), your team still decides whether service-to-service calls use mTLS. Mesh install details belong to the platform rail.
+**Termination.** Many hosts terminate TLS at the edge and forward plain HTTP to the app inside a private network. The café still cannot read the outer hop. Inside the VPC (virtual private cloud), your team still decides whether service-to-service calls use mTLS. Mesh install details belong in the cloud and networking lessons.
 
 **Handshake sketch.** ClientHello, server certificate, key agreement, then encrypted Application Data. Engineering cares about TLS 1.2 or newer and modern ciphers. The PM asks whether the team is on a supported baseline and leaves the cipher suite string to engineering.
 

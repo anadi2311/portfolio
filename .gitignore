@@ -49,3 +49,6 @@ next-env.d.ts
 
 # Embedded PGlite (local auth specimen)
 .data/
+
+# Fumadocs / MDX generated source cache
+.source/

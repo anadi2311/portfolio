@@ -300,7 +300,7 @@ A **chart** is a folder of reusable Kubernetes templates plus default configurat
 
 ### Environment choices in values files
 
-As with Terraform create forms in Chapter 12, Helm values files record deliberate product and operations choices per environment:
+As with the Terraform create forms in [Cloud accounts, networks, and secrets](/learn/engineering/platform-cloud), Helm values files record deliberate product and operations choices per environment:
 
 | Setting | `values-dev.yaml` (`learn-dev`) | `values-prod.yaml` (`learn-prod`) | Why they differ |
 |---|---|---|---|
@@ -970,7 +970,7 @@ Live specimen from `portfolio-infra`:
 - **Avoid when:** one slow workflow bundles a forty-minute warehouse job with routine app checks, blocking unrelated Learn pull requests.
 
 </ProductDecision>
-<ProductDecision title="Preview or practice URL before calling the ticket done">
+<ProductDecision title="Preview or practice URL before closing the ticket">
 
 - **Used in:** `learn-dev` after merge (or a preview deployment per PR) so a human verifies the real page before production sees it.
 - **Prefer when:** visual layout, auth flows, or database state must be checked in a real browser.
@@ -1011,7 +1011,7 @@ Live specimen from `portfolio-infra`:
 
 | Mistake | What goes wrong |
 |---|---|
-| Treating green ESLint and TypeScript as "ticket done" | Automated syntax checks pass without running the app or verifying Jordan's bug in a browser. |
+| Treating green ESLint and TypeScript as enough to close the ticket | Automated syntax checks pass without running the app or verifying Jordan's bug in a browser. |
 | Writing only unit tests and skipping API integration or E2E tests | Individual helper functions pass while an auth `401` guard or database insert is broken. |
 | Running tests against the production Neon database | Test runs pollute or delete real reader data instead of using an isolated in-memory or ephemeral database. |
 | Mixing pull request checks and a long warehouse extract-transform-load (ETL) job in one workflow | Unrelated analytics failures block routine app pull requests from merging. |

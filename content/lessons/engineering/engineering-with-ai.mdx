@@ -12,13 +12,13 @@ The craft now is engineering **with** AI tools such as Claude Code, Cursor, and 
 
 ## Jordan and Maya
 
-The scenes on this engineering track reuse two people, so you always know who owns each problem.
+Same two people as on the product track.
 
-Jordan is a PM learning on this live site. He opens lessons, saves highlights, taps Clap, and is the person who sees a **401** error or a hung spinner. If a product path breaks, the ticket starts with him.
+Jordan is the PM on this site. He opens a lesson, saves a highlight, taps Clap, and is the one staring at a **401** or a hung spinner. When that path breaks, the ticket starts with him.
 
-Maya is the engineer who ships this Portfolio specimen. She builds or loads the image, tends the Pods, opens Terraform plans, and confirms a fix on the practice URL before the same change reaches readers.
+Maya ships the Portfolio app. She builds or loads the image, tends the Pods, opens Terraform plans, and confirms a fix on the practice URL before readers get the same change.
 
-Support joins when someone pastes a request id and asks which team owns the failure. You still own the product call: the scoreboard, what to refuse, and acceptance on a URL. Later engineering lessons keep these same roles, and company stories such as Stripe and Spotify stay separate.
+If someone pastes a request id and asks which team owns the failure, that is Support. You still decide the scoreboard, what to refuse, and whether someone has confirmed the fix on a URL. Stripe and Spotify stay company stories.
 
 ## Vibe coding and agentic engineering
 
@@ -42,7 +42,7 @@ The two modes differ at every step of a change:
 
 Models now write most of the boilerplate, so your value moves up the stack. Seven jobs sit there:
 
-1. Problem framing: what to build and what to refuse, which is the same muscle as the PM spine.
+1. Problem framing: what to build and what to refuse, which is the same judgment the product lessons train.
 2. Spec design: requirements, invariants, failure modes, and non-goals.
 3. Architecture: boundaries, data ownership, and where state lives.
 4. Diff review: correctness, security, and fit with the rest of the system.
@@ -110,7 +110,7 @@ This Portfolio Learn product at `https://anadi.space` was built with coding agen
 - **`portfolio-infra` (`anadi2311/portfolio-infra`)**: Google Cloud Terraform modules (`envs/platform`), the `portfolio-web` Helm chart (`learn-dev` and `learn-prod` with External Secrets and Cloudflare Origin TLS), and the Grafana Cloud dashboard JSON.
 - **`portfolio-data` (`anadi2311/portfolio-data`)**: the Docker Compose change-data-capture (CDC) analytics stack (Debezium, Redpanda/Kafka, ClickHouse, dbt, Apache Airflow, and Apache Superset).
 
-Because all three repositories are published in their **completed form**, earlier chapters point out which files or fields belong to the current topic and which ones were added in later chapters. Every interactive product feature (reading lessons, tapping Clap, signing in at `/login`, saving highlights, inspecting `/api-docs`, and running `curl` or `dig` against `https://anadi.space`) works live right now without installing anything. When a chapter walks through Docker, `kind`, `portfolio-data` Compose, Terraform, GKE, Helm, Cloudflare, Grafana Cloud, or Sentry, you can read the real commands and verified proofs on the page, or clone/fork the repositories to run them on your own laptop and free-tier cloud accounts.
+All three repositories are public and complete. Each lesson names the files that belong to that topic, even when neighboring folders already hold later work. Every interactive product feature (reading lessons, tapping Clap, signing in at `/login`, saving highlights, inspecting `/api-docs`, and running `curl` or `dig` against `https://anadi.space`) works live without installing anything. When a lesson walks through Docker, `kind`, `portfolio-data` Compose, Terraform, GKE, Helm, Cloudflare, Grafana Cloud, or Sentry, you can read the real commands and verified proofs on the page, or clone or fork the repositories to run them on your own laptop and free-tier cloud accounts.
 
 [The stack for the app](/learn/engineering/why-this-stack) covers what those framework choices bought, and this lesson covers the workflow that produced them.
 
@@ -136,6 +136,6 @@ Pick a small change in a real repo, or in this one if you want to work it throug
 - Anthropic, [Best practices for Claude Code](https://code.claude.com/docs/en/best-practices) (explore → plan → code; verification; CLAUDE.md; context)
 - Anthropic, [Steering Claude Code](https://claude.com/blog/steering-claude-code-skills-hooks-rules-subagents-and-more) (rules vs skills vs hooks)
 - OpenAI Codex / ChatGPT coding agents (same loop: spec, tools, tests; product names change faster than the discipline)
-- Prior PM spine: [Product sense, taste, and AI](/learn/product/product-sense-and-ai); [Vision, brand, and Figma](/learn/product/design-vision-branding)
+- Related product lessons: [Product sense, taste, and AI](/learn/product/product-sense-and-ai); [Vision, brand, and Figma](/learn/product/design-vision-branding)
 
 Next: [Data structures and algorithms](/learn/engineering/cs-fundamentals).

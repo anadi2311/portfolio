@@ -990,7 +990,7 @@ Three lessons pick up from here:
 | Installing Istio for one website | You pay for a mesh with no east-west job, and a mesh is not the public door. |
 | Baking `.env` into the image for "Kubernetes convenience" | The secret leaks the same way it does in Docker, so mount Secrets at run time. |
 | Sharing one database URL across dev and prod | A bad migration in dev can harm readers. |
-| Calling the ticket done when the image built | A built image is not a deployed one, and acceptance still needs a URL. |
+| Closing the ticket when the image built | A built image is not a deployed one, and acceptance still needs a URL. |
 | Curling `http://127.0.0.1/` without Host `learn.local` | nginx has no matching Ingress rule, so you get a 404 while the Pods are fine. |
 | Leaving port-forward up while testing Ingress | You may be hitting the port-forward tunnel and never reach the controller path. |
 | Expecting Ingress on a kind cluster created without `extraPortMappings` | Mac port 80 never reaches the node, so recreate the cluster with `cluster-config.yaml`. |

@@ -43,8 +43,10 @@ export function Pathways({ overlay = false }: { overlay?: boolean }) {
                 : "max-w-[28rem] text-[1.0625rem] leading-7 text-ink-2 lg:col-span-4 lg:justify-self-end"
             }
           >
-            <p>Same live product. Two ways to read it.</p>
-            <p>Pick a door. Both tracks stay free while you learn.</p>
+            <p>
+              Both tracks teach against this live product. Start with either;
+              both stay free while you learn.
+            </p>
           </div>
         </div>
 

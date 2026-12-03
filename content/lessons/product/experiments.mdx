@@ -83,17 +83,17 @@ If the belief dies, the feature never enters the MVP list. If the belief holds, 
 
 ### Which risk first: business or tech?
 
-Marty Cagan's four risks in [*Inspired*](https://www.svpg.com/books/): **value**, **usability**, **feasibility**, **viability**. You do not have to run them as four formal phases. You do have to know which risk can kill the bet cheapest.
+Marty Cagan's four risks in [*Inspired*](https://www.svpg.com/books/): **value**, **usability**, **feasibility**, **viability**. You do not have to run them as four formal phases. You do have to know which risk can kill the idea cheapest.
 
-Default order for most product bets:
+Default order for most product ideas:
 
 1. **Value + viability (business):** Will the beachhead care? Can the company afford this motion, price, and risk? Interviews, fake doors, waitlists, concierge, pricing probes.
 2. **Usability:** Can they get the job done in the thin experience? Prototype, observed task.
-3. **Feasibility (tech):** Can we build and operate it at the fidelity the bet needs? Spike, prototype with real APIs, load check, security review.
+3. **Feasibility (tech):** Can we build and operate it at the fidelity the idea needs? Spike, prototype with real APIs, load check, security review.
 
 Run tech feasibility **earlier** when the product is the hard technology (new model, new protocol, hardware). Run it **after** a value signal when the risk is "wrong problem, beautiful engineering." Parallelize when two risks sit on the critical path and the tests are both lean.
 
-Business viability failed → no roadmap. Tech feasibility failed → pivot the solution or kill the bet; do not publish a feature roadmap that assumes a miracle.
+If business viability fails, there is no roadmap. If tech feasibility fails, pivot the solution or kill the idea; do not publish a feature roadmap that assumes a miracle.
 
 ### What "roadmap" means after experiments
 
@@ -181,7 +181,7 @@ For instance, early **Dropbox** used Drew Houston's demo video to test demand fo
 
 Product experiments are <Key>decision tools</Key>, not science-fair proofs. You need enough signal to choose ship, pivot, or kill inside a short time box. You do not need academic certainty.
 
-Perri's Product Kata asks for the **next** experiment toward a target condition, then a comparison of expected vs actual. The test earns its keep when it changes what the team does next week.
+Perri's Product Kata asks for the **next** experiment toward a target condition, then a comparison of expected vs actual. The test is worth running only when the result changes what the team does next week.
 
 ### The bar every experiment must clear
 
@@ -235,11 +235,11 @@ Once people use the product every week and you can count them, you earn **behavi
 - **Holdouts:** measure long-term harm of a "winning" short-term metric.
 - **Data science / causal work:** uplift models, heterogeneous treatment effects, when the team has volume and a defined decision. Still starts from a hypothesis card. A model without a stop rule is a science project.
 
-Growth and analytics PMs live here most of the week. They return to interviews when the metric moves and nobody can explain why, or when the bet is a new segment the funnel does not describe.
+Growth and analytics PMs live here most of the week. They return to interviews when the metric moves and nobody can explain why, or when the idea targets a new segment the funnel does not describe.
 
 ### Same product, two clocks
 
-A mature app can run **platform A/B** on checkout and **0→1 discovery** on a new persona in the same quarter. Do not force one instrument on both clocks. Tag the card with the stage of **the bet**, not the age of the company.
+A mature app can run **platform A/B** on checkout and **0→1 discovery** on a new persona in the same quarter. Do not force one instrument on both clocks. Tag the card with how far that idea is proven, not with the age of the company.
 
 This site started at the early end of that spectrum: public lessons, thin traffic, and free lessons open without a login wall. Honest instruments at that stage are interviews, free-tech starts, finishes, waitlist notes, and PM-spine completion as a trust signal. Multi-variate pricing A/B and a data-science experimentation platform wait until traffic volume makes sample sizes trustworthy. Until then, lean cards beat fake rigor.
 
@@ -343,7 +343,7 @@ Write three numbers before you start:
 
 Product Kata asks for the **next** experiment toward the target condition, then another after you learn. A small team runs **one primary learning bet at a time** on the critical path. Parallel tests work when they answer independent risks and you have capacity to instrument and read them.
 
-A portfolio of bets belongs at the strategy layer (pin one vs pin two, free spine vs later packaging). Inside the team week, prefer three finished cards over twelve open "experiments" in Jira.
+Choosing the beachhead versus a second audience, or free lessons versus later packaging, belongs at the strategy layer. Inside the team week, prefer three finished cards over twelve open "experiments" in Jira.
 
 ## Run, read, decide
 
@@ -359,9 +359,9 @@ Hastings reversed Qwikster in public when subscribers left. The scoreboard overr
 
 ## Specimen: experiments for this site
 
-Strategy for this product ([Lesson 3](/learn/product/product-strategy)): beachhead is **PMs without eng depth who need tech literacy**; free PM spine is trust/showcase; free tech lessons are the PLG wedge; **go-to-market (GTM)** is public URL + LinkedIn / PM communities / meetups; demand metrics are tech starts + waitlist; engineers are pin two on the **same** home page; refuse login wall on free lessons, Stripe before funded packaging, ads, and course-platform sprawl.
+Strategy for this product ([Lesson 3](/learn/product/product-strategy)) starts with **PMs without eng depth who need tech literacy**. Free PM lessons build trust and portfolio proof. Free tech lessons are the product-led growth wedge. **Go-to-market (GTM)** is the public URL plus LinkedIn, PM communities, and meetups. Demand shows up as tech-lesson starts and waitlist joins. Engineers learning PM share the same home page as a second audience, not a second product. The strategy refuses a login wall on free lessons, Stripe before packaging is funded, ads, and course-platform sprawl.
 
-The pain: "I cannot follow the eng conversation, judge the timeline, or trust AI-drafted code." Experiments test that job and the **free tech wedge** first. Free PM completion is a trust guardrail, not the whole product bet. Paid packaging is a **later** hypothesis after demand. You do not ship Stripe to "test" interest.
+The pain: "I cannot follow the eng conversation, judge the timeline, or trust AI-drafted code." Experiments test that job and free tech first. Free PM completion is a trust check, not proof that the whole product works. Paid packaging is a later hypothesis after demand. You do not ship Stripe to "test" interest.
 
 ### Card 1: open interviews on the biggest issue
 
@@ -417,12 +417,12 @@ The pain: "I cannot follow the eng conversation, judge the timeline, or trust AI
 
 1. **We believe** beachhead PMs
 2. **will** still finish PM Lesson 1 when the site also sells tech depth
-3. **because** free PM craft builds trust and portfolio credibility without becoming the whole product bet
+3. **because** free PM craft builds trust and portfolio credibility without pretending that alone is the whole product
 4. **Right when** PM Lesson 1→2 completion stays above a named floor while tech CTAs are visible
 5. **Cheapest test:** one home page, both tracks; measure PM completion with tech entry present
 6. **If wrong:** tech messaging is crowding out trust; rewrite home copy before you kill the PM spine
 
-### Card 6: pin two on one home page
+### Card 6: engineers on the same home page
 
 1. **We believe** engineers learning PM
 2. **will** find the PM spine credible without a second site
@@ -433,7 +433,7 @@ The pain: "I cannot follow the eng conversation, judge the timeline, or trust AI
 
 ### The order we ran them
 
-Run **Card 1** and **Card 2** on the critical path (pain + **waitlist before curriculum**). Run **Card 3** after waitlist (or interviews) earn the first free tech lessons. **Card 4** checks capture. **Card 5** is the trust guardrail. **Card 6** is pin two. Pricing depth stays in the pricing lesson after waitlist data exists.
+Run **Card 1** and **Card 2** on the critical path (pain plus waitlist before the curriculum). Run **Card 3** after waitlist or interviews earn the first free tech lessons. **Card 4** checks channel capture. **Card 5** checks that free PM still builds trust. **Card 6** checks that engineers can learn PM on the same home page. Pricing depth stays in the pricing lesson after waitlist data exists.
 
 ## Common mistakes
 
@@ -441,9 +441,9 @@ Run **Card 1** and **Card 2** on the critical path (pain + **waitlist before cur
 |---|---|
 | Feature roadmap before any hypothesis | Wish list with dates; build trap |
 | "Experiment on ticket ENG-4412" | Testing a backlog row, not a belief |
-| A/B theater at 0→1 with no traffic | Fake rigor; underpowered "wins" |
+| A/B tests at 0→1 with almost no traffic | Fake rigor; underpowered "wins" |
 | Interviews only after you have millions of users and a clear metric | Causal questions left unanswered |
-| Tech spikes for every idea before value tests | Feasibility theater on the wrong problem |
+| Tech spikes for every idea before value tests | Feasibility work on a problem nobody proved they want |
 | Sprint = experiment | Delivery iteration with no falsifiable claim |
 | Lab-grade proof on day one | Overbuilt test; no decision in the time box |
 | Leading interviews ("would you buy our tech course?") | Invented demand |

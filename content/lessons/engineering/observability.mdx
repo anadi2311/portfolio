@@ -349,7 +349,7 @@ Wire the fourth signal store (code exceptions and browser RUM) using Sentry's fr
 
 ### Stage 6: Sleep GKE or swap origin
 
-Once your Chapter 14 and Chapter 15 proofs are captured, close out billable GKE compute:
+Once your CDN and observability proofs are captured, close out billable GKE compute:
 
 1. **Optional Platform as a Service (PaaS) handoff:** If you want `https://anadi.space` to stay live at zero cluster cost, deploy `Portfolio` to Vercel (adding the same Grafana Cloud env vars so Loki, Prometheus, and Synthetics keep working) and update the Cloudflare DNS record.
 2. **Sleep GKE (zero orphaned Load Balancers):** Uninstall both Helm releases first, confirm zero Google Cloud Platform (GCP) forwarding rules remain, and set `enable_gke = false` in `portfolio-infra/terraform/envs/platform/ci.auto.tfvars` via pull request and **Terraform apply**:

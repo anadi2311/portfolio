@@ -170,8 +170,20 @@
   min-height: 0;
   padding-top: 0.35rem;
 }
-[data-learn-shell] #nd-page {
-  padding-top: var(--site-header-offset);
+@media (min-width: 768px) {
+  [data-learn-shell] #nd-page,
+  [data-learn-shell] #nd-toc {
+    padding-top: var(--site-header-offset);
+  }
+}
+@media (max-width: 767px) {
+  /* Sticky mobile SiteHeader sits in flow on < md; offset Fumadocs's TOC bar below it. */
+  [data-learn-shell] #nd-docs-layout {
+    --fd-docs-row-2: 4.75rem;
+  }
+  [data-learn-shell] [data-toc-popover] {
+    top: 4.75rem;
+  }
 }
 [data-learn-shell] #nd-page,
 [data-learn-shell] #nd-toc,

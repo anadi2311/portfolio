@@ -260,7 +260,7 @@ export function ShoreHero({
           ) : null}
 
           <div
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 pt-[max(5.75rem,14vh)]"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 pt-[6.25rem] sm:pt-[max(5.75rem,14vh)]"
             style={
               reduced
                 ? undefined

@@ -8,14 +8,14 @@ export function Pathways({ overlay = false }: { overlay?: boolean }) {
       aria-labelledby="paths-title"
       className={
         overlay
-          ? "room flex h-full flex-col justify-end overflow-y-auto pb-[max(env(safe-area-inset-bottom),1rem)] pt-[44vh]"
+          ? "room flex h-full flex-col justify-start overflow-y-auto pb-[max(env(safe-area-inset-bottom),1.5rem)] pt-[5.75rem] lg:pt-14"
           : "room scroll-mt-6 pb-28 pt-16 sm:pb-36 sm:pt-24"
       }
     >
       <div
         className={
           overlay
-            ? "rounded-[2px] border border-[#cfc9b8]/22 px-5 py-5 shadow-[0_-16px_48px_rgb(3_8_14/0.45)] backdrop-blur-2xl backdrop-saturate-150 sm:px-7 sm:py-7"
+            ? "my-auto rounded-[2px] border border-[#cfc9b8]/22 px-4 py-5 shadow-[0_-16px_48px_rgb(3_8_14/0.45)] backdrop-blur-2xl backdrop-saturate-150 sm:px-7 sm:py-6"
             : undefined
         }
         style={overlay ? { backgroundColor: "rgb(8 18 32 / 0.92)" } : undefined}

@@ -30,15 +30,15 @@ export function SiteHeader({
           ? // The shore sky is dark at its top by night and by day: the header reads in cream on both.
             "absolute inset-x-0 top-0 [--ink-2:rgb(244_241_234/0.78)] [--ink:#f7f4ec]"
           : float
-            ? // Transparent so the Learn sidebar grey shows through to the top edge.
-              "absolute inset-x-0 top-0"
+            ? // Sticky bar on phones/tablets so it clears Learn headings & TOC; transparent float on desktop.
+              "sticky top-0 border-b border-rule bg-[color-mix(in_srgb,var(--paper)_88%,transparent)] backdrop-blur-xl backdrop-saturate-150 md:absolute md:inset-x-0 md:top-0 md:border-b-0 md:bg-transparent md:backdrop-blur-none"
             : "relative"
       }`}
     >
-      <div className="room flex flex-wrap items-center gap-x-2 gap-y-1 pb-3 pt-[max(env(safe-area-inset-top),0.9rem)] sm:flex-nowrap sm:justify-end sm:pt-5">
+      <div className="room flex flex-wrap items-center gap-x-2 gap-y-1 pb-1.5 pt-[max(env(safe-area-inset-top),0.55rem)] sm:flex-nowrap sm:justify-end sm:pb-3 sm:pt-5">
         <nav
           aria-label="Primary"
-          className="order-3 -mx-2 flex w-full justify-between sm:order-1 sm:mx-0 sm:ml-auto sm:w-auto sm:justify-end sm:gap-1"
+          className="order-3 -mx-1 flex w-full items-center justify-between gap-0.5 overflow-x-auto sm:order-1 sm:mx-0 sm:ml-auto sm:w-auto sm:justify-end sm:gap-1 sm:overflow-visible"
         >
           {NAV.map((item) => {
             const active = navActive(pathname, item.href);
@@ -47,7 +47,7 @@ export function SiteHeader({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative px-2 py-2 text-[0.8125rem] tracking-[0.01em] transition-colors hover:text-ink ${
+                className={`relative whitespace-nowrap px-1.5 py-1.5 text-[0.78125rem] tracking-[0.01em] transition-colors hover:text-ink sm:px-2 sm:py-2 sm:text-[0.8125rem] ${
                   active ? "text-ink" : "text-ink-2"
                 }`}
               >
@@ -67,7 +67,7 @@ export function SiteHeader({
               aria-label="Your account"
               aria-current={pathname.startsWith("/account") ? "page" : undefined}
               title={session.user.email ?? "Account"}
-              className="relative ml-1 flex items-center self-center px-1.5 py-1.5"
+              className="relative ml-1 flex shrink-0 items-center self-center px-1.5 py-1.5"
             >
               <span
                 aria-hidden
@@ -86,7 +86,7 @@ export function SiteHeader({
           ) : status === "unauthenticated" ? (
             <Link
               href="/login"
-              className="relative px-2 py-2 text-[0.8125rem] tracking-[0.01em] text-ink-2 transition-colors hover:text-ink"
+              className="relative whitespace-nowrap px-1.5 py-1.5 text-[0.78125rem] tracking-[0.01em] text-ink-2 transition-colors hover:text-ink sm:px-2 sm:py-2 sm:text-[0.8125rem]"
             >
               Sign in
             </Link>

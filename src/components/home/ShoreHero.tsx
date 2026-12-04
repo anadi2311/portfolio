@@ -6,6 +6,7 @@ import { getMotionPaused, setMotionPaused, useMotionPaused, useReducedMotion } f
 import { Pathways } from "./Pathways";
 import { shoreClock, shoreSmooth } from "./shore-clock";
 import { ShoreView } from "./ShoreView";
+import "./shore.css";
 
 const TAU = Math.PI * 2;
 /** One full turn of the lamp at its watch pace. */
@@ -51,11 +52,20 @@ function lightWords(el: HTMLElement, angle: number, lamp: number) {
 }
 
 /** Rides the scroll journey to the pathways instead of jumping past the shore. */
-export function ShoreScrollTo({ children, className }: { children: ReactNode; className?: string }) {
+export function ShoreScrollTo({
+  children,
+  className,
+  "aria-label": ariaLabel = "Scroll to pathways",
+}: {
+  children: ReactNode;
+  className?: string;
+  "aria-label"?: string;
+}) {
   return (
     <button
       type="button"
       className={className}
+      aria-label={ariaLabel}
       onClick={() => {
         const track = document.querySelector<HTMLElement>("[data-shore-track]");
         if (track && track.offsetHeight > window.innerHeight) {
@@ -222,7 +232,6 @@ export function ShoreHero({
 
   const exit = reduced ? 0 : shoreSmooth(0.02, 0.34, progress);
   const pathsIn = reduced ? 0 : shoreSmooth(0.72, 0.92, progress);
-  const cue = reduced ? 0 : 1 - shoreSmooth(0.01, 0.08, progress);
   const said = reduced ? 0 : shoreSmooth(0.36, 0.46, progress) * (1 - shoreSmooth(0.6, 0.7, progress));
 
   return (
@@ -308,21 +317,6 @@ export function ShoreHero({
               }}
             >
               {interlude}
-            </div>
-          )}
-
-          {reduced ? null : (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center pb-[max(env(safe-area-inset-bottom),1.5rem)]"
-              style={{ opacity: cue }}
-            >
-              <div className="flex flex-col items-center gap-2.5">
-                <span className="font-mono text-[0.625rem] uppercase tracking-[0.28em] text-[#f4f1ea]/80">
-                  Scroll to sail
-                </span>
-                <span className="shore-cue relative block h-10 w-px overflow-hidden bg-[#f4f1ea]/25" />
-              </div>
             </div>
           )}
 

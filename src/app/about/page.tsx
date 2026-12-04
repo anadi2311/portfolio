@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageIntro } from "@/components/PageIntro";
 import {
   aboutIntro,
   aboutLinks,
   education,
-  misc,
   roles,
 } from "@/data/about";
 
@@ -79,7 +77,7 @@ export default function AboutPage() {
   return (
     <main className="flex flex-1 flex-col pb-24 sm:pb-32">
       <PageIntro
-        kicker="Who built this"
+        kicker="About"
         title="Anadi Pandharkar"
         aside={
           <Image
@@ -93,7 +91,7 @@ export default function AboutPage() {
         }
       >
         <p>{aboutIntro}</p>
-        <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <a
             href={aboutLinks.linkedin}
             className="text-link text-ink"
@@ -161,38 +159,6 @@ export default function AboutPage() {
           </ol>
         </Ledger>
 
-        <Ledger id="misc" title="Misc">
-          <p className="text-[0.9375rem] leading-7 text-ink-2">
-            Music, blog posts, and articles live here as they ship.
-          </p>
-          <ul className="mt-5 border-t border-rule">
-            {misc.map((item) => (
-              <li key={item.href} className="border-b border-rule">
-                <a
-                  href={item.href}
-                  className="group flex items-baseline justify-between gap-6 py-4"
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  <span className="text-ink transition-colors group-hover:text-lamp-ink">
-                    {item.label}
-                  </span>
-                  {item.note ? (
-                    <span className="text-right text-sm text-ink-3">{item.note}</span>
-                  ) : null}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </Ledger>
-
-        <p className="pt-4 text-[0.9375rem] text-ink-2">
-          Prefer lessons?{" "}
-          <Link href="/learn/product/how-pm-begins" className="text-link text-ink">
-            Start with how PM begins
-          </Link>
-          .
-        </p>
       </div>
     </main>
   );

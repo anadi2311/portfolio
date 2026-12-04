@@ -5,21 +5,8 @@ export function SiteFooter() {
   return (
     <footer className="mt-auto">
       <div className="room pb-[max(env(safe-area-inset-bottom),2.5rem)]">
-        <div className="horizon" />
-        <div className="grid grid-cols-2 gap-10 pt-12 sm:grid-cols-[1fr_auto_auto] sm:gap-16">
-          <div className="col-span-2 flex flex-col gap-3 sm:col-span-1">
-            <Link
-              href="/"
-              className="font-display text-[1.625rem] leading-none text-ink"
-            >
-              Anadi Pandharkar
-            </Link>
-            <p className="max-w-xs text-sm leading-6 text-ink-2">
-              Product management and product engineering. Free lessons on a
-              live product.
-            </p>
-          </div>
-
+        <div className="border-t border-rule" />
+        <div className="grid grid-cols-2 gap-10 pt-12 sm:grid-cols-[auto_auto] sm:justify-between sm:gap-16">
           <nav aria-label="Site" className="flex flex-col gap-2 text-sm">
             <p className="kicker mb-1">Site</p>
             {NAV.map((item) => (

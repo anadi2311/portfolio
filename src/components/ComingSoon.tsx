@@ -4,7 +4,7 @@ import { PageIntro } from "@/components/PageIntro";
 type ComingSoonProps = {
   kicker: string;
   title: string;
-  lede: ReactNode;
+  lede?: ReactNode;
   children?: ReactNode;
 };
 
@@ -14,12 +14,7 @@ export function ComingSoon({ kicker, title, lede, children }: ComingSoonProps) {
       <PageIntro kicker={kicker} title={title}>
         {lede}
       </PageIntro>
-      <div className="room pt-12 sm:pt-16">
-        <p className="font-display text-[clamp(1.75rem,3vw,2.4rem)] italic leading-tight text-ink-2">
-          Coming soon.
-        </p>
-        {children}
-      </div>
+      {children ? <div className="room mt-10">{children}</div> : null}
     </main>
   );
 }

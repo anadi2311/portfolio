@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { ShoreHero, ShoreScrollTo } from "@/components/home/ShoreHero";
-import { TRACKS } from "@/data/tracks";
 
 export default function Home() {
   return (
@@ -26,17 +24,13 @@ export default function Home() {
           Free PM and tech lessons on one live product. From a proof of concept
           to products that scale.
         </p>
-        <div className="shore-rise mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Link href={TRACKS[0].href} className="btn-lamp">
-            Start learning free
-            <span aria-hidden className="arrow">
-              →
-            </span>
-          </Link>
-          <ShoreScrollTo className="btn-quiet">
-            See both paths
-            <span aria-hidden className="arrow">
-              ↓
+        <div className="shore-rise mt-8">
+          <ShoreScrollTo
+            className="group inline-flex text-ink-2 transition-colors hover:text-ink"
+            aria-label="Scroll to pathways"
+          >
+            <span className="shore-scroll" aria-hidden>
+              <span className="shore-scroll-wheel" />
             </span>
           </ShoreScrollTo>
         </div>

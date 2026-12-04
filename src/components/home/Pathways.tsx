@@ -50,7 +50,9 @@ export function Pathways({ overlay = false }: { overlay?: boolean }) {
           </div>
         </div>
 
-        <div className={overlay ? "horizon mt-5 sm:mt-7" : "horizon mt-14 sm:mt-20"} />
+        <div
+          className={`border-t border-rule ${overlay ? "mt-5 sm:mt-7" : "mt-14 sm:mt-20"}`}
+        />
 
         <div className="grid lg:grid-cols-2">
           {TRACKS.map((track, index) => (

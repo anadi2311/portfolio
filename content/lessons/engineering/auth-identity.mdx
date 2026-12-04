@@ -1,6 +1,6 @@
 ---
 title: "Auth, SSL/TLS, and identity"
-summary: "How TLS, sessions, tokens, and OAuth work, shown through three live login methods on this site, the Network tab, session revoke, and the question of when login is worth the friction."
+summary: "How TLS, sessions, tokens, and OAuth work, shown through password and magic-link login on this site, the Network tab, session revoke, and the question of when login is worth the friction."
 audience: Both
 status: published
 order: 7
@@ -10,7 +10,7 @@ Jordan can tap Clap on this site without signing in, but saving a highlight need
 
 [APIs](/learn/engineering/apis) already raised the question of who is allowed to call. This lesson covers the mechanism. **Authentication** means proving who you are. **Authorization** means deciding what you may do once that proof is accepted. **TLS** (Transport Layer Security, which people still call SSL after its older name) encrypts the trip so someone on café Wi-Fi cannot read passwords or session cookies in clear text.
 
-This page is also a live specimen. Open [/login](/login) and you will find that the password method always works, while magic link and Google appear only when the server has their keys. A later section follows a fake user, `jordan.spec@example.com`, through a captured cookie, the encrypted session claims, the session JSON, and the **201** and **401** responses on a highlight save. Claps stay anonymous and use a cookie called `ap_vid`.
+This page is also a live specimen. Open [/login](/login) and you will find email and password always available, while magic link appears when Resend is configured. Google OAuth still lives in the codebase behind `AUTH_GOOGLE_ENABLED` (off by default after production moved to Vercel), so the live page does not show that button unless you turn the flag on and set the Google client secrets. OAuth still belongs in this lesson as the industry pattern. A later section follows a fake user, `jordan.spec@example.com`, through a captured cookie, the encrypted session claims, the session JSON, and the **201** and **401** responses on a highlight save. Claps stay anonymous and use a cookie called `ap_vid`.
 
 <Key>Identity is a product decision about who gets hurt when login fails, and how much friction you add to prevent that.</Key>
 
@@ -306,7 +306,7 @@ Anyone who holds the JWT string can decode the middle chunk and read the claims,
 
 On this Learn site the browser still uses a cookie, and the cookie value is an Auth.js session token from that same family. On the wire the value is a **JWE** (JSON Web Encryption), which is ciphertext instead of a readable middle chunk. Picture a sealed envelope instead of a boarding pass. Café Wi-Fi and a curious DevTools user see gibberish until the server decrypts the value with `AUTH_SECRET`.
 
-`AUTH_SECRET` is a long random string stored in a **server environment variable**, and Auth.js uses it to encrypt and sign the session cookie. Generate it once with `openssl rand -base64 32`. The browser never receives `AUTH_SECRET` and only stores the cookie. On a laptop you set the variable for the local run, and on a cluster deploy you inject it from a secret store the same way as `DATABASE_URL` ([data lesson](/learn/engineering/data-and-databases#how-the-website-connects-to-its-stores)). Google's client id and secret serve a different purpose, because they prove your app to Google, while `AUTH_SECRET` protects your own session cookie. If it leaks, generate a new one, and every old cookie stops working.
+`AUTH_SECRET` is a long random string stored in a **server environment variable**, and Auth.js uses it to encrypt and sign the session cookie. Generate it once with `openssl rand -base64 32`. The browser never receives `AUTH_SECRET` and only stores the cookie. On a laptop you set the variable for the local run, and on a host deploy you inject it the same way as `DATABASE_URL` ([data lesson](/learn/engineering/data-and-databases#how-the-website-connects-to-its-stores)). An IdP's client id and secret (when you ship social login) prove your app to that provider. `AUTH_SECRET` is different: it protects your own session cookie. If it leaks, generate a new one, and every old cookie stops working.
 
 After the server decrypts the cookie with `AUTH_SECRET`, the claims look like Jordan's `sub`, `role`, and `sessionVersion` in the specimen walkthrough. Bumping `sessionVersion` on the user row invalidates outstanding tokens without waiting for `exp`, and that is how "Sign out everywhere" works on [/account](/account).
 
@@ -414,7 +414,7 @@ Decide which cookie proves a person and which one only identifies a browser for 
 
 Jordan does not want a fifth password for your product, and Google already knows who Jordan is. **OAuth 2.0** is the protocol that lets Jordan grant your app limited access through Google's login, without typing the Google password into your form.
 
-Take "Continue with Google" on [/login](/login). Without it, every new hire resets a forgotten password on day one and support absorbs the tickets. With it, Google proves the email, and your app creates or links a user row and starts a session. The cost is a dependency on Google's uptime and a consent screen your lawyers must read.
+For instance, take a product that shows "Continue with Google" on its login page. Without that button, every new hire resets a forgotten password on day one and support absorbs the tickets. With it, Google proves the email, and the app creates or links a user row and starts a session. The cost is a dependency on Google's uptime, a consent screen lawyers must read, and a Google Cloud OAuth client to maintain. This Learn site keeps that provider in code behind `AUTH_GOOGLE_ENABLED` (false by default after production moved to Vercel), so [/login](/login) stays on password and magic link unless you flip the flag and set the client secrets.
 
 | Who | What they do |
 |---|---|
@@ -434,7 +434,7 @@ Consider a B2B customer whose IT team already stores employee passwords in Okta 
 
 OAuth alone was built to answer the question "may this app touch that mailbox or calendar?" Its original design did not answer "who is this person?" for your own product login.
 
-**OpenID Connect (OIDC)** sits on top of OAuth and answers that second question. After Jordan consents, the IdP gives your app an **ID token**, a signed statement that says "this is Jordan," often shaped as a JWT. Your app reads who Jordan is and then starts a local session, which here is the Auth.js cookie. Google sign-in on this specimen is OAuth in its OIDC form.
+**OpenID Connect (OIDC)** sits on top of OAuth and answers that second question. After Jordan consents, the IdP gives your app an **ID token**, a signed statement that says "this is Jordan," often shaped as a JWT. Your app reads who Jordan is and then starts a local session, which here is the Auth.js cookie. Consumer "Sign in with Google" buttons are OAuth in its OIDC form.
 
 ### SAML: the enterprise cousin
 
@@ -462,7 +462,7 @@ The job matches OIDC: the IdP proves identity and your app starts a session. Onl
 | Okta | An enterprise IdP for workforce identity. Employees sign into many apps with one Okta login (SSO). It speaks OIDC and SAML, supports multi-factor login, and covers the hire and fire lifecycle. | The company already standardizes on Okta for employees, and customers' IT teams need SSO so they can turn access on and off. |
 | Auth0 (Okta's customer identity product) | Customer identity with a hosted login page, social login, passwordless login, and rules. | You want a managed login box without building on Auth.js yourself. |
 | Amazon Cognito | AWS user pools and identity pools. | The stack already runs on AWS and you accept AWS-shaped quotas and user experience. |
-| Google Identity | Consumer social login, which this Learn specimen uses. | The audience already has Google accounts. |
+| Google Identity | Consumer social login (this specimen keeps it behind `AUTH_GOOGLE_ENABLED`). | The audience already has Google accounts and you accept a Google Cloud OAuth client. |
 | Clerk, WorkOS, Supabase Auth | Packaged auth plus user interface for startups. | Speed matters more than owning the cryptography surface. |
 | Keycloak | An open-source IdP you host yourself. | You need SSO without a SaaS IdP bill and you can staff the operations. |
 | Azure AD / Entra ID | Microsoft's enterprise IdP. | The customer's IT is built around Microsoft. |
@@ -487,13 +487,13 @@ Take a customer whose IT already federates fifty apps through Okta. Procurement 
 
 The **authorization code** grant is the default sequence for server apps, such as this Next site, and for public clients that cannot keep a client secret.
 
-Picture a mobile app that opens Google in a system browser and then returns to the app with a short **code** in the redirect URL. That code is a one-time ticket the app must exchange for tokens before any session exists. An attacker who steals the redirect URL could try to exchange the ticket first. A confidential server app, which is what this specimen is, blocks that with a **client secret** that lives only on the server, and the browser never sees it. A public client, such as many mobile apps and many single-page applications, cannot hide a secret inside a downloadable binary, so it needs a different lock.
+Picture a mobile app that opens Google in a system browser and then returns to the app with a short **code** in the redirect URL. That code is a one-time ticket the app must exchange for tokens before any session exists. An attacker who steals the redirect URL could try to exchange the ticket first. A confidential server app blocks that with a **client secret** that lives only on the server, and the browser never sees it. A public client, such as many mobile apps and many single-page applications, cannot hide a secret inside a downloadable binary, so it needs a different lock.
 
-**PKCE** (Proof Key for Code Exchange) is that lock. Before the sequence starts, the app invents a random string called the **verifier** and sends only a hashed **challenge** to Google on the authorize request. At the exchange step, the app must present the matching verifier. A stolen redirect alone is not enough, because the thief does not have the verifier that stayed on the device.
+**PKCE** (Proof Key for Code Exchange) is that lock. Before the sequence starts, the app invents a random string called the **verifier** and sends only a hashed **challenge** to the IdP on the authorize request. At the exchange step, the app must present the matching verifier. A stolen redirect alone is not enough, because the thief does not have the verifier that stayed on the device.
 
 | Client type | Extra proof when exchanging the code |
 |---|---|
-| Confidential server app (this Next site) | A client secret kept on the server. |
+| Confidential server app (Next, Rails, and similar) | A client secret kept on the server. |
 | Public client (many mobile and single-page app setups) | A PKCE verifier. |
 
 The path runs like this:
@@ -516,25 +516,27 @@ Adapter links account → JWT cookie
 
 Magic links sit between passwords and full OAuth. You email a one-time URL, and the click proves that the user controls the inbox. You keep no password database, and you still need solid token expiry and a rule for "link already used."
 
-Ask yourself whether password or magic link can still save a highlight if Google is down for two hours.
+Ask yourself whether password or magic link can still save a highlight if a social IdP is down for two hours.
 
-## Three login methods on one product
+## Two login methods on one product
 
-This site ships three paths on [/login](/login), so you can compare them as a PM and as an engineer: password, magic link, and Google OAuth. Anyone can read a free lesson without an account. Signing in unlocks highlights and comments, and claps still use anonymous `ap_vid` ([APIs](/learn/engineering/apis)).
+This site ships two live paths on [/login](/login): email and password, and magic link when Resend is configured. Anyone can read a free lesson without an account. Signing in unlocks highlights and comments, and claps still use anonymous `ap_vid` ([APIs](/learn/engineering/apis)).
+
+Google OAuth remains in the Auth.js provider list behind a **feature flag**. `AUTH_GOOGLE_ENABLED` defaults to off after production moved to Vercel, so the button stays hidden even if you paste client id and secret. Set `AUTH_GOOGLE_ENABLED=true` plus `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` only when you want that path live. Password and magic link already cover the specimen without a Google Cloud OAuth client.
 
 After any successful method, Auth.js issues a **JWT session** in an HttpOnly cookie. The JWT carries `sub` (the user id), `role`, and `sessionVersion`. Bumping `sessionVersion` on the user row invalidates outstanding JWTs, and that is what Sign out everywhere does on [/account](/account).
 
 | Method | What the user does | What the server checks | Environment variables needed |
 |---|---|---|---|
 | Email and password | Types an email and a password. | Compares the password with the stored `passwordHash` using bcrypt. | `AUTH_SECRET`, plus the embedded database or `DATABASE_URL`. |
-| Magic link | Types an email and clicks the link that arrives in the inbox. | Consumes a one-time verification token that arrived by Resend email. | `AUTH_RESEND_KEY` or `RESEND_API_KEY`. |
-| Google | Clicks Continue with Google. | Runs the OAuth authorization code exchange and token exchange. | `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. |
+| Magic link | Types an email and clicks the link that arrives in the inbox. | Consumes a one-time verification token that arrived by Resend email. | `AUTH_RESEND_KEY` or `RESEND_API_KEY`, and a working `AUTH_EMAIL_FROM` once you leave Resend test mode. |
+| Google (flagged off) | Clicks Continue with Google. | Runs the OAuth authorization code exchange. | `AUTH_GOOGLE_ENABLED=true`, plus `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. |
 
-If a Google or Resend key is missing, that button stays hidden and the page says so. Password signup always works on localhost, using an in-memory PGlite database when `DATABASE_URL` is unset, and that data resets when the Next process restarts.
+If the Resend key is missing, the magic-link form stays hidden. If `AUTH_GOOGLE_ENABLED` is not `true`, the Google button stays hidden. Password signup always works on localhost, using an in-memory PGlite database when `DATABASE_URL` is unset, and that data resets when the Next process restarts.
 
 ### Email and password flow
 
-Take a reader who wants highlights on both their laptop and their phone without linking Google.
+Take a reader who wants highlights on both their laptop and their phone without a social login.
 
 The server never stores that reader's password. It stores a scrambled form of it using **bcrypt**, a slow password hash. Unlike encryption, you cannot reverse a hash to recover the password. The slowness is deliberate, because it makes guessing millions of passwords expensive. A **salt**, which is a random string generated per password and mixed in, makes sure two users with the same password do not end up with the same stored string.
 
@@ -588,35 +590,41 @@ Email in → verificationToken row → Resend API → inbox
 Click link → consume token → JWT cookie → app
 ```
 
+Resend's free **test mode** (sending from `onboarding@resend.dev`) only delivers mail to the email address on your Resend account. Other readers never receive the link until you verify a domain in Resend and set `AUTH_EMAIL_FROM` to an address on that domain. Password signup does not use Resend, so anyone can still create an account while magic link stays in test mode.
+
 <ProductDecisions>
 
 <ProductDecision title="Magic link">
 
 - **Prefer when:** you want no password store and the audience checks email on a schedule you can trust.
-- **Cost:** spam folders, delayed mail, and the bill and deliverability work that come with Resend or a similar service.
+- **Cost:** spam folders, delayed mail, Resend (or similar) bills, and domain verification before strangers can receive links.
+- **Avoid assuming test mode is production:** until a domain is verified, only your Resend account inbox gets mail.
 
 </ProductDecision>
 </ProductDecisions>
 
 <AuthMagicLinkSwimlaneDiagram />
 
-### Google (OAuth / OIDC) flow
+### Social OAuth as an industry sketch
 
-1. The user clicks Continue with Google.
-2. The browser redirects to Google, and the user consents.
-3. Google redirects to `/api/auth/callback/google` with a **code** and a **state**.
+The Google button stays off on [/login](/login) while `AUTH_GOOGLE_ENABLED` is false. The hops below are what runs when you turn the flag on (or when another product ships social login). Read them so you can review an estimate that adds "Sign in with Google."
+
+1. The user clicks Continue with Google (or another IdP).
+2. The browser redirects to the IdP, and the user consents.
+3. The IdP redirects to your callback (for Google, historically `/api/auth/callback/google`) with a **code** and a **state**.
 4. The server checks `state`, then exchanges the code for tokens with the client secret. The browser never sees the secret.
 5. The adapter upserts the `account` and `user` rows, and email linking is allowed when configured.
 6. The same JWT session cookie as the password flow is set, and the user is redirected to `callbackUrl`.
 
-You never see the user's Google password. In exchange you depend on Google's uptime and on consent copy your lawyers approve. The specimen walkthrough later shows the Network rows you can screenshot, and it teaches the server's `/token` hop as a code block, because that hop never appears in the browser Network tab.
+You never see the user's IdP password. In exchange you depend on that provider's uptime, consent copy, and a cloud console for the OAuth client. The walkthrough later sketches the Network rows and the server's `/token` hop, which never appears in the browser Network tab.
 
 <ProductDecisions>
 
-<ProductDecision title="Google OAuth">
+<ProductDecision title="Social OAuth (Google and similar)">
 
-- **Prefer when:** the audience already has Google accounts and you want one-tap sign-in.
-- **Cost:** console setup, redirect URI mistakes, and account-linking edge cases, such as the same email on a password account and a Google account.
+- **Prefer when:** the audience already has accounts at that IdP and one-tap sign-in beats another password.
+- **Avoid on an early specimen when:** password and magic link already prove the job, and you do not want a second cloud console (this site keeps Google behind `AUTH_GOOGLE_ENABLED=false` after the Vercel move for that reason).
+- **Cost:** console setup, redirect URI mistakes, and account-linking edge cases, such as the same email on a password account and a social account.
 
 </ProductDecision>
 </ProductDecisions>
@@ -625,11 +633,11 @@ You never see the user's Google password. In exchange you depend on Google's upt
 
 <TechDepth>
 
-**Why JWT sessions here.** Auth.js Credentials require the JWT session strategy, so sessions are not database rows. OAuth and magic link still use the Drizzle adapter for `user`, `account`, and `verificationToken`. Opaque database sessions remain the useful comparison: deleting a `session` row revokes that device on the next request, while revoking a JWT needs `sessionVersion` or a denylist.
+**Why JWT sessions here.** Auth.js Credentials require the JWT session strategy, so sessions are not database rows. Magic link still uses the Drizzle adapter for `user`, `account`, and `verificationToken`. Opaque database sessions remain the useful comparison: deleting a `session` row revokes that device on the next request, while revoking a JWT needs `sessionVersion` or a denylist.
 
 **Password hashing.** bcrypt (or argon2id) is slow on purpose. Never use MD5 or SHA for passwords, and never log the password field.
 
-**Account linking.** `allowDangerousEmailAccountLinking` merges Google and password users who share the same verified email. Safer products verify the email before linking. This site accepts the teaching trade-off and documents it.
+**Account linking.** Products that merge social and password users for the same verified email must decide when linking is safe. Safer products verify the email before linking. This specimen no longer ships a social button, so it avoids that merge path on `/login`.
 
 **Refresh vs access tokens (API and mobile).** A short-lived access token authorizes API calls, and a longer-lived refresh token in secure storage mints new access tokens. A stolen refresh token causes long pain unless you rotate and revoke. Browser session JWTs on this site have a different shape: one cookie, with `sessionVersion` for global revoke.
 
@@ -668,10 +676,10 @@ Write down where `AUTH_SECRET` and the client secrets are stored, and what the r
 | Object-relational mapper (ORM) and adapter | Drizzle plus `@auth/drizzle-adapter` | Prisma adapter, raw SQL |
 | Database | Postgres or embedded PGlite | Neon, Supabase, RDS |
 | Email (magic link) | Resend provider | Postmark, SendGrid, SES |
-| OAuth apps | Google environment client | Apple, Microsoft, Slack, GitHub |
+| OAuth apps (when you ship social login) | IdP console client id and secret | Apple, Microsoft, Slack, GitHub, Google |
 | JWT helpers (ecosystem) | Auth.js internals (`jose`) | `jsonwebtoken` (older) |
 
-Engineering owns dependency vulnerabilities (CVEs) and major-version upgrades. The PM owns the promise "we still support Google login if Auth.js ships a major version bump."
+Engineering owns dependency vulnerabilities (CVEs) and major-version upgrades. The PM owns the promise for each live login method if Auth.js ships a major version bump.
 
 ## Threats the PM decides
 
@@ -765,7 +773,7 @@ Anyone can read a free lesson without an account. Signing in unlocks highlights 
 | Role | `user` |
 | `sessionVersion` | `0` at issue |
 
-Open [/login](/login). Password signup always works. Magic link needs `AUTH_RESEND_KEY`, and Google needs `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. A missing key hides its button, and the page says so.
+Open [/login](/login). Password signup always works. Magic link needs `AUTH_RESEND_KEY` (or `RESEND_API_KEY`), and Resend test mode only delivers to your Resend account email until you verify a domain. Google stays hidden unless `AUTH_GOOGLE_ENABLED=true` and the Google client secrets are set.
 
 <AuthLoginPageFigure />
 
@@ -919,9 +927,9 @@ HTTP/1.1 201 Created
 
 Authentication succeeded, because `userId` matches `sub`. Authorization for deletes still checks the owner (or an admin) on `DELETE /api/comments/:id`, which returns a 403 for a stranger.
 
-### Magic link and OAuth: different proofs, same cookie
+### Different proofs, same cookie shape
 
-The password path above is captured end to end. Magic link and OAuth change only the proof that comes before Auth.js writes the same `authjs.session-token`.
+The password path above is captured end to end. Magic link (live on this site when Resend is set) and social OAuth (industry sketch) change only the proof that comes before Auth.js writes the same `authjs.session-token`.
 
 <AuthMethodDiffsFigure />
 
@@ -929,15 +937,15 @@ The password path above is captured end to end. Magic link and OAuth change only
 |---|---|---|
 | Password | `POST …/callback/credentials` plus a bcrypt check. | The JWE session cookie. |
 | Magic link | An emailed one-time URL, and the server consumes a `verificationToken`. | The same cookie name and the same claims shape. |
-| Google | A redirect to Google, and the server exchanges the `code`. | The same cookie, and the adapter upserts `account`. |
+| Social OAuth (flagged; off by default) | A redirect to the IdP, and the server exchanges the `code`. | The same cookie shape, and an adapter `account` row when the provider is live. |
 
 For a magic link, the user submits an email, and the Auth.js Resend provider stores a `verificationToken` row and sends a link like `http://localhost:3000/api/auth/callback/resend?token=…&email=…`. The UI parks on [/login/check-email](/login/check-email). The click consumes the token once, and then the response sets the cookie as shown above.
 
 <AuthCheckEmailFigure />
 
-For Google, some steps show up in DevTools and others never do. Use a throwaway Google account for classroom captures, and never paste a real personal inbox, a full `code`, or `AUTH_GOOGLE_SECRET` into slides or the lesson. The `client_id` appears in the browser URL, which is normal for OAuth, while the client secret never does.
+The Google hops below are a classroom sketch of authorization-code OAuth. This site only runs them on [/login](/login) when `AUTH_GOOGLE_ENABLED=true`. Use a throwaway IdP account for captures, and never paste a real personal inbox, a full `code`, or a client secret into slides.
 
-The browser Network tab shows these steps after Continue with Google:
+When a product still shows Continue with Google, the browser Network tab typically shows:
 
 1. `GET /api/auth/signin/google`, or the Auth.js sign-in POST that starts Google, returns a 302.
 2. The `Location` header holds Google's authorize URL. Its shape, with values redacted, looks like this:
@@ -952,7 +960,7 @@ Location: https://accounts.google.com/o/oauth2/v2/auth
   &state=a1b2c3d4e5f6…
 ```
 
-`state` is the random value described earlier. Your app set it before the redirect and checks it on the way back, so another tab cannot inject a foreign `code`.
+`state` is the random value described earlier. The app set it before the redirect and checks it on the way back, so another tab cannot inject a foreign `code`.
 
 3. Jordan consents on Google's page. The password stays with Google, and your app never sees it.
 4. Google redirects back:
@@ -970,9 +978,9 @@ Set-Cookie: authjs.session-token=eyJhbGciOiJkaXIiLCJlbmMiOi…; Path=/; HttpOnly
 Location: /account
 ```
 
-6. `GET /api/auth/session` returns a 200 with safe JSON that holds the name, email, `sub`, and `role`. The claims shape matches the password specimen, and the email is whatever Google returned.
+6. `GET /api/auth/session` returns a 200 with safe JSON that holds the name, email, `sub`, and `role`.
 
-The Network tab does not show the code-to-token exchange. That POST goes from your Next server to Google with the `client_secret`, and the browser only delivered the short-lived `code`. This sketch shows the server hop, and you should never paste a real secret into it:
+The Network tab does not show the code-to-token exchange. That POST goes from your server to Google with the `client_secret`, and the browser only delivered the short-lived `code`. This sketch shows the server hop, and you should never paste a real secret into it:
 
 ```http
 POST https://oauth2.googleapis.com/token HTTP/1.1
@@ -985,9 +993,9 @@ code=4/0AXxxREDACTED
 &grant_type=authorization_code
 ```
 
-Google answers with tokens, including an ID token that says who Jordan is. Auth.js then upserts an `account` row (provider `google`) linked to the `user` row and issues the JWE cookie shown above.
+Google answers with tokens, including an ID token that says who Jordan is. Auth.js would then upsert an `account` row (provider `google`) linked to the `user` row and issue the JWE cookie shown above.
 
-This specimen is a confidential server app, so the guard on the exchange is the client secret and not PKCE. PKCE is the parallel guard when a client cannot hide a secret, as in many mobile and single-page setups, so you will not find a PKCE `code_verifier` row in localhost Network for this Google button.
+A confidential server app guards the exchange with the client secret and not PKCE. PKCE is the parallel guard when a client cannot hide a secret, as in many mobile and single-page setups.
 
 | Visible in the browser Network tab | Happens only on the server |
 |---|---|
@@ -995,14 +1003,14 @@ This specimen is a confidential server app, so the guard on the exchange is the 
 | The callback `?code=&state=`. | Verifying `state`, exchanging the code, and reading the ID token. |
 | `Set-Cookie: authjs.session-token`. | Upserting the `account` and `user` rows. |
 
-If the Resend or OAuth environment keys are missing, those buttons stay hidden. Password still works, so the classroom demo never depends on an IdP.
+If the Resend key is missing, magic link stays hidden. Password still works, so the classroom demo never depends on an IdP.
 
 ### Contract and revoke on this site
 
 | Call | Success or denial | Notes |
 |---|---|---|
 | Register or sign in (password) | Returns a session JWE cookie. | bcrypt at cost 12, and always on. |
-| Magic link or Google | Returns the same cookie. | Available only when the environment keys are set. |
+| Magic link | Returns the same cookie. | Available when `AUTH_RESEND_KEY` (or `RESEND_API_KEY`) is set. |
 | `GET /api/auth/session` | Returns `null` or the user JSON. | The response must always be JSON. |
 | `POST /api/highlights` | 201 on success, 401 when logged out. | Needs a quote and a lesson slug. |
 | `DELETE /api/comments/:id` | 204 for the owner or an admin, 403 for a stranger. | Authorization runs after authentication. |
@@ -1016,12 +1024,12 @@ Tapping Clap sets `ap_vid` on the reactions call, and signing in sets `authjs.se
 |---|---|
 | Public reading | No account required. |
 | Clap and view | Anonymous `ap_vid`. |
-| Login | Password always works, and magic link and Google work when the environment keys are set. |
+| Login | Password always works; magic link works when Resend is set (domain needed for strangers); Google stays behind `AUTH_GOOGLE_ENABLED`. |
 | Session | Encrypted Auth.js cookie, revoked with `sessionVersion`. |
 | Store | Postgres when `DATABASE_URL` is set, otherwise in-memory PGlite. |
 | TLS | The host edge on deploy, and plain HTTP on localhost in dev. |
 
-Work out which job needs Jordan's id and which only needs a sticky browser, and whether password or magic link can still save a highlight when Google is down.
+Work out which job needs Jordan's id and which only needs a sticky browser, and whether password or magic link can still save a highlight when a social IdP is down.
 
 ## Common mistakes
 
@@ -1042,7 +1050,7 @@ Work out which job needs Jordan's id and which only needs a sticky browser, and 
 1. Pick one job on a product you know, such as a refund, a highlight save, or a partner sync. Say whether it needs authentication, authorization, both, or neither.
 2. Sketch the café Wi-Fi scene in five hops, and mark who can read the password with TLS off and with TLS on.
 3. Sketch the happy path for password login on this site in five hops or fewer.
-4. Sketch the OAuth code exchange for Google in five hops, and circle where the client secret must live.
+4. Sketch the OAuth authorization-code exchange for a social IdP in five hops, and circle where the client secret must live.
 5. Name the proof you would use for a partner's nightly batch job, which cannot use a browser session cookie.
 6. Write the 401 body and the 403 body for a highlight save and for a stranger's comment delete.
 7. On this site, register with email and password, save a highlight, and open `/account/highlights`.
@@ -1054,7 +1062,7 @@ Work out which job needs Jordan's id and which only needs a sticky browser, and 
 
 ## Check
 
-> Job that needs proof ___. AuthN vs AuthZ ___. TLS protects ___ / not ___. Cert expiry owner ___. Three login methods ___. Session type on this site ___. Highlight while logged out does ___. Revoke path ___. Leaked credential blast radius ___.
+> Job that needs proof ___. AuthN vs AuthZ ___. TLS protects ___ / not ___. Cert expiry owner ___. Live login methods on this site ___. Session type on this site ___. Highlight while logged out does ___. Revoke path ___. Leaked credential blast radius ___.
 
 <InlineLessonQuiz slug="engineering/auth-identity" />
 

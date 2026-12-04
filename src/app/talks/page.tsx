@@ -29,19 +29,14 @@ export default function TalksPage() {
   if (talks.length === 0) {
     return (
       <main className="flex flex-1 flex-col pb-24">
-        <PageIntro kicker="Recorded sessions" title="Talks">
-          Coming soon.
-        </PageIntro>
+        <PageIntro kicker="Sessions" title="Talks" />
       </main>
     );
   }
 
   return (
     <main className="flex flex-1 flex-col pb-24 sm:pb-32">
-      <PageIntro kicker="Recorded sessions" title="Talks">
-        Two recorded sessions: pulling blockchain data through Covalent’s API,
-        and a later talk on decentralizing Ethereum consensus.
-      </PageIntro>
+      <PageIntro kicker="Sessions" title="Talks" />
 
       <ol className="room">
         {talks.map((talk, index) => {

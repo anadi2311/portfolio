@@ -3,7 +3,6 @@
 import { hash, compare } from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { AuthError } from "next-auth";
-import { redirect } from "next/navigation";
 import { auth, signIn, signOut } from "@/auth";
 import { requireDb } from "@/db";
 import { ensureSchema } from "@/db/ensure-schema";
@@ -11,7 +10,9 @@ import { users } from "@/db/schema";
 import { adminEmailsFromEnv } from "@/lib/auth/roles";
 import { validatePassword } from "@/lib/auth/password";
 
-export type AuthActionResult = { ok: true } | { ok: false; error: string };
+export type AuthActionResult =
+  | { ok: true; redirectTo?: string }
+  | { ok: false; error: string };
 
 function safeCallback(raw: string): string {
   return raw.startsWith("/") ? raw : "/account";
@@ -75,7 +76,8 @@ export async function registerWithPassword(formData: FormData): Promise<AuthActi
     throw err;
   }
 
-  redirect("/account/welcome");
+  // Client hard-navigates so SessionProvider remounts with the new cookie.
+  return { ok: true, redirectTo: "/account/welcome" };
 }
 
 export async function signInWithPassword(formData: FormData): Promise<AuthActionResult> {
@@ -101,7 +103,7 @@ export async function signInWithPassword(formData: FormData): Promise<AuthAction
     throw err;
   }
 
-  redirect(callbackUrl);
+  return { ok: true, redirectTo: callbackUrl };
 }
 
 export async function signInWithMagicLink(formData: FormData): Promise<AuthActionResult> {
@@ -114,18 +116,29 @@ export async function signInWithMagicLink(formData: FormData): Promise<AuthActio
     return { ok: false, error: "Enter a valid email." };
   }
   try {
-    await signIn("resend", { email, redirectTo: callbackUrl });
+    const result = await signIn("resend", {
+      email,
+      redirectTo: callbackUrl,
+      redirect: false,
+    });
+    if (result?.error) {
+      return {
+        ok: false,
+        error:
+          "Could not send the email. On Resend's free test mode, the address must match your Resend account email, or verify a domain and set AUTH_EMAIL_FROM.",
+      };
+    }
   } catch (err) {
     if (err instanceof AuthError) {
       return {
         ok: false,
         error:
-          "Magic link is not configured (set AUTH_RESEND_KEY) or the email failed to send.",
+          "Could not send the email. On Resend's free test mode, the address must match your Resend account email, or verify a domain and set AUTH_EMAIL_FROM.",
       };
     }
     throw err;
   }
-  return { ok: true };
+  return { ok: true, redirectTo: "/login/check-email" };
 }
 
 export async function changePassword(formData: FormData): Promise<AuthActionResult> {
@@ -151,7 +164,8 @@ export async function changePassword(formData: FormData): Promise<AuthActionResu
   const user = rows[0];
   if (!user) return { ok: false, error: "User not found." };
 
-  if (user.passwordHash) {
+  // Current password is optional: a signed-in session (including magic link) is enough proof to set a new one after a forgotten password.
+  if (user.passwordHash && current) {
     const ok = await compare(current, user.passwordHash);
     if (!ok) return { ok: false, error: "Current password is wrong." };
   }

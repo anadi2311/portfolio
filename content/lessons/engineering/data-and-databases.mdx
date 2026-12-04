@@ -136,7 +136,7 @@ The site has two live paths and two stores. A single phrase like "we have a data
 
 | Job | Store | Why |
 |---|---|---|
-| User, password hash, Google `account` link, highlight, comment | Postgres (Neon when `DATABASE_URL` is set, embedded PGlite when unset) | The data needs durable rows, a unique email, foreign keys, and the Auth.js adapter tables. |
+| User, password hash, Auth.js adapter tables, highlight, comment | Postgres (Neon when `DATABASE_URL` is set, embedded PGlite when unset) | The data needs durable rows, a unique email, foreign keys, and the Auth.js adapter tables. |
 | Lesson clap and view ledgers | Postgres (`lesson_reaction`, `lesson_visit`) | Each visitor gets one row (and one per day for views), so totals survive a flush. |
 | Lesson start and finish (activation) | Postgres (`lesson_start`, `lesson_finish`) | These rows record the first open and the first correct Check per visitor, and they feed the activation scoreboard. |
 | Clap and view count cache, plus API rate limits | Redis (Upstash) | Redis serves the count on a fast GET and enforces fixed-window limits, and the count rebuilds from Postgres on a miss. |

@@ -99,8 +99,8 @@ export function AuthMethodDiffsFigure() {
   return (
     <LessonFigure
       src="/learn/diagrams/auth/method-diffs-panel.png"
-      alt="Password, magic link, and Google OAuth request paths converging on the same session cookie"
-      caption="Three entry proofs. One ending: Set-Cookie authjs.session-token."
+      alt="Password and magic-link request paths converging on the same session cookie, with social OAuth shown as an industry sketch"
+      caption="Live proofs: password and magic link. Same ending: Set-Cookie authjs.session-token."
       width={W}
       height={H}
     />

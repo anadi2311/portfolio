@@ -21,8 +21,8 @@ export function AccountForms({ hasPassword }: { hasPassword: boolean }) {
         </h2>
         <p className="text-xs text-ink-3">
           {hasPassword
-            ? "Updating your password also signs other devices out."
-            : "You signed in with Google or a magic link. Add a password if you want email sign-in too."}
+            ? "Updating your password also signs other devices out. Leave current password blank if you signed in with a magic link and forgot it."
+            : "You signed in with a magic link. Add a password if you want email-and-password sign-in too."}
         </p>
         <p className="text-xs text-ink-3">{PASSWORD_HINT}</p>
         <form
@@ -43,10 +43,10 @@ export function AccountForms({ hasPassword }: { hasPassword: boolean }) {
           {hasPassword ? (
             <label className="block text-sm text-ink-2">
               Current password
+              <span className="font-normal text-ink-3"> (optional)</span>
               <input
                 name="currentPassword"
                 type="password"
-                required
                 autoComplete="current-password"
                 className="mt-1 w-full rounded border border-ink/15 bg-transparent px-3 py-2 text-ink"
               />

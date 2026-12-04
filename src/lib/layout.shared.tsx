@@ -1,21 +1,18 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
+import { EmptyNavTitle } from "@/components/learn/EmptyNavTitle";
 
 export function baseOptions(): BaseLayoutProps {
   return {
     nav: {
-      title: (
-        <span className="font-display text-[1.3rem] font-normal leading-none tracking-[-0.01em]">
-          Anadi Pandharkar
-        </span>
-      ),
-      url: "/",
+      title: "Learn",
+      url: "/learn",
       enabled: false,
     },
-    links: [
-      { url: "/", text: "Home" },
-      { url: "/learn", text: "Learn" },
-    ],
+    links: [],
     themeSwitch: { enabled: false },
     searchToggle: { enabled: false },
+    slots: {
+      navTitle: EmptyNavTitle,
+    },
   };
 }

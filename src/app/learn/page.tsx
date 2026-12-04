@@ -45,19 +45,11 @@ export default function LearnPage() {
         <h1 className="mt-5 font-display text-[clamp(3rem,7vw,5rem)] font-normal leading-[0.95] tracking-[-0.02em] text-ink">
           Learn
         </h1>
-        <p className="mt-6 max-w-xl text-[1.0625rem] leading-7 text-ink-2">
-          Product management and product engineering, both taught on this site.
+        <p className="mt-5 max-w-xl text-[1.0625rem] leading-7 text-ink-2">
+          Product management and product engineering on this live site. Lessons
+          follow <span className="text-ink">Jordan</span> (PM on the product)
+          and <span className="text-ink">Maya</span> (engineer who ships it).
         </p>
-        <p className="mt-4 max-w-xl text-[1.0625rem] leading-7 text-ink-2">
-          You will keep meeting <span className="text-ink">Jordan</span> and{" "}
-          <span className="text-ink">Maya</span>. Jordan is the PM using this
-          live product: he reads a lesson, saves a highlight, taps Clap, and
-          notices when save or login fails. Maya ships that product: she builds
-          the image, tends the cluster, and confirms a fix on a practice URL
-          before readers get it. Support shows up when a ticket needs a request
-          id.
-        </p>
-        <div className="horizon mt-12" />
       </header>
 
       <section aria-labelledby="track-product" className="flex flex-col gap-5">

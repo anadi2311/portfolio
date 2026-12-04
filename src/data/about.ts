@@ -29,7 +29,7 @@ export const aboutLinks = {
 } as const;
 
 export const aboutIntro =
-  "Product leader with platform, API/SDK, and infra depth. I teach PM and tech on the product in front of you — this site.";
+  "Product leader with platform, API/SDK, and infra depth. PM and tech lessons on this live product.";
 
 export const roles: Role[] = [
   {

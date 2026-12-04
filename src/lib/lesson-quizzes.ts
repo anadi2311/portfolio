@@ -572,7 +572,7 @@ export const LESSON_QUIZZES: Record<string, LessonQuiz> = {
     nextLessonLabel: "Eng 8 · Data, databases, and pipelines",
     readAgainHref: "/learn/engineering/auth-identity#lesson-top",
     readAgainHint:
-      "Re-read TLS vs AuthN/AuthZ, the three login methods, Network tab, and the highlight specimen.",
+      "Re-read TLS vs AuthN/AuthZ, the live login methods, Network tab, and the highlight specimen.",
   },
   "engineering/data-and-databases": {
     lessonHeading: "Eng 8 · Data, databases, and pipelines",

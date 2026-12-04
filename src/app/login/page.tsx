@@ -1,11 +1,9 @@
-import Link from "next/link";
 import { configuredAuthProviders } from "@/auth";
 import { LoginForms } from "@/components/auth/LoginForms";
 
 export const metadata = {
   title: "Sign in · Anadi Pandharkar",
-  description:
-    "Multi-method login specimen: magic link, Google, or email and password.",
+  description: "Sign in to save highlights across devices.",
 };
 
 export default async function LoginPage({
@@ -18,32 +16,26 @@ export default async function LoginPage({
   const callbackUrl = params.callbackUrl || "/account";
 
   return (
-    <main className="room mx-auto max-w-lg py-12 sm:py-16">
-      <p className="text-[0.75rem] uppercase tracking-[0.08em] text-ink-3">
-        Auth specimen
-      </p>
-      <h1 className="mt-2 font-display text-3xl text-ink sm:text-4xl">
-        Sign in
-      </h1>
-      <p className="mt-3 text-[0.95rem] leading-relaxed text-ink-2">
-        Reading stays free. Sign in to save highlights across devices. This page
-        demos password, magic link, and Google for the{" "}
-        <Link href="/learn/engineering/auth-identity" className="underline">
-          auth lesson
-        </Link>
-        .
-      </p>
+    <main className="relative isolate flex flex-1 flex-col">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(36rem_20rem_at_50%_-8%,color-mix(in_srgb,var(--lamp)_12%,transparent),transparent_72%)]"
+      />
 
-      {params.error ? (
-        <p
-          className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
-          role="alert"
-        >
-          Sign-in failed ({params.error}). Try another method or check env keys.
-        </p>
-      ) : null}
+      <div className="room mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10 sm:py-14">
+        {params.error ? (
+          <p
+            className="mb-5 rounded-lg border border-red-500/25 bg-red-500/10 px-3.5 py-2.5 text-[0.8125rem] text-red-800 dark:text-red-200"
+            role="alert"
+          >
+            {params.error === "Configuration"
+              ? "Magic link could not send. On Resend's free test mode, use the same email as your Resend account, or verify a domain."
+              : "Sign-in failed. Try again, or use email and password."}
+          </p>
+        ) : null}
 
-      <LoginForms providers={providers} callbackUrl={callbackUrl} />
+        <LoginForms providers={providers} callbackUrl={callbackUrl} />
+      </div>
     </main>
   );
 }

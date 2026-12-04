@@ -6,35 +6,42 @@ import { useSession } from "next-auth/react";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { NAV } from "@/data/site";
 
-/** Same header in every room. On home it floats over the shore. */
-export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
+function navActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Same header in every room. On home (and Learn) it floats so the shell can fill the viewport. */
+export function SiteHeader({
+  overlay = false,
+  float = false,
+}: {
+  overlay?: boolean;
+  /** Take out of flow so Learn sidebar can reach the top of the screen. */
+  float?: boolean;
+}) {
   const pathname = usePathname();
   const { data: session, status } = useSession();
 
   return (
     <header
-      className={`z-40 w-full ${
+      className={`z-50 w-full ${
         overlay
           ? // The shore sky is dark at its top by night and by day: the header reads in cream on both.
             "absolute inset-x-0 top-0 [--ink-2:rgb(244_241_234/0.78)] [--ink:#f7f4ec]"
-          : "relative"
+          : float
+            ? // Transparent so the Learn sidebar grey shows through to the top edge.
+              "absolute inset-x-0 top-0"
+            : "relative"
       }`}
     >
-      <div className="room flex flex-wrap items-center gap-x-8 gap-y-1 pb-3 pt-[max(env(safe-area-inset-top),0.9rem)] sm:flex-nowrap sm:pt-5">
-        <Link
-          href="/"
-          className="font-display text-[1.375rem] leading-none tracking-[-0.01em] text-ink"
-        >
-          Anadi Pandharkar
-        </Link>
-
+      <div className="room flex flex-wrap items-center gap-x-2 gap-y-1 pb-3 pt-[max(env(safe-area-inset-top),0.9rem)] sm:flex-nowrap sm:justify-end sm:pt-5">
         <nav
           aria-label="Primary"
-          className="order-3 -mx-2 flex w-full justify-between sm:order-2 sm:mx-0 sm:ml-auto sm:w-auto sm:justify-end sm:gap-1"
+          className="order-3 -mx-2 flex w-full justify-between sm:order-1 sm:mx-0 sm:ml-auto sm:w-auto sm:justify-end sm:gap-1"
         >
           {NAV.map((item) => {
-            const active =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = navActive(pathname, item.href);
             return (
               <Link
                 key={item.href}
@@ -88,7 +95,7 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
 
         <ThemeSwitch
           onOcean={overlay}
-          className="order-2 ml-auto self-center sm:order-3 sm:ml-2"
+          className="order-2 ml-auto self-center sm:order-2 sm:ml-2"
         />
       </div>
     </header>

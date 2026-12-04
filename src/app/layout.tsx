@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Caveat, Geist_Mono, Instrument_Serif, Inter } from "next/font/google";
+import Script from "next/script";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import "./globals.css";
 import { auth } from "@/auth";
@@ -55,15 +56,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${inter.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} h-full antialiased`}
     >
-      <head>
-        {/* Before paint: night unless the visitor saved Day (avoids light-paper flash). */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("theme");if(t==="light")document.documentElement.classList.add("light");else document.documentElement.classList.add("dark");}catch(e){document.documentElement.classList.add("dark");}})();`,
-          }}
-        />
-      </head>
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground">
+        {/* Before paint: night unless the visitor saved Day (avoids light-paper flash). */}
+        <Script id="theme-init" strategy="beforeInteractive">
+          {`(function(){try{var t=localStorage.getItem("theme");if(t==="light")document.documentElement.classList.add("light");else document.documentElement.classList.add("dark");}catch(e){document.documentElement.classList.add("dark");}})();`}
+        </Script>
         <RootProvider
           theme={{
             enabled: true,

@@ -632,7 +632,7 @@ export function AuthnAuthzDiagram() {
         fontSize={14}
         fontFamily={DIAGRAM_FONT}
       >
-        password · magic link · Google
+        password · magic link
       </text>
       <text
         x={240}

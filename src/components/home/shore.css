@@ -174,6 +174,55 @@
   }
 }
 
+/* Mouse scroll cue — wheel ticks down the capsule. */
+.shore-scroll {
+  position: relative;
+  display: block;
+  width: 1.35rem;
+  height: 2.15rem;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  opacity: 0.85;
+  transition: opacity 0.25s ease;
+}
+.shore-scroll:hover,
+.group:hover .shore-scroll {
+  opacity: 1;
+}
+.shore-scroll-wheel {
+  position: absolute;
+  top: 0.35rem;
+  left: 50%;
+  width: 0.2rem;
+  height: 0.35rem;
+  margin-left: -0.1rem;
+  border-radius: 999px;
+  background: currentColor;
+  animation: shore-scroll-wheel 1.65s ease-in-out infinite;
+}
+.shore-scroll--on-sea {
+  border-color: currentColor;
+}
+
+@keyframes shore-scroll-wheel {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(0.7rem);
+    opacity: 0;
+  }
+  71% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shore-cloud,
   .shore-wave,
@@ -186,5 +235,10 @@
   }
   .shore-beam-back {
     opacity: 0;
+  }
+  .shore-scroll-wheel {
+    animation: none;
+    top: 0.55rem;
+    opacity: 0.9;
   }
 }

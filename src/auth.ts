@@ -14,6 +14,7 @@ import {
   users,
   verificationTokens,
 } from "@/db/schema";
+import { authGoogleLive } from "@/lib/auth/flags";
 import { adminEmailsFromEnv } from "@/lib/auth/roles";
 
 function buildProviders(): Provider[] {
@@ -67,11 +68,11 @@ function buildProviders(): Provider[] {
     );
   }
 
-  if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) {
+  if (authGoogleLive()) {
     providers.push(
       Google({
-        clientId: process.env.AUTH_GOOGLE_ID,
-        clientSecret: process.env.AUTH_GOOGLE_SECRET,
+        clientId: process.env.AUTH_GOOGLE_ID!,
+        clientSecret: process.env.AUTH_GOOGLE_SECRET!,
         allowDangerousEmailAccountLinking: true,
       }),
     );
@@ -175,7 +176,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
 });
 
-/** Which social/email providers are configured for the login UI. */
+/** Which providers the login UI should offer. */
 export function configuredAuthProviders(): {
   credentials: true;
   resend: boolean;
@@ -184,8 +185,6 @@ export function configuredAuthProviders(): {
   return {
     credentials: true,
     resend: Boolean(process.env.AUTH_RESEND_KEY ?? process.env.RESEND_API_KEY),
-    google: Boolean(
-      process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET,
-    ),
+    google: authGoogleLive(),
   };
 }

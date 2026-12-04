@@ -3,70 +3,60 @@
 @import "fumadocs-ui/css/preset.css";
 
 /*
- * One palette for every room: machined graphite by night, anodized aluminium by day.
- * Amber (--lamp) is the one signal colour: buttons, seated pieces, the active LED.
- * --fault is reserved for gaps (what is missing); --ok for "operational".
+ * One palette for every room.
+ * Dark / night: the lighthouse beam is on the words (they catch warm light).
+ * Light / day: the beam has turned out to sea.
  * Registered as <color> so a theme change eases instead of snapping.
  */
 @property --paper {
   syntax: "<color>";
   inherits: true;
-  initial-value: #0a0b0c;
+  initial-value: #0a0f12;
 }
 @property --paper-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #111315;
-}
-@property --paper-3 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #17191c;
+  initial-value: #111a1e;
 }
 @property --ink {
   syntax: "<color>";
   inherits: true;
-  initial-value: #edece7;
+  initial-value: #e6e9e4;
 }
 @property --ink-2 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #a9aba6;
+  initial-value: #a3adb0;
 }
 @property --ink-3 {
   syntax: "<color>";
   inherits: true;
-  initial-value: #74776f;
+  initial-value: #7d888c;
 }
 @property --rule {
   syntax: "<color>";
   inherits: true;
-  initial-value: rgb(237 236 231 / 0.09);
-}
-@property --rule-2 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgb(237 236 231 / 0.16);
+  initial-value: rgb(230 233 228 / 0.12);
 }
 @property --lamp {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f0b14a;
+  initial-value: #f2c46b;
 }
 @property --lamp-ink {
   syntax: "<color>";
   inherits: true;
-  initial-value: #f3c16a;
+  initial-value: #e9bf6d;
 }
-@property --fault {
+@property --sky-top {
   syntax: "<color>";
   inherits: true;
-  initial-value: #ff5b3d;
+  initial-value: #05090c;
 }
-@property --ok {
+@property --sky-low {
   syntax: "<color>";
   inherits: true;
-  initial-value: #5fe0a0;
+  initial-value: #141d22;
 }
 
 /*
@@ -75,68 +65,64 @@
  */
 :root,
 :root.dark {
-  --paper: #0a0b0c;
-  --paper-2: #111315;
-  --paper-3: #17191c;
-  --ink: #edece7;
-  --ink-2: #a9aba6;
-  --ink-3: #74776f;
-  --rule: rgb(237 236 231 / 0.09);
-  --rule-2: rgb(237 236 231 / 0.16);
-  --lamp: #f0b14a;
-  --lamp-ink: #f3c16a;
-  --fault: #ff5b3d;
-  --ok: #5fe0a0;
-  /* Machined surfaces: the face, its lit chamfer, and the shadow it throws. */
-  --metal-hi: #23272b;
-  --metal: #1a1d20;
-  --metal-lo: #121416;
-  --chamfer: rgb(255 255 255 / 0.13);
-  --cast: rgb(0 0 0 / 0.55);
-  --grid-dot: rgb(237 236 231 / 0.075);
+  --paper: #0a0f12;
+  --paper-2: #111a1e;
+  --ink: #e6e9e4;
+  --ink-2: #a3adb0;
+  --ink-3: #7d888c;
+  --rule: rgb(230 233 228 / 0.12);
+  --lamp: #f2c46b;
+  --lamp-ink: #e9bf6d;
+  --sky-top: #05090c;
+  --sky-low: #141d22;
 
   --background: var(--paper);
   --foreground: var(--ink);
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --default-font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --default-font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   color-scheme: dark;
   transition:
-    --paper 0.9s ease,
-    --paper-2 0.9s ease,
-    --paper-3 0.9s ease,
-    --ink 0.9s ease,
-    --ink-2 0.9s ease,
-    --ink-3 0.9s ease,
-    --rule 0.9s ease,
-    --rule-2 0.9s ease,
-    --lamp 0.9s ease,
-    --lamp-ink 0.9s ease,
-    --fault 0.9s ease,
-    --ok 0.9s ease;
+    --paper 1.2s ease,
+    --paper-2 1.2s ease,
+    --ink 1.2s ease,
+    --ink-2 1.2s ease,
+    --ink-3 1.2s ease,
+    --rule 1.2s ease,
+    --lamp 1.2s ease,
+    --lamp-ink 1.2s ease,
+    --sky-top 1.2s ease,
+    --sky-low 1.2s ease;
 }
 
 :root.light {
-  --paper: #ebeae6;
-  --paper-2: #e1e0db;
-  --paper-3: #f5f4f1;
-  --ink: #0d0e0f;
-  --ink-2: #474a4c;
-  --ink-3: #6c6f71;
-  --rule: rgb(13 14 15 / 0.1);
-  --rule-2: rgb(13 14 15 / 0.18);
-  --lamp: #e09a2a;
-  --lamp-ink: #8c5409;
-  --fault: #e2452b;
-  --ok: #17905a;
-  --metal-hi: #f2f2ef;
-  --metal: #dcdcd8;
-  --metal-lo: #c6c7c3;
-  --chamfer: rgb(255 255 255 / 0.85);
-  --cast: rgb(40 34 24 / 0.22);
-  --grid-dot: rgb(13 14 15 / 0.09);
+  --paper: #eef0ec;
+  --paper-2: #e3e7e2;
+  --ink: #0f1416;
+  --ink-2: #465055;
+  --ink-3: #636d72;
+  --rule: rgb(15 20 22 / 0.14);
+  --lamp: #d49a36;
+  --lamp-ink: #83540d;
+  --sky-top: #b8c1c0;
+  --sky-low: #e6e9e5;
 
   color-scheme: light;
+}
+
+/* The moon beat is night even when the lamp last left the page in daylight. */
+/* :root.light outranks html[...], so match it here or day ink lands on the night panel. */
+:root[data-shore="night"],
+:root.light[data-shore="night"] {
+  /* The footer sits on the night sea too, not on daylight paper. */
+  --paper: #06101c;
+  --paper-2: #0b1828;
+  --ink: #e7e4d8;
+  --ink-2: #c9c3b4;
+  --ink-3: #a39e90;
+  --rule: rgb(231 228 216 / 0.2);
+  --lamp: #f2c46b;
+  --lamp-ink: #e9bf6d;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -152,12 +138,12 @@
   --color-fd-foreground: var(--ink);
   --color-fd-muted: var(--paper-2);
   --color-fd-muted-foreground: var(--ink-2);
-  --color-fd-popover: var(--paper-2);
+  --color-fd-popover: var(--paper);
   --color-fd-popover-foreground: var(--ink);
   --color-fd-card: var(--paper-2);
   --color-fd-card-foreground: var(--ink);
   --color-fd-border: var(--rule);
-  --color-fd-primary: var(--lamp-ink);
+  --color-fd-primary: var(--ink);
   --color-fd-primary-foreground: var(--paper);
   --color-fd-secondary: var(--paper-2);
   --color-fd-secondary-foreground: var(--ink);
@@ -184,19 +170,8 @@
   min-height: 0;
   padding-top: 0.35rem;
 }
-@media (min-width: 768px) {
-  [data-learn-shell] #nd-page {
-    padding-top: var(--site-header-offset);
-  }
-}
-@media (max-width: 767px) {
-  /* Sticky mobile SiteHeader sits in flow on < md (~76px tall); offset Fumadocs's TOC bar below it. */
-  [data-learn-shell] #nd-docs-layout {
-    --fd-docs-row-2: 4.75rem;
-  }
-  [data-learn-shell] [data-toc-popover] {
-    top: 4.75rem;
-  }
+[data-learn-shell] #nd-page {
+  padding-top: var(--site-header-offset);
 }
 [data-learn-shell] #nd-page,
 [data-learn-shell] #nd-toc,
@@ -210,21 +185,15 @@
   --color-foreground: var(--ink);
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
-  --color-paper-3: var(--paper-3);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-rule: var(--rule);
-  --color-rule-2: var(--rule-2);
   --color-lamp: var(--lamp);
   --color-lamp-ink: var(--lamp-ink);
-  --color-fault: var(--fault);
-  --color-ok: var(--ok);
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  /* Serif is an accent voice now: one italic word in a headline, never a whole page title. */
   --font-display: var(--font-instrument), ui-serif, Georgia, serif;
-  --font-serif: var(--font-instrument), ui-serif, Georgia, serif;
 }
 
 html {
@@ -234,8 +203,7 @@ html {
 body {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  font-feature-settings: "ss01", "cv11";
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 ::selection {
@@ -260,11 +228,11 @@ mark[data-lesson-highlight] {
   outline-offset: 3px;
 }
 
-/* Lesson reading stays in the sans; the serif accent never sets lesson headings. */
+/* Lesson reading stays Inter; display serif is for room titles only. */
 .prose :is(h1, h2, h3),
 [data-toc] h1,
 #nd-page :is(h1, h2, h3) {
-  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -315,36 +283,19 @@ mark[data-lesson-highlight] {
     width: 100%;
     max-width: 88rem;
     margin-inline: auto;
-    padding-inline: clamp(1rem, 4vw, 3rem);
+    padding-inline: clamp(1.25rem, 4vw, 3rem);
   }
 
   .kicker {
     font-family: var(--font-geist-mono), ui-monospace, monospace;
     font-size: 0.6875rem;
     line-height: 1rem;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink-3);
   }
 
-  /* Room titles: tight sans with an optional serif-italic accent word inside <em>. */
-  .display {
-    font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-    font-weight: 600;
-    letter-spacing: -0.045em;
-    line-height: 0.96;
-    color: var(--ink);
-    text-wrap: balance;
-  }
-  .display em,
-  .accent {
-    font-family: var(--font-instrument), ui-serif, Georgia, serif;
-    font-style: italic;
-    font-weight: 400;
-    letter-spacing: -0.02em;
-  }
-
-  /* Quiet hairline divider. */
+  /* Quiet hairline divider (no lamp dot — that belongs on the shore, not every page). */
   .horizon {
     height: 1px;
     background: var(--rule);
@@ -353,7 +304,7 @@ mark[data-lesson-highlight] {
   .text-link {
     text-decoration-line: underline;
     text-decoration-thickness: 1px;
-    text-decoration-color: var(--rule-2);
+    text-decoration-color: var(--rule);
     text-underline-offset: 0.3em;
     transition: text-decoration-color 0.2s ease, color 0.2s ease;
   }
@@ -362,119 +313,25 @@ mark[data-lesson-highlight] {
     text-decoration-color: currentColor;
   }
 
-  /* Small mono chip: lesson codes, statuses, metadata. */
-  .tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    border: 1px solid var(--rule-2);
-    border-radius: 0.375rem;
-    padding: 0.2rem 0.45rem;
-    font-family: var(--font-geist-mono), ui-monospace, monospace;
-    font-size: 0.6875rem;
-    line-height: 1rem;
-    letter-spacing: 0.04em;
-    color: var(--ink-2);
-    white-space: nowrap;
-  }
-
-  /* Status LED. Add .is-fault / .is-ok / .is-lamp; .is-live pulses. */
-  .led {
-    position: relative;
-    display: inline-block;
-    width: 0.4375rem;
-    height: 0.4375rem;
-    flex: none;
-    border-radius: 9999px;
-    background: var(--ink-3);
-    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
-  }
-  .led.is-fault {
-    background: var(--fault);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--fault) 16%, transparent),
-      0 0 12px color-mix(in srgb, var(--fault) 70%, transparent);
-  }
-  .led.is-ok {
-    background: var(--ok);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 16%, transparent),
-      0 0 12px color-mix(in srgb, var(--ok) 60%, transparent);
-  }
-  .led.is-lamp {
-    background: var(--lamp);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 18%, transparent),
-      0 0 12px color-mix(in srgb, var(--lamp) 60%, transparent);
-  }
-  .led.is-live {
-    animation: led-breathe 2.4s ease-in-out infinite;
-  }
-
-  /*
-   * Machined panel: a raised face with a lit top chamfer and a soft cast shadow.
-   * The house card. Use for anything that should feel like a part, not a box.
-   */
-  .panel {
-    position: relative;
-    border-radius: 0.875rem;
-    background: linear-gradient(180deg, var(--metal-hi), var(--metal) 46%, var(--metal-lo));
-    box-shadow:
-      inset 0 1px 0 var(--chamfer),
-      inset 0 0 0 1px var(--rule),
-      0 1px 0 rgb(0 0 0 / 0.25),
-      0 24px 48px -28px var(--cast);
-  }
-  /* Engraved well: a recessed area milled into a panel. */
-  .well {
-    border-radius: 0.625rem;
-    background: color-mix(in srgb, var(--paper) 70%, black 6%);
-    box-shadow:
-      inset 0 1px 2px rgb(0 0 0 / 0.45),
-      inset 0 0 0 1px var(--rule),
-      0 1px 0 var(--chamfer);
-  }
-
-  /* Registration marks on the four corners of a framed area. Needs position: relative. */
-  .reg {
-    --reg-size: 10px;
-    --reg-color: var(--ink-3);
-    background:
-      linear-gradient(var(--reg-color), var(--reg-color)) top left / var(--reg-size) 1px,
-      linear-gradient(var(--reg-color), var(--reg-color)) top left / 1px var(--reg-size),
-      linear-gradient(var(--reg-color), var(--reg-color)) top right / var(--reg-size) 1px,
-      linear-gradient(var(--reg-color), var(--reg-color)) top right / 1px var(--reg-size),
-      linear-gradient(var(--reg-color), var(--reg-color)) bottom left / var(--reg-size) 1px,
-      linear-gradient(var(--reg-color), var(--reg-color)) bottom left / 1px var(--reg-size),
-      linear-gradient(var(--reg-color), var(--reg-color)) bottom right / var(--reg-size) 1px,
-      linear-gradient(var(--reg-color), var(--reg-color)) bottom right / 1px var(--reg-size);
-    background-repeat: no-repeat;
-  }
-
-  /* Faint engineering dot grid. Put on a full-bleed backdrop, not on text blocks. */
-  .dot-grid {
-    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1.2px);
-    background-size: 24px 24px;
-    background-position: -12px -12px;
-  }
-
   .btn-line {
     display: inline-flex;
     align-items: center;
     gap: 0.75rem;
-    border-radius: 0.625rem;
-    border: 1px solid var(--rule-2);
-    background: color-mix(in srgb, var(--ink) 3%, transparent);
-    padding: 0.7rem 1.1rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--ink) 70%, transparent);
+    padding: 0.7rem 1.25rem;
     font-size: 0.875rem;
     font-weight: 500;
     line-height: 1.25rem;
-    color: var(--ink);
     transition:
       background-color 0.25s ease,
       color 0.25s ease,
       border-color 0.25s ease;
   }
   .btn-line:hover {
-    border-color: color-mix(in srgb, var(--ink) 45%, transparent);
-    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
   }
   .btn-line .arrow {
     transition: transform 0.25s ease;
@@ -483,47 +340,40 @@ mark[data-lesson-highlight] {
     transform: translateX(3px);
   }
 
-  /* The one lit key on a page: anodized amber with a machined chamfer. */
+  /* The one lit button on a page: lamp glass, warm glow. */
   .btn-lamp {
     display: inline-flex;
     align-items: center;
     gap: 0.75rem;
-    border-radius: 0.625rem;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--lamp) 70%, #fff3d6), var(--lamp) 55%, color-mix(in srgb, var(--lamp) 85%, #6b3d05));
-    padding: 0.75rem 1.2rem;
-    color: #1a1104;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--lamp) 78%, #fff6dc), var(--lamp));
+    padding: 0.85rem 1.45rem;
+    color: #17110a;
     font-size: 0.9375rem;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.25rem;
-    letter-spacing: -0.01em;
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.55),
-      inset 0 -1px 0 rgb(80 45 0 / 0.35),
-      0 0 0 1px color-mix(in srgb, var(--lamp) 55%, #4a2a02),
-      0 10px 30px -12px color-mix(in srgb, var(--lamp) 80%, transparent);
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 0 0 1px color-mix(in srgb, var(--lamp) 60%, #5a3a0c),
+      0 14px 36px -10px color-mix(in srgb, var(--lamp) 85%, transparent);
     transition:
-      box-shadow 0.25s ease,
-      transform 0.2s ease,
-      filter 0.25s ease;
+      box-shadow 0.3s ease,
+      transform 0.3s ease,
+      filter 0.3s ease;
   }
   .btn-lamp:hover {
-    filter: brightness(1.05);
+    filter: brightness(1.06);
     transform: translateY(-1px);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.6),
-      inset 0 -1px 0 rgb(80 45 0 / 0.35),
-      0 0 0 1px color-mix(in srgb, var(--lamp) 55%, #4a2a02),
-      0 16px 40px -12px color-mix(in srgb, var(--lamp) 95%, transparent);
-  }
-  .btn-lamp:active {
-    transform: translateY(1px);
-    filter: brightness(0.97);
+      inset 0 1px 0 rgb(255 255 255 / 0.5),
+      0 0 0 1px color-mix(in srgb, var(--lamp) 60%, #5a3a0c),
+      0 18px 48px -8px color-mix(in srgb, var(--lamp) 100%, transparent);
   }
   .btn-quiet {
     display: inline-flex;
     align-items: center;
     gap: 0.6rem;
-    padding: 0.75rem 0.25rem;
+    padding: 0.85rem 0.25rem;
     color: var(--ink);
     font-size: 0.9375rem;
     font-weight: 500;
@@ -534,48 +384,111 @@ mark[data-lesson-highlight] {
   .btn-quiet .arrow {
     transition: transform 0.25s ease;
   }
-  .btn-lamp:hover .arrow,
-  .btn-quiet:hover .arrow {
+  .btn-lamp:hover .arrow {
     transform: translateX(3px);
   }
-
-  /* Keyboard key cap for inline shortcuts and hints. */
-  .keycap {
-    display: inline-flex;
-    min-width: 1.4rem;
-    height: 1.4rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0.3rem;
-    padding: 0 0.3rem;
-    font-family: var(--font-geist-mono), ui-monospace, monospace;
-    font-size: 0.6875rem;
-    color: var(--ink-2);
-    background: linear-gradient(180deg, var(--metal-hi), var(--metal-lo));
-    box-shadow: inset 0 1px 0 var(--chamfer), 0 0 0 1px var(--rule-2), 0 2px 0 rgb(0 0 0 / 0.35);
+  .btn-quiet:hover .arrow {
+    transform: translateY(3px);
   }
 }
 
-@keyframes led-breathe {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
+/*
+ * Home lede. ShoreHero writes --beam-x / --beam-a as the lamp sweeps.
+ * Letters are solid bodies that punch through the cone; lit faces face the
+ * lighthouse (right) with a warm fill + a specular glint on the incident edge.
+ */
+.beam-lit > span {
+  position: relative;
+  color: var(--ink);
+  isolation: isolate;
+}
+:root.dark .beam-lit > span {
+  /* Dim body so lit faces can climb; dark stroke + left cast so the cone stops at the glyph. */
+  color: #6a757c;
+  -webkit-text-stroke: 0.055em #080c10;
+  paint-order: stroke fill;
+  /* Shadow falls away from the lamp (left): letters block the beam. */
+  filter: drop-shadow(-5px 0 6px rgb(0 0 0 / 0.55))
+    drop-shadow(-10px 0 14px rgb(0 0 0 / 0.28));
+}
+/* Warm lit face under the band — the letter catching lamp light. */
+.beam-lit > span::before {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  /* Soft on the left of the band (shadow side), hotter toward the right (incident). */
+  background: linear-gradient(
+      85deg,
+      transparent calc(var(--beam-x, -50%) - 28%),
+      #9a5a22 calc(var(--beam-x, -50%) - 14%),
+      #e8a848 calc(var(--beam-x, -50%) - 4%),
+      #fff0c4 calc(var(--beam-x, -50%) + 6%),
+      #fff8e0 calc(var(--beam-x, -50%) + 12%),
+      transparent calc(var(--beam-x, -50%) + 26%)
+    )
+    no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: calc(var(--beam-a, 0) * 0.98);
+}
+/* Specular from the right (lighthouse): hot glint on the incident edge. */
+.beam-lit > span::after {
+  content: attr(data-text);
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  color: transparent;
+  -webkit-text-stroke: 0;
+  /* Narrow white core biased to the right of the strike — lamp-facing face. */
+  background: linear-gradient(
+      68deg,
+      transparent calc(var(--beam-x, -50%) - 4%),
+      transparent calc(var(--beam-x, -50%) + 4%),
+      rgb(255 236 180 / 0.55) calc(var(--beam-x, -50%) + 10%),
+      #ffffff calc(var(--beam-x, -50%) + 16%),
+      #ffffff calc(var(--beam-x, -50%) + 19%),
+      transparent calc(var(--beam-x, -50%) + 26%)
+    )
+    no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: var(--beam-a, 0);
+  /* Reflection spills off the right edge toward the lamp. */
+  filter: drop-shadow(2px 0 0 rgb(255 255 250 / 1))
+    drop-shadow(3.5px 0 1px rgb(255 240 200 / 0.9))
+    drop-shadow(6px 0 8px rgb(255 180 70 / 0.5));
 }
 
-/* Entrance used by every room: a short rise with a de-blur. Stagger with --rise-delay. */
-.rise {
-  animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  animation-delay: var(--rise-delay, 0s);
+.shore-rise {
+  animation: shore-rise 1.15s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: 0.35s;
 }
-@keyframes rise {
+.shore-lede > .shore-rise:nth-child(3) {
+  animation-delay: 0.85s;
+}
+.shore-lede > .shore-rise:nth-child(4) {
+  animation-delay: 1.05s;
+}
+.beam-lit > .shore-rise:nth-child(1) {
+  animation-delay: 0.5s;
+}
+.beam-lit > .shore-rise:nth-child(2) {
+  animation-delay: 0.68s;
+}
+@keyframes shore-rise {
   from {
     opacity: 0;
-    transform: translate3d(0, 0.6rem, 0);
-    filter: blur(8px);
+    transform: translate3d(0, 0.5em, 0);
+    filter: blur(10px);
   }
   to {
     opacity: 1;
@@ -584,17 +497,40 @@ mark[data-lesson-highlight] {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rise,
-  .led.is-live {
-    animation: none;
+.shore-dawn {
+  animation: shore-dawn 1.4s ease 0.1s both;
+}
+@keyframes shore-dawn {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 
-/* Route changes crossfade. */
+@media (prefers-reduced-motion: reduce) {
+  .shore-rise {
+    animation: none;
+  }
+  .shore-dawn {
+    display: none;
+  }
+}
+
+/* Home plate before WebGL (or without it): a CSS stand-in for the beam-lit grade. */
+.plate-poster {
+  transition: filter 1.2s ease;
+}
+:root:not(.dark) .plate-poster {
+  filter: brightness(1.75) saturate(0.5) contrast(0.82);
+}
+
+/* Route changes crossfade: every room shares the same light. */
 ::view-transition-old(*),
 ::view-transition-new(*) {
-  animation-duration: 320ms;
+  animation-duration: 360ms;
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 

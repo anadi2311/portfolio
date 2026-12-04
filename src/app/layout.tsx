@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import { Caveat, Geist_Mono, Instrument_Serif, Inter } from "next/font/google";
 import Script from "next/script";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import "./globals.css";
@@ -7,9 +7,10 @@ import { auth } from "@/auth";
 import { SiteChrome } from "@/components/SiteChrome";
 import { AuthSessionProvider } from "@/components/AuthSessionProvider";
 
-const geist = Geist({
-  variable: "--font-geist",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -35,9 +36,9 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "Anadi Pandharkar — from vibe-coded demo to production",
+  title: "Anadi Pandharkar",
   description:
-    "Vibe coding gets you a demo. Production has gaps. Free lessons on what to build and how to ship it, taught on this live product.",
+    "Product management, design, full-stack and platform engineering. Free lessons on a live product.",
 };
 
 export const viewport: Viewport = {
@@ -53,7 +54,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geist.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} h-full antialiased`}
     >
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground">
         {/* Before paint: night unless the visitor saved Day (avoids light-paper flash). */}

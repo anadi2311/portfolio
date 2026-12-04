@@ -60,13 +60,10 @@ Order matters: demand signal before the free tech curriculum.
 
 ## Home (v1 IA)
 
-1. **Hero: the gap board.** "Vibe coding gets you a demo. Production has gaps." A machined board shaped like a browser window (my-vibe-app.vercel.app) with twelve glowing gaps, each a plain-words symptom of a vibe-coded product. Scrolling, **Fill the gaps**, clicking a gap, or dragging pieces from the parts tray (**Place them yourself**) seats one lesson per gap: what to build first (amber), then how to build (steel). A wrong piece bounces back with that lesson's opinion. When every gap is filled the board seals (myapp.com, status READY): "That's what production takes." Gap copy for all lessons lives in `src/data/gaps.ts` and is grounded in each lesson; the board picks twelve (`BOARD`).
-2. **Live specimen.** A schematic of what actually runs this site (`src/data/stack.ts`), live versus lab or retired, each node linked to the lesson that teaches it.
-3. **Two ways in.** What to build / How to build, every lesson listed as its gap → piece.
-4. **Lessons from shipping.** Author proof points taken from `src/data/about.ts`.
-5. **Closing CTA.** Start with what to build, or how to build.
+1. **Hero** — “Light the problem. Ship what lasts.” Kicker: from discovery to systems that scale. Support: free PM and tech lessons on one live product; beyond vibe coding, from a PoC to products that scale. Sticky shore scroll: lighthouse exits, moon rises, then the two tracks.
+2. **Tracks** — two columns (PM free → lesson 1; eng → first tech lesson).
 
-The same gap map connects the Learn catalog and every lesson page ("Fills the gap", "Next gap").
+About lives only at `/about` (header/footer). No home teaser, no “All lessons” link on home — Learn is in the nav.
 
 ## Tracks (packaging)
 

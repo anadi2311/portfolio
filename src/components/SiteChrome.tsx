@@ -14,11 +14,10 @@ export function SiteChrome({ children }: { children: ReactNode }) {
   return (
     <>
       {isHome || isLearn ? null : (
-        // Drafting paper: a dot grid that fades out below the fold, under a faint amber key light.
-        <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-          <div className="dot-grid absolute inset-0 [mask-image:radial-gradient(90rem_42rem_at_50%_-10%,black,transparent_75%)]" />
-          <div className="absolute inset-0 bg-[radial-gradient(60rem_30rem_at_85%_-12%,color-mix(in_srgb,var(--lamp)_7%,transparent),transparent_70%)]" />
-        </div>
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(70rem_36rem_at_78%_-8%,color-mix(in_srgb,var(--lamp)_9%,transparent),transparent_70%)]"
+        />
       )}
       <SiteHeader overlay={isHome} float={isLearn} />
       <ViewTransition>

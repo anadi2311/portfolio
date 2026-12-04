@@ -1,0 +1,585 @@
+/*
+ * The gap board. Night: graphite plate, bright steel and amber pieces, red light in every
+ * open pocket. Day: anodized aluminium plate with graphite and amber pieces.
+ */
+.gb {
+  --gb-plate-hi: #2c3034;
+  --gb-plate: #1e2124;
+  --gb-plate-lo: #141619;
+  --gb-brush: rgb(255 255 255 / 0.014);
+  --gb-rim: rgb(255 255 255 / 0.17);
+  --gb-label: rgb(237 236 231 / 0.4);
+  --gb-well: rgb(0 0 0 / 0.34);
+  --gb-well-edge: rgb(255 255 255 / 0.06);
+  --gb-floor: #080404;
+  --gb-glow: var(--fault);
+  --gb-floor-ink: #ffc4b4;
+  --gb-wall-hi: #34393e;
+  --gb-wall-lo: #0b0c0e;
+  --gb-side-hi: #3b4045;
+  --gb-side-lo: #16181b;
+  --gb-contact: rgb(0 0 0 / 0.8);
+
+  --gb-steel-hi: #f5f6f3;
+  --gb-steel: #cdd1ce;
+  --gb-steel-lo: #9da29f;
+  --gb-steel-wall-hi: #a4a9a6;
+  --gb-steel-wall-lo: #4f5452;
+  --gb-steel-ink: #14171a;
+  --gb-steel-sub: rgb(20 23 26 / 0.55);
+  --gb-steel-bevel: rgb(255 255 255 / 0.85);
+
+  --gb-amber-hi: #ffdd96;
+  --gb-amber: #f2ab3e;
+  --gb-amber-lo: #c97c12;
+  --gb-amber-wall-hi: #c47c14;
+  --gb-amber-wall-lo: #683c05;
+  --gb-amber-ink: #2c1802;
+  --gb-amber-sub: rgb(44 24 2 / 0.6);
+  --gb-amber-bevel: rgb(255 246 220 / 0.8);
+
+  /* Position comes from the caller's class (this file is unlayered and would beat utilities). */
+  isolation: isolate;
+  contain: layout style;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:root.light .gb {
+  --gb-plate-hi: #fcfcfa;
+  --gb-plate: #e3e3df;
+  --gb-plate-lo: #cbccc7;
+  --gb-brush: rgb(0 0 0 / 0.02);
+  --gb-rim: rgb(255 255 255 / 0.95);
+  --gb-label: rgb(13 14 15 / 0.45);
+  --gb-well: rgb(0 0 0 / 0.075);
+  --gb-well-edge: rgb(255 255 255 / 0.85);
+  --gb-floor: #1a0c09;
+  --gb-floor-ink: #ffcabd;
+  --gb-wall-hi: #c4c5c1;
+  --gb-wall-lo: #5d5e58;
+  --gb-side-hi: #e6e6e2;
+  --gb-side-lo: #9c9d98;
+  --gb-contact: rgb(70 56 30 / 0.34);
+
+  --gb-steel-hi: #4c5155;
+  --gb-steel: #33373b;
+  --gb-steel-lo: #222528;
+  --gb-steel-wall-hi: #303438;
+  --gb-steel-wall-lo: #111315;
+  --gb-steel-ink: #f0f1ee;
+  --gb-steel-sub: rgb(240 241 238 / 0.55);
+  --gb-steel-bevel: rgb(255 255 255 / 0.3);
+}
+
+.gb-fit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transition: opacity 0.6s ease;
+}
+.gb:not([data-ready]) .gb-fit {
+  opacity: 0;
+}
+
+.gb-stage {
+  position: relative;
+  perspective-origin: 50% 50%;
+}
+
+.gb-world {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(calc((var(--rx) + var(--prx, 0)) * 1deg)) rotateZ(calc((var(--rz) + var(--prz, 0)) * 1deg));
+  pointer-events: none;
+}
+/*
+ * Never animate opacity (or filter) on an element that holds 3D children: Chrome flattens the
+ * whole scene for as long as the animation exists, even after it has finished. The fade lives
+ * on .gb-fit (a 2D ancestor); the world only moves, and only fills backwards.
+ */
+.gb[data-ready] .gb-world {
+  animation: gb-enter 1.5s cubic-bezier(0.16, 0.8, 0.22, 1) backwards;
+}
+@keyframes gb-enter {
+  from {
+    transform: translate3d(0, 80px, -160px) rotateX(66deg) rotateZ(-2deg);
+  }
+}
+
+.gb-shake {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.gb-contact {
+  position: absolute;
+  left: 2%;
+  top: 6%;
+  width: 98%;
+  height: 100%;
+  border-radius: 40px;
+  background: var(--gb-contact);
+  filter: blur(26px);
+}
+
+/* Walls share the same anchoring: a strip whose top edge sits on the face. */
+.gb-side,
+.gb-pocket-wall,
+.gb-piece-wall {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.gb-side {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--gb-side-hi) calc(var(--t) * 100%), var(--gb-side-lo)) 0%,
+    color-mix(in srgb, var(--gb-side-hi) calc(var(--t) * 55%), var(--gb-side-lo)) 35%,
+    var(--gb-side-lo) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 0 var(--gb-rim),
+    inset 0 -1px 0 rgb(0 0 0 / 0.4);
+}
+
+.gb-floor,
+.gb-plate {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.gb-floor-base {
+  fill: var(--gb-floor);
+}
+.gb-floor-glow {
+  transition: opacity 0.5s ease;
+}
+.gb-floor-pocket[data-state="falling"] .gb-floor-glow {
+  opacity: 0.4;
+  transition-delay: 0.25s;
+}
+.gb-floor-pocket[data-state="seated"] .gb-floor-glow {
+  opacity: 0;
+}
+.gb-floor-pocket[data-hot] .gb-floor-glow {
+  filter: brightness(1.5) saturate(1.2);
+}
+.gb-floor-text {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  fill: var(--gb-floor-ink);
+  opacity: 0.92;
+}
+
+.gb-pocket {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.gb-pocket-wall {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--gb-wall-hi) calc(var(--t) * 80%), var(--gb-wall-lo)) 0%,
+    color-mix(in srgb, var(--gb-wall-hi) calc(var(--t) * 30%), var(--gb-wall-lo)) 45%,
+    color-mix(in srgb, var(--gb-glow) 55%, var(--gb-floor)) 100%
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+.gb-pocket[data-hot] .gb-pocket-wall {
+  filter: brightness(1.25);
+}
+
+.gb-halo {
+  fill: none;
+  stroke: var(--gb-glow);
+  stroke-width: 7;
+  opacity: 0.42;
+  transition: opacity 0.6s ease;
+}
+:root.light .gb-halo {
+  opacity: 0.22;
+}
+.gb-halo[data-state="falling"] {
+  opacity: 0.2;
+}
+.gb-halo[data-state="seated"] {
+  opacity: 0;
+}
+
+.gb-rim {
+  fill: none;
+  stroke: var(--gb-rim);
+  stroke-width: 1.1;
+  opacity: 0.75;
+}
+
+.gb-engrave {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  fill: var(--gb-label);
+}
+.gb-url-text {
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+.gb-url-note {
+  font-size: 8px;
+  letter-spacing: 0.14em;
+}
+.gb-badge-text {
+  font-size: 8.5px;
+  letter-spacing: 0.16em;
+  font-weight: 600;
+}
+.gb-status-text,
+.gb-foot-text {
+  font-size: 7.5px;
+  letter-spacing: 0.16em;
+}
+
+.gb-well {
+  fill: var(--gb-well);
+  stroke: var(--gb-well-edge);
+  stroke-width: 1;
+}
+.gb-dimple {
+  fill: var(--gb-well);
+  stroke: var(--gb-well-edge);
+  stroke-width: 1;
+}
+.gb-dimple-tint {
+  opacity: 0.55;
+}
+.gb-dimple-0 {
+  fill: #ff6b57;
+}
+.gb-dimple-1 {
+  fill: #f2b443;
+}
+.gb-dimple-2 {
+  fill: #58c873;
+}
+.gb-warn {
+  fill: var(--fault);
+  opacity: 0.85;
+}
+.gb-lock {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 1.4;
+}
+
+.gb-url-demo,
+.gb-url-prod,
+.gb-badge-demo,
+.gb-badge-prod {
+  transition: opacity 0.6s ease;
+}
+.gb-url-prod,
+.gb-badge-prod {
+  opacity: 0;
+}
+.gb.is-sealed .gb-url-demo,
+.gb.is-sealed .gb-badge-demo {
+  opacity: 0;
+}
+.gb.is-sealed .gb-url-prod,
+.gb.is-sealed .gb-badge-prod {
+  opacity: 1;
+  transition-delay: 0.5s;
+}
+
+.gb-badge-led,
+.gb-status-led {
+  fill: var(--fault);
+  transition: fill 0.5s ease;
+}
+.gb-status-led {
+  animation: gb-blink 1.4s steps(1, end) infinite;
+}
+.gb.is-sealed .gb-badge-led,
+.gb.is-sealed .gb-status-led {
+  fill: var(--ok);
+  animation: none;
+}
+@keyframes gb-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.gb-groove {
+  stroke: rgb(0 0 0 / 0.45);
+  stroke-width: 1;
+}
+.gb-groove-hi {
+  stroke: var(--gb-rim);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+
+.gb-coords text {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 7.5px;
+  letter-spacing: 0.1em;
+  fill: var(--gb-label);
+  opacity: 0.6;
+}
+
+.gb-screw {
+  fill: var(--gb-well);
+  stroke: var(--gb-rim);
+  stroke-width: 0.8;
+}
+.gb-screw-slot {
+  stroke: var(--gb-label);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.gb-ring {
+  fill: none;
+  stroke: var(--lamp);
+  stroke-width: 2.2;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px var(--lamp));
+}
+
+.gb-hit {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+}
+.gb-hit[data-state="seated"],
+.gb-hit[data-state="falling"] {
+  pointer-events: none;
+}
+
+/* Pieces. */
+.gb-piece-wrap {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.gb-shadow-plane {
+  position: absolute;
+  pointer-events: none;
+}
+.gb-shadow {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.92);
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+.gb-piece {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translate3d(0, 0, 0.5px);
+  transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.gb-piece[data-state="seated"][data-hot] {
+  transform: translate3d(0, 0, 6px);
+}
+.gb-piece.is-steel {
+  --face-hi: var(--gb-steel-hi);
+  --face: var(--gb-steel);
+  --face-lo: var(--gb-steel-lo);
+  --wall-hi: var(--gb-steel-wall-hi);
+  --wall-lo: var(--gb-steel-wall-lo);
+  --ink: var(--gb-steel-ink);
+  --sub: var(--gb-steel-sub);
+  --bevel: var(--gb-steel-bevel);
+}
+.gb-piece.is-amber {
+  --face-hi: var(--gb-amber-hi);
+  --face: var(--gb-amber);
+  --face-lo: var(--gb-amber-lo);
+  --wall-hi: var(--gb-amber-wall-hi);
+  --wall-lo: var(--gb-amber-wall-lo);
+  --ink: var(--gb-amber-ink);
+  --sub: var(--gb-amber-sub);
+  --bevel: var(--gb-amber-bevel);
+}
+.gb-piece-wall {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--wall-hi) calc(var(--t) * 100%), var(--wall-lo)) 0%,
+    color-mix(in srgb, var(--wall-lo) 70%, black) 100%
+  );
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+.gb-piece-top {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.gb-face-hi {
+  stop-color: var(--face-hi);
+}
+.gb-face-mid {
+  stop-color: var(--face);
+}
+.gb-face-lo {
+  stop-color: var(--face-lo);
+}
+.gb-face {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.gb-bevel {
+  fill: none;
+  stroke: var(--bevel);
+  stroke-width: 2.4;
+  pointer-events: none;
+}
+.gb-piece-name {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  fill: var(--ink);
+  pointer-events: none;
+}
+.gb-piece-code {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  fill: var(--sub);
+  pointer-events: none;
+}
+.gb-piece-go {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  font-size: 10px;
+  fill: var(--sub);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.gb-piece[data-hot] .gb-piece-go {
+  opacity: 1;
+}
+
+/* The seal. */
+.gb-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    104deg,
+    transparent 38%,
+    rgb(255 255 255 / 0.05) 44%,
+    rgb(255 255 255 / 0.28) 50%,
+    rgb(255 255 255 / 0.05) 56%,
+    transparent 62%
+  );
+  background-size: 320% 100%;
+  background-position: 120% 0;
+}
+.gb.is-sealed .gb-sweep {
+  animation: gb-sweep 1.8s 0.25s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+@keyframes gb-sweep {
+  0% {
+    opacity: 1;
+    background-position: 120% 0;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    background-position: -20% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb[data-ready] .gb-world,
+  .gb-status-led,
+  .gb.is-sealed .gb-sweep {
+    animation: none;
+  }
+  .gb-piece {
+    transition: none;
+  }
+}
+
+/* Ambient occlusion: the floor darkens where it meets the walls. */
+.gb-floor-ao {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.85);
+  stroke-width: 10;
+  pointer-events: none;
+}
+
+/* A refused piece: the pocket flares and its rim flashes. */
+.gb-floor-pocket[data-alert] .gb-floor-glow {
+  animation: gb-alert 0.7s ease-out;
+}
+@keyframes gb-alert {
+  0%,
+  100% {
+    filter: none;
+  }
+  25% {
+    filter: brightness(2.2) saturate(1.3);
+  }
+}
+.gb-hit[data-alert] {
+  stroke: var(--fault);
+  stroke-width: 2.5;
+  animation: gb-rim-alert 0.7s ease-out both;
+}
+@keyframes gb-rim-alert {
+  0% {
+    stroke-opacity: 1;
+  }
+  100% {
+    stroke-opacity: 0;
+  }
+}
+
+/* Parts tray chips: small machined blanks. */
+.gb-chip {
+  background: linear-gradient(180deg, var(--metal-hi), var(--metal-lo));
+  box-shadow:
+    inset 0 1px 0 var(--chamfer),
+    0 0 0 1px var(--rule),
+    0 2px 6px -2px rgb(0 0 0 / 0.35);
+}
+.gb-chip:hover {
+  box-shadow:
+    inset 0 1px 0 var(--chamfer),
+    0 0 0 1px var(--rule-2),
+    0 6px 14px -6px rgb(0 0 0 / 0.45);
+}
+.gb-chip-amber {
+  fill: var(--lamp);
+}
+.gb-chip-steel {
+  fill: color-mix(in srgb, var(--ink) 78%, transparent);
+}
+
+.gb-jolt {
+  position: relative;
+}

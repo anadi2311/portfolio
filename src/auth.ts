@@ -14,7 +14,9 @@ import {
   users,
   verificationTokens,
 } from "@/db/schema";
+import { clientIpFromRequest } from "@/lib/api/rate-limit";
 import { authGoogleLive } from "@/lib/auth/flags";
+import { RateLimitedSignin, throttleLogin } from "@/lib/auth/throttle";
 import { adminEmailsFromEnv } from "@/lib/auth/roles";
 
 function buildProviders(): Provider[] {
@@ -26,13 +28,18 @@ function buildProviders(): Provider[] {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         await ensureSchema();
         const email = String(credentials?.email ?? "")
           .trim()
           .toLowerCase();
         const password = String(credentials?.password ?? "");
         if (!email || !password) return null;
+
+        // Throttle here, not only in the form's server action: anyone can POST to
+        // /api/auth/callback/credentials directly. Counted before the bcrypt check.
+        const limit = await throttleLogin(clientIpFromRequest(request), email);
+        if (!limit.ok) throw new RateLimitedSignin();
 
         const db = requireDb();
         const rows = await db

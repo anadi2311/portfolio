@@ -7,6 +7,8 @@ import { ensureSchema } from "@/db/ensure-schema";
 import { highlights } from "@/db/schema";
 import { withApiRequestLog } from "@/lib/api/request-log";
 import { newRequestId } from "@/lib/api/request-id";
+import { allowAll } from "@/lib/api/rate-limit";
+import { LIMITS } from "@/lib/api/abuse-limits";
 
 const createSchema = z.object({
   lessonSlug: z.string().min(3).max(200),
@@ -111,6 +113,20 @@ export async function POST(req: Request) {
               "Cache-Control": "no-store",
               "X-Request-Id": requestId,
             },
+          },
+        );
+      }
+
+      const limit = await allowAll([{ key: `highlight:user:${session.user.id}`, ...LIMITS.highlightUser }]);
+      if (!limit.ok) {
+        return NextResponse.json(
+          {
+            error: { code: "rate_limited", message: "Too many highlights in a short time. Wait a few minutes and try again." },
+            request_id: requestId,
+          },
+          {
+            status: 429,
+            headers: { "Cache-Control": "no-store", "Retry-After": String(limit.retryAfterSec), "X-Request-Id": requestId },
           },
         );
       }

@@ -7,6 +7,8 @@ import { ensureSchema } from "@/db/ensure-schema";
 import { comments, users } from "@/db/schema";
 import { withApiRequestLog } from "@/lib/api/request-log";
 import { newRequestId } from "@/lib/api/request-id";
+import { allowAll, clientIpFromRequest } from "@/lib/api/rate-limit";
+import { LIMITS } from "@/lib/api/abuse-limits";
 
 const postSchema = z.object({
   lessonSlug: z.string().min(3).max(200),
@@ -102,6 +104,23 @@ export async function POST(req: Request) {
             request_id: requestId,
           },
           { status: 401, headers: { "X-Request-Id": requestId } },
+        );
+      }
+
+      const limit = await allowAll([
+        { key: `comment:user:${session.user.id}`, ...LIMITS.commentUser },
+        { key: `comment:ip:${clientIpFromRequest(req)}`, ...LIMITS.commentIp },
+      ]);
+      if (!limit.ok) {
+        return NextResponse.json(
+          {
+            error: { code: "rate_limited", message: "Too many comments in a short time. Wait a few minutes and try again." },
+            request_id: requestId,
+          },
+          {
+            status: 429,
+            headers: { "Retry-After": String(limit.retryAfterSec), "X-Request-Id": requestId },
+          },
         );
       }
 

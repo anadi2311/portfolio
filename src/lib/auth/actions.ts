@@ -2,13 +2,21 @@
 
 import { hash, compare } from "bcryptjs";
 import { eq } from "drizzle-orm";
-import { AuthError } from "next-auth";
+import { AuthError, CredentialsSignin } from "next-auth";
 import { auth, signIn, signOut } from "@/auth";
 import { requireDb } from "@/db";
 import { ensureSchema } from "@/db/ensure-schema";
 import { users } from "@/db/schema";
 import { adminEmailsFromEnv } from "@/lib/auth/roles";
 import { validatePassword } from "@/lib/auth/password";
+import { allowAll } from "@/lib/api/rate-limit";
+import { LIMITS, requestIp, tooManyMessage } from "@/lib/auth/throttle";
+
+const RATE_LIMITED = "Too many sign-in attempts. Wait a few minutes and try again.";
+
+function isRateLimited(err: unknown): boolean {
+  return err instanceof CredentialsSignin && err.code === "rate_limited";
+}
 
 export type AuthActionResult =
   | { ok: true; redirectTo?: string }
@@ -33,6 +41,9 @@ export async function registerWithPassword(formData: FormData): Promise<AuthActi
   if (passwordError) {
     return { ok: false, error: passwordError };
   }
+
+  const limit = await allowAll([{ key: `register:ip:${await requestIp()}`, ...LIMITS.registerIp }]);
+  if (!limit.ok) return { ok: false, error: tooManyMessage(limit) };
 
   const db = requireDb();
   const existing = await db
@@ -97,6 +108,7 @@ export async function signInWithPassword(formData: FormData): Promise<AuthAction
       return { ok: false, error: "Wrong email or password." };
     }
   } catch (err) {
+    if (isRateLimited(err)) return { ok: false, error: RATE_LIMITED };
     if (err instanceof AuthError) {
       return { ok: false, error: "Wrong email or password." };
     }
@@ -115,6 +127,12 @@ export async function signInWithMagicLink(formData: FormData): Promise<AuthActio
   if (!email.includes("@")) {
     return { ok: false, error: "Enter a valid email." };
   }
+  // Each request sends a real email: cap it so the form can't be used to flood an inbox.
+  const limit = await allowAll([
+    { key: `magic:ip:${await requestIp()}`, ...LIMITS.magicIp },
+    { key: `magic:email:${email}`, ...LIMITS.magicEmail },
+  ]);
+  if (!limit.ok) return { ok: false, error: tooManyMessage(limit) };
   try {
     const result = await signIn("resend", {
       email,
@@ -147,6 +165,9 @@ export async function changePassword(formData: FormData): Promise<AuthActionResu
   if (!session?.user?.id) {
     return { ok: false, error: "Sign in first." };
   }
+
+  const limit = await allowAll([{ key: `password:user:${session.user.id}`, ...LIMITS.passwordUser }]);
+  if (!limit.ok) return { ok: false, error: tooManyMessage(limit) };
 
   const current = String(formData.get("currentPassword") ?? "");
   const next = String(formData.get("newPassword") ?? "");

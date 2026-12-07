@@ -76,14 +76,35 @@ export async function allowFixedWindow(
   };
 }
 
-/** Best-effort client IP for rate limiting (proxy-aware). */
-export function clientIpFromRequest(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
+/** Best-effort client IP from request headers (proxy-aware). On Vercel the edge sets these. */
+export function clientIpFromHeaders(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first) return first;
   }
-  const real = req.headers.get("x-real-ip")?.trim();
+  const real = headers.get("x-real-ip")?.trim();
   if (real) return real;
   return "local";
+}
+
+/** Best-effort client IP for rate limiting (proxy-aware). */
+export function clientIpFromRequest(req: Request): string {
+  return clientIpFromHeaders(req.headers);
+}
+
+/**
+ * Check several fixed windows at once (for example per IP and per email).
+ * Every bucket counts the attempt; the first one over its limit blocks it.
+ */
+export async function allowAll(
+  buckets: { key: string; limit: number; windowSec: number }[],
+): Promise<RateLimitResult> {
+  let result: RateLimitResult = { ok: true, remaining: Infinity, limit: Infinity };
+  for (const b of buckets) {
+    const r = await allowFixedWindow(b.key, b.limit, b.windowSec);
+    if (!r.ok) return r;
+    if (r.remaining < result.remaining) result = r;
+  }
+  return result;
 }

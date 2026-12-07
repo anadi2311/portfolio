@@ -618,13 +618,15 @@ Clients should back off by waiting for `Retry-After` and then applying exponenti
 
 <TechDepth>
 
-This site's rate limits use a **Redis fixed window** (shared across serverless instances). A sketch of the idea:
+This site's rate limits use a **Redis fixed window**, shared across serverless instances when Upstash is configured. A sketch of the idea:
 
 ```ts
 // INCR rl:reactions:<ip>; on first hit EXPIRE windowSec; if count > limit → 429 + Retry-After
 ```
 
-The live code is in `src/lib/api/rate-limit.ts` and `POST .../reactions`. In-memory maps only work on one process, and they give wrong answers under multiple instances.
+The live code is in `src/lib/api/rate-limit.ts` and `POST .../reactions`. When the Upstash environment variables are missing, the same helper falls back to an in-memory map. That is fine on a laptop, but in-memory maps only work on one process, and they give wrong answers under multiple instances: each fresh instance starts its own count. A limit is only as strong as the store behind it.
+
+Writes that need a signed-in user check two keys at once with `allowAll`: `POST /api/comments` allows 10 per user and 30 per IP every 10 minutes, and `POST /api/highlights` allows 60 per user. The per-user key exists because auth context exists; the per-IP key catches one network rotating many accounts. The numbers live in `src/lib/api/abuse-limits.ts`, and [Auth, SSL/TLS, and identity](/learn/engineering/auth-identity) covers the same pattern on the login form, where the per-account key is the email.
 
 At the edge or load balancer, tools such as Cloudflare, API Gateway, and NGINX `limit_req` can add a coarse ceiling before your code runs. Keep the app and Redis limit for the product contract that students can curl. On Google Kubernetes Engine (GKE) later, an Ingress or load balancer can add an outer layer without changing the JSON.
 

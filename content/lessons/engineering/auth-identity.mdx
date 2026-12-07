@@ -699,6 +699,61 @@ Cloudflare's public postmortems on leaked tokens and customer impact show the sa
 
 After support confirms theft, how fast can the team revoke a session or a key?
 
+## Specimen: rate-limiting this site's login
+
+The checklist below says "rate-limit login POSTs." For a while this site did not. A security review before open-sourcing the repos found it: the clap and view APIs had limits, but sign-in, sign-up, magic-link sends, comments, and highlights had none. Anyone could try passwords as fast as the server answered, create accounts in a loop, or use the magic-link form to flood a stranger's inbox.
+
+The surprising part was the edge rule. Vercel's firewall limited `/api/auth/*` to 10 requests per 10 seconds per IP, and that looked like enough. But the sign-in form calls a **server action**, which posts to the page URL (`/login`), not to `/api/auth`. The edge rule never saw those requests. A rule on one door does nothing for a second door you forgot you had.
+
+### Where the check lives
+
+Maya put the login check inside the Credentials provider's `authorize()` function, not only in the form's server action. Every path to a password check goes through `authorize()`: the form, and anyone who posts straight to `/api/auth/callback/credentials` with a script. A limit in the form alone would leave the direct endpoint open.
+
+The check runs before bcrypt compares the password. A blocked attempt costs one counter increment instead of a deliberately slow hash, so an attack cannot also burn the server's CPU.
+
+### The buckets
+
+Each attempt is counted in more than one bucket, and the first full bucket blocks it.
+
+| Action | Per IP | Per account | Why both |
+|---|---|---|---|
+| Password sign-in | 20 per 10 min | 8 per 15 min per email | IP slows one attacker trying many accounts. Email slows a botnet guessing one person's password from many IPs. |
+| Create account | 5 per hour | n/a | Stops scripted sign-up spam. |
+| Magic-link send | 5 per 15 min | 3 per 15 min per email | Each send is a real email to a real inbox. |
+| Change password | n/a | 5 per 15 min per user | Limits guessing the current password from a stolen session. |
+| Post a comment | 30 per 10 min | 10 per 10 min per user | Keeps one account or one network from flooding a lesson. |
+| Save a highlight | n/a | 60 per 10 min per user | Generous for real reading, bounded for scripts. |
+
+APIs answer **429** with `Retry-After`. Forms say "Too many attempts. Try again in N minutes" instead of "wrong password," so a real person who mistyped knows to wait rather than reset.
+
+### What the numbers cost
+
+Every limit trades abuse against real people. Jordan reviewed three costs before signing off.
+
+- **Lockout as an attack.** Because the email bucket counts any attempt, someone who knows your email can keep you out of password sign-in for 15 minutes by failing on purpose. The window is short, and magic link still works, so the team accepted it. A bank would add per-device trust or CAPTCHA instead.
+- **Shared IPs.** An office or a university behind one address shares one IP bucket. 20 attempts per 10 minutes leaves room for a classroom; a large company login page would need a higher ceiling or a key per tenant.
+- **Shared counters.** The limits are only as strong as the store behind them. With Redis (Upstash) configured, every serverless instance reads the same counter. Without it, each instance keeps its own count in memory, and an attacker who lands on fresh instances gets a fresh allowance. Check the store, not just the code.
+
+<TechDepth>
+
+The helpers live in `src/lib/api/rate-limit.ts` (`allowFixedWindow`, plus `allowAll` for several buckets at once) and the numbers in `src/lib/api/abuse-limits.ts`.
+
+```ts
+// src/auth.ts, inside Credentials({ ... })
+async authorize(credentials, request) {
+  // ...parse email and password...
+  const limit = await throttleLogin(clientIpFromRequest(request), email);
+  if (!limit.ok) throw new RateLimitedSignin(); // CredentialsSignin with code "rate_limited"
+  // ...look up the user, then bcrypt compare...
+}
+```
+
+The form's server action catches that error code and shows the "slow down" message. The server action forwards the visitor's headers to Auth.js, so `clientIpFromRequest` sees the real client IP on both paths. On Vercel the edge sets `x-forwarded-for`, so a visitor cannot pick their own IP by sending the header.
+
+`tests/integration/abuse-limits.test.ts` posts comments past the limit and expects a 429 with `Retry-After`.
+
+</TechDepth>
+
 ## Operating identity
 
 A login that ships once and never gets a runbook is how takeovers become brand stories. Treat identity like the API promise: version it, watch it, and revoke it.

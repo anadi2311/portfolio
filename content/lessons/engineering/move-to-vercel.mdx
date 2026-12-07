@@ -184,6 +184,8 @@ After DNS moves, she sends fifteen quick requests to `https://anadi.space/api/au
 
 The `www` redirect now lives on the Vercel domain setting. Maya deletes the old Cloudflare redirect and rate-limit rules so the dashboard shows only rules that run.
 
+That test proves the rule fires on `/api/auth/*`, but not that sign-in is covered. The sign-in form submits through a server action, which posts to `/login`, so password attempts never match the `/api/auth/` path. A later security review caught the gap, and the fix moved the limit into the app itself, next to the password check. See [Specimen: rate-limiting this site's login](/learn/engineering/auth-identity#specimen-rate-limiting-this-sites-login). Test the path the attacker would use, not the path the rule names.
+
 ### Turn the cluster down
 
 The order matters here too. A GKE Ingress object asks Google to create a load balancer, and a controller inside the cluster deletes that load balancer when the Ingress goes away. If Terraform deletes the cluster first, the controller dies with it and never cleans up. The forwarding rules stay behind with no owner and keep billing. They can also block Terraform from deleting the network later.

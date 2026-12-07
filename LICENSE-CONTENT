@@ -1,0 +1,24 @@
+Lesson content license
+
+Copyright (c) 2026 Anadi Pandharkar
+
+The lessons and their diagrams in this repository are licensed under the
+Creative Commons Attribution 4.0 International License (CC BY 4.0):
+
+  - content/lessons/   (lesson text, MDX)
+  - public/learn/      (lesson diagrams and images)
+
+You may share and adapt this material for any purpose, including commercially,
+as long as you give appropriate credit, link to the license, and indicate if
+changes were made. Suggested credit:
+
+  "Based on lessons by Anadi Pandharkar, https://anadi.space"
+
+Full license text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Not covered by either license: the author's name, portrait (public/about/),
+and the anadi.space name, which identify the author and may not be used to
+imply endorsement.
+
+All other files (application source code) are licensed under the MIT License
+in LICENSE.

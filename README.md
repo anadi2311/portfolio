@@ -126,6 +126,13 @@ To report a vulnerability, email [anadi.pandharkar5@gmail.com](mailto:anadi.pand
 | [portfolio-infra](https://github.com/anadi2311/portfolio-infra) | Terraform, Helm and Grafana dashboards from the GKE era, kept as teaching material |
 | [portfolio-data](https://github.com/anadi2311/portfolio-data) | Change data capture and analytics lab: Debezium, Redpanda, ClickHouse, dbt, Airflow, Superset |
 
+## License
+
+- **Code:** [MIT](LICENSE)
+- **Lessons and diagrams** (`content/lessons/`, `public/learn/`): [CC BY 4.0](LICENSE-CONTENT). Share and adapt them freely with credit to Anadi Pandharkar and a link to [anadi.space](https://anadi.space).
+
+The author's name, portrait and the anadi.space name are not covered by either license.
+
 ## Author
 
 Built by [Anadi Pandharkar](https://anadi.space/about).

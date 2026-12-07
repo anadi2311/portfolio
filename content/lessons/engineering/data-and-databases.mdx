@@ -540,7 +540,9 @@ A **port** is a numbered door on a machine so that traffic finds the right progr
 | `localhost:8083` | The Connect REST API | The worker (register, pause, and status) |
 | `localhost:8123` | The ClickHouse HTTP API | The warehouse (ping and SQL) |
 
-Industry habit often puts Kafka on **9092**, Connect REST on **8083**, and ClickHouse HTTP on **8123**. This site pins those in `compose/docker-compose.yml`, where `"8083:8083"` maps the port on your laptop to the port inside the container. You could remap the left side, and then your curl URL would change.
+Industry habit often puts Kafka on **9092**, Connect REST on **8083**, and ClickHouse HTTP on **8123**. This site pins those in `compose/docker-compose.yml`, where `"127.0.0.1:8083:8083"` maps port 8083 on your laptop to the port inside the container. You could remap the middle number, and then your curl URL would change.
+
+The `127.0.0.1:` prefix matters more than the numbers. Without it, Docker publishes the port on every network interface, so anyone on the same café or office Wi-Fi can reach it. For Connect that is a leak, not a convenience: `register-connector.sh` writes the Neon host, user, and password into the connector config, and `GET /connectors/portfolio-neon/config` hands that config back in plain text to whoever asks. The Airflow and Superset logins (`airflow` / `airflow`, `admin` / `admin`) are lab defaults that are only safe because nobody else can reach them. A security review before open-sourcing this repo found every port published on all interfaces, and the fix was binding each one to `127.0.0.1`. Two more habits make the leak smaller if a port ever does escape: give CDC its own Neon role with only the REPLICATION privilege (step 4 above), and when the lab is idle, delete the connector and drop the slot rather than only pausing, because a paused slot keeps holding WAL on the production database.
 
 Follow one clap down the pipe and watch its shape change:
 

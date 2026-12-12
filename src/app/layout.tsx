@@ -54,22 +54,21 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} ${instrument.variable} ${caveat.variable} dark h-full antialiased`}
     >
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground">
-        {/* Before paint: night unless the visitor saved Day (avoids light-paper flash). */}
+        {/* Night-only site: clear any stale Day preference and lock the dark class before paint. */}
         <Script id="theme-init" strategy="beforeInteractive">
-          {`(function(){try{var t=localStorage.getItem("theme");if(t==="light")document.documentElement.classList.add("light");else document.documentElement.classList.add("dark");}catch(e){document.documentElement.classList.add("dark");}})();`}
+          {`(function(){try{localStorage.removeItem("theme");}catch(e){}var r=document.documentElement.classList;r.remove("light");r.add("dark");})();`}
         </Script>
         <RootProvider
           theme={{
             enabled: true,
-            // Night with the lamp on until the visitor picks Day; their choice is remembered.
             defaultTheme: "dark",
+            forcedTheme: "dark",
             enableSystem: false,
             attribute: "class",
-            // Theme changes ease through the palette; the home beam relies on it.
-            disableTransitionOnChange: false,
+            disableTransitionOnChange: true,
             hotKey: false,
           }}
           search={{ enabled: false }}

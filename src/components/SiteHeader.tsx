@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { useEffect, useState } from "react";
 import { NAV } from "@/data/site";
 
 function navActive(pathname: string, href: string) {
@@ -11,27 +11,38 @@ function navActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Same header in every room. On home (and Learn) it floats so the shell can fill the viewport. */
+/** Same header in every room. On home it stays pinned and frosts once scrolled; on Learn it clears the sidebar on md+. */
 export function SiteHeader({
   overlay = false,
   float = false,
 }: {
   overlay?: boolean;
-  /** Take out of flow so Learn sidebar can reach the top of the screen. */
+  /** Take out of flow on md+ so Learn sidebar can reach the top of the screen. */
   float?: boolean;
 }) {
   const pathname = usePathname();
   const { data: session, status } = useSession();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    if (!overlay) return;
+    const read = () => setScrolled(window.scrollY > 16);
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    return () => window.removeEventListener("scroll", read);
+  }, [overlay]);
 
   return (
     <header
-      className={`z-50 w-full ${
+      className={`z-50 w-full transition-[background-color,border-color,backdrop-filter] duration-300 ${
         overlay
-          ? // The shore sky is dark at its top by night and by day: the header reads in cream on both.
-            "absolute inset-x-0 top-0 [--ink-2:rgb(244_241_234/0.78)] [--ink:#f7f4ec]"
+          ? `fixed inset-x-0 top-0 border-b ${
+              scrolled
+                ? "border-rule bg-[color-mix(in_srgb,var(--paper)_82%,transparent)] backdrop-blur-xl backdrop-saturate-150"
+                : "border-transparent"
+            }`
           : float
-            ? // Sticky bar on phones/tablets so it clears Learn headings & TOC; transparent float on desktop.
-              "sticky top-0 border-b border-rule bg-[color-mix(in_srgb,var(--paper)_88%,transparent)] backdrop-blur-xl backdrop-saturate-150 md:absolute md:inset-x-0 md:top-0 md:border-b-0 md:bg-transparent md:backdrop-blur-none"
+            ? "sticky top-0 border-b border-rule bg-[color-mix(in_srgb,var(--paper)_88%,transparent)] backdrop-blur-xl backdrop-saturate-150 md:absolute md:inset-x-0 md:top-0 md:border-b-0 md:bg-transparent md:backdrop-blur-none"
             : "relative"
       }`}
     >
@@ -92,11 +103,6 @@ export function SiteHeader({
             </Link>
           ) : null}
         </nav>
-
-        <ThemeSwitch
-          onOcean={overlay}
-          className="order-2 ml-auto self-center sm:order-2 sm:ml-2"
-        />
       </div>
     </header>
   );

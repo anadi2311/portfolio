@@ -1079,10 +1079,9 @@ function SakugaWorld({ theme, reduced }: { theme: SakugaTheme; reduced: boolean 
                 <mesh geometry={geo.neck} material={materials.figureMat} />
 
                 <group ref={headSocketRef} position={[0, 0.095, 0]}>
-                  <mesh geometry={geo.head} material={materials.figureHeadMat} />
-
-                  {/* Author portrait illustration + curved leaf sprout on bare head */}
+                  {/* Bare head, author portrait illustration & curved leaf sprout (hidden once helmet locks) */}
                   <group ref={bareFaceGroupRef}>
+                    <mesh geometry={geo.head} material={materials.figureHeadMat} />
                     <mesh geometry={geo.faceCap} material={materials.faceDecalMat} />
                     <mesh geometry={geo.sproutStem} material={materials.sproutMat} />
                     <mesh geometry={geo.sproutLeaf} material={materials.sproutMat} />

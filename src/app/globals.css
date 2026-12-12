@@ -110,19 +110,20 @@
   color-scheme: light;
 }
 
-/* The moon beat is night even when the lamp last left the page in daylight. */
-/* :root.light outranks html[...], so match it here or day ink lands on the night panel. */
-:root[data-shore="night"],
-:root.light[data-shore="night"] {
-  /* The footer sits on the night sea too, not on daylight paper. */
-  --paper: #06101c;
-  --paper-2: #0b1828;
-  --ink: #e7e4d8;
-  --ink-2: #c9c3b4;
-  --ink-3: #a39e90;
-  --rule: rgb(231 228 216 / 0.2);
+/* Landing page always stays in Night mode even if the visitor toggled Light mode in Learn. */
+:root[data-home-night="true"],
+:root.light[data-home-night="true"] {
+  --paper: #0a0f12;
+  --paper-2: #111a1e;
+  --ink: #e6e9e4;
+  --ink-2: #a3adb0;
+  --ink-3: #7d888c;
+  --rule: rgb(230 233 228 / 0.12);
   --lamp: #f2c46b;
   --lamp-ink: #e9bf6d;
+  --sky-top: #05090c;
+  --sky-low: #141d22;
+  color-scheme: dark;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -443,29 +443,30 @@ export function createPauldronGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-/** 06 · Smooth aerodynamic minimalist helmet shell (Daft-Punk / racing contour) */
+/** 06 · Smooth full-enclosure 360° aerodynamic minimalist helmet shell (Daft-Punk / racing contour) */
 export function createHelmetShellGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(0.118, 36, 26);
+  const geo = new THREE.SphereGeometry(0.124, 36, 26);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
-    x *= 0.9;
+    x *= 0.92;
     y *= 1.14;
-    z *= 1.04;
-    // Sleek aero occiput taper toward rear (-Z)
-    if (z < 0 && y > -0.02) {
-      const up = THREE.MathUtils.clamp((y + 0.02) / 0.13, 0, 1);
-      z -= up * 0.032;
-      x *= 1 - up * 0.12;
-    }
-    // Smooth tapered chin guard (+Z lower)
-    if (y < 0) {
-      const low = THREE.MathUtils.clamp(-y / 0.13, 0, 1);
-      x *= 1 - low * 0.28;
-      if (z > 0) z += low * 0.016;
-    }
+    z *= 1.06;
+    // Continuous, seam-free aero occiput taper toward rear (-Z)
+    const rear = THREE.MathUtils.clamp(-z / 0.12, 0, 1);
+    const up = THREE.MathUtils.clamp((y + 0.03) / 0.15, 0, 1);
+    const aeroRear = rear * rear * up;
+    z -= aeroRear * 0.036;
+    x *= 1 - aeroRear * 0.1;
+
+    // Continuous smooth tapered chin guard (+Z lower)
+    const low = THREE.MathUtils.clamp(-y / 0.14, 0, 1);
+    const front = THREE.MathUtils.clamp(z / 0.12, 0, 1);
+    x *= 1 - low * 0.24;
+    z += low * front * 0.018;
+
     pos.setXYZ(i, x, y + 0.116, z);
   }
   geo.computeVertexNormals();
@@ -475,7 +476,7 @@ export function createHelmetShellGeometry(): THREE.BufferGeometry {
 /** 06 · Smooth curved jet-black recessed visor band */
 export function createVisorBandGeometry(): THREE.BufferGeometry {
   const geo = new THREE.SphereGeometry(
-    0.121,
+    0.127,
     32,
     14,
     Math.PI * 0.16,
@@ -483,7 +484,7 @@ export function createVisorBandGeometry(): THREE.BufferGeometry {
     Math.PI * 0.37,
     Math.PI * 0.22
   );
-  geo.scale(0.9, 1.14, 1.04);
+  geo.scale(0.92, 1.14, 1.06);
   geo.translate(0, 0.116, 0.002);
   geo.computeVertexNormals();
   return geo;
@@ -492,7 +493,7 @@ export function createVisorBandGeometry(): THREE.BufferGeometry {
 /** 06 · Sleek continuous pure-white visor light bar */
 export function createVisorSlitGeometry(): THREE.BufferGeometry {
   const geo = new THREE.SphereGeometry(
-    0.123,
+    0.129,
     32,
     8,
     Math.PI * 0.22,
@@ -500,7 +501,7 @@ export function createVisorSlitGeometry(): THREE.BufferGeometry {
     Math.PI * 0.455,
     Math.PI * 0.05
   );
-  geo.scale(0.9, 1.14, 1.04);
+  geo.scale(0.92, 1.14, 1.06);
   geo.translate(0, 0.116, 0.003);
   return geo;
 }

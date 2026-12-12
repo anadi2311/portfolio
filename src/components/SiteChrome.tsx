@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { ViewTransition, type ReactNode } from "react";
+import { useEffect, ViewTransition, type ReactNode } from "react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -10,6 +10,15 @@ export function SiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const isLearn = pathname.startsWith("/learn");
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isHome) {
+      root.setAttribute("data-home-night", "true");
+    } else {
+      root.removeAttribute("data-home-night");
+    }
+  }, [isHome]);
 
   return (
     <>

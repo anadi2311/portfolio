@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, ViewTransition, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 
@@ -29,14 +29,12 @@ export function SiteChrome({ children }: { children: ReactNode }) {
         />
       )}
       <SiteHeader overlay={isHome} float={isLearn} />
-      <ViewTransition>
-        <div
-          className={`flex flex-1 flex-col ${isLearn ? "min-h-dvh" : ""}`}
-          data-learn-shell={isLearn ? "" : undefined}
-        >
-          {children}
-        </div>
-      </ViewTransition>
+      <div
+        className={`flex flex-1 flex-col ${isLearn ? "min-h-dvh" : ""}`}
+        data-learn-shell={isLearn ? "" : undefined}
+      >
+        {children}
+      </div>
       {isLearn ? null : <SiteFooter />}
     </>
   );

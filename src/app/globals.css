@@ -4,8 +4,7 @@
 
 /*
  * One palette for every room.
- * Dark / night: the lighthouse beam is on the words (they catch warm light).
- * Light / day: the beam has turned out to sea.
+ * Dark / night is the default (and locked on the landing page); light / day is available on Learn.
  * Registered as <color> so a theme change eases instead of snapping.
  */
 @property --paper {

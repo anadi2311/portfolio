@@ -33,32 +33,27 @@ export function SakugaHero() {
   const flightBurstRef = useRef<SVGSVGElement>(null);
 
   const reduced = useReducedMotion();
-  const theme = "dark" as const;
 
-  // Monochrome radial sunburst rays centered behind the upper-sky flying hero (50, 24)
+  // Isotropic monochrome radial sunburst rays centered at (0, 0) in a 220vmax square SVG,
+  // dynamically locked to the flying minifigure's exact projected 3D torso position!
   const sunburstRays = useMemo<SunburstRay[]>(() => {
     const count = 36;
     const rays: SunburstRay[] = [];
     const round = (n: number) => Number(n.toFixed(2));
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + (i % 2 === 0 ? 0.02 : -0.02);
-      const rIn = 14 + (i % 3) * 5;
-      const rOut = 96;
+      const rIn = 12 + (i % 3) * 4;
+      const rOut = 98;
       rays.push({
-        x1: round(50 + Math.cos(a) * rIn),
-        y1: round(24 + Math.sin(a) * rIn),
-        x2: round(50 + Math.cos(a) * rOut),
-        y2: round(24 + Math.sin(a) * rOut),
-        w: i % 4 === 0 ? 0.3 : i % 2 === 0 ? 0.16 : 0.09,
+        x1: round(Math.cos(a) * rIn),
+        y1: round(Math.sin(a) * rIn),
+        x2: round(Math.cos(a) * rOut),
+        y2: round(Math.sin(a) * rOut),
+        w: i % 4 === 0 ? 0.34 : i % 2 === 0 ? 0.18 : 0.1,
       });
     }
     return rays;
   }, []);
-
-  useEffect(() => {
-    sakugaClock.theme = theme;
-    wakeSakuga();
-  }, [theme]);
 
   useEffect(() => {
     sakugaClock.reduced = reduced;
@@ -104,7 +99,9 @@ export function SakugaHero() {
       }
 
       if (flightBurstRef.current) {
-        flightBurstRef.current.style.opacity = (fly * 0.22).toFixed(3);
+        flightBurstRef.current.style.opacity = (fly * 0.24).toFixed(3);
+        flightBurstRef.current.style.left = `${(sakugaClock.flightCenterX * 100).toFixed(2)}%`;
+        flightBurstRef.current.style.top = `${(sakugaClock.flightCenterY * 100).toFixed(2)}%`;
       }
     };
 
@@ -191,20 +188,24 @@ export function SakugaHero() {
         }
       >
         <div className="absolute inset-0">
-          <SakugaStage theme={theme} reduced={reduced} />
+          <SakugaStage reduced={reduced} />
         </div>
 
-        {/* Pure monochrome radial sunburst rays centered behind upper-sky flying hero */}
+        {/* Pure monochrome radial sunburst rays locked pixel-for-pixel to the flying hero's projected center */}
         <svg
           ref={flightBurstRef}
           aria-hidden
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 h-full w-full text-ink"
+          viewBox="-100 -100 200 200"
+          className="pointer-events-none absolute text-ink"
           style={{
-            opacity: reduced ? 0.22 : 0,
-            maskImage: "radial-gradient(circle at 50% 24%, transparent 11%, black 38%)",
-            WebkitMaskImage: "radial-gradient(circle at 50% 24%, transparent 11%, black 38%)",
+            left: "50%",
+            top: "28%",
+            width: "220vmax",
+            height: "220vmax",
+            transform: "translate(-50%, -50%)",
+            opacity: reduced ? 0.24 : 0,
+            maskImage: "radial-gradient(circle at 50% 50%, transparent 7%, black 22%)",
+            WebkitMaskImage: "radial-gradient(circle at 50% 50%, transparent 7%, black 22%)",
           }}
         >
           {sunburstRays.map((ray, idx) => (

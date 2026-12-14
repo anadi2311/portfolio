@@ -1,125 +1,83 @@
 import * as THREE from "three";
 
-export type SakugaTheme = "dark" | "light";
-
-export type CelShadeColors = {
+export type PlasticShadeColors = {
   lit: string;
   mid: string;
   shadow: string;
   rim: string;
-};
-
-export type SakugaPalette = {
-  bg: string;
-  figure: CelShadeColors;
-  figureHead: CelShadeColors;
-  sprout: CelShadeColors;
-  armorPrimary: CelShadeColors;
-  armorSecondary: CelShadeColors;
-  visorBand: CelShadeColors;
-  visorSlit: string;
-  guideLine: string;
-  ringColor: string;
-  ringOpacity: number;
+  spec: string;
 };
 
 /**
- * Strict black-and-white sculptural palette matched seamlessly to CSS --paper.
- * Matte alabaster / graphite tones with zero color accents.
+ * Strict Night-mode monochrome injection-molded ABS plastic palette.
+ * Glossy alabaster white, classic LEGO light-bluish-grey baseplate, graphite, and piano-black bricks.
  */
-export function getSakugaPalette(theme: SakugaTheme): SakugaPalette {
-  if (theme === "light") {
-    return {
-      bg: "#eef0ec",
-      figure: {
-        lit: "#181d20",
-        mid: "#14181b",
-        shadow: "#101416",
-        rim: "#2d3438",
-      },
-      figureHead: {
-        lit: "#fcfcfa",
-        mid: "#eaede8",
-        shadow: "#cfd4d0",
-        rim: "#181d20",
-      },
-      sprout: {
-        lit: "#181d20",
-        mid: "#0e1214",
-        shadow: "#060809",
-        rim: "#485054",
-      },
-      armorPrimary: {
-        lit: "#fcfcfa",
-        mid: "#e2e5e1",
-        shadow: "#b4bab8",
-        rim: "#1c2225",
-      },
-      armorSecondary: {
-        lit: "#22272a",
-        mid: "#14181a",
-        shadow: "#080a0c",
-        rim: "#747c80",
-      },
-      visorBand: {
-        lit: "#0d1012",
-        mid: "#07090b",
-        shadow: "#020304",
-        rim: "#454c50",
-      },
-      visorSlit: "#ffffff",
-      guideLine: "#0c1012",
-      ringColor: "#0c1012",
-      ringOpacity: 0.14,
-    };
-  }
+export const SAKUGA_PALETTE = {
+  bg: "#0a0f12",
+  figure: {
+    lit: "#f7f8f6",
+    mid: "#dfe3e0",
+    shadow: "#9ba2a6",
+    rim: "#ffffff",
+    spec: "#ffffff",
+  },
+  figureHead: {
+    lit: "#fcfcfa",
+    mid: "#e6eae7",
+    shadow: "#a8b0b3",
+    rim: "#ffffff",
+    spec: "#ffffff",
+  },
+  figureDark: {
+    lit: "#2c3338",
+    mid: "#171c20",
+    shadow: "#0b0e10",
+    rim: "#cfd6d4",
+    spec: "#ffffff",
+  },
+  sprout: {
+    lit: "#f2f4f0",
+    mid: "#ccd2cf",
+    shadow: "#879094",
+    rim: "#ffffff",
+    spec: "#ffffff",
+  },
+  armorPrimary: {
+    lit: "#ffffff",
+    mid: "#e3e7e5",
+    shadow: "#969ea2",
+    rim: "#ffffff",
+    spec: "#ffffff",
+  },
+  armorSecondary: {
+    lit: "#31393f",
+    mid: "#1b2125",
+    shadow: "#0b0e11",
+    rim: "#dce2e0",
+    spec: "#ffffff",
+  },
+  visorBand: {
+    lit: "#111619",
+    mid: "#06080a",
+    shadow: "#000000",
+    rim: "#9aa4a9",
+    spec: "#ffffff",
+  },
+  // Classic LEGO Light Bluish Grey so every molded baseplate stud pops crisply against #0a0f12
+  baseplate: {
+    lit: "#929ba1",
+    mid: "#707980",
+    shadow: "#4a5258",
+    rim: "#dce1e4",
+    spec: "#ffffff",
+  },
+  visorSlit: "#ffffff",
+  guideLine: "#ffffff",
+  ringColor: "#ffffff",
+  ringOpacity: 0.12,
+} as const;
 
-  return {
-    bg: "#0a0f12",
-    figure: {
-      lit: "#eaedea",
-      mid: "#e0e4e1",
-      shadow: "#d3d8d5",
-      rim: "#ffffff",
-    },
-    figureHead: {
-      lit: "#f6f7f5",
-      mid: "#e3e6e2",
-      shadow: "#b8bebc",
-      rim: "#ffffff",
-    },
-    sprout: {
-      lit: "#f0f2ee",
-      mid: "#c8cecb",
-      shadow: "#8a9295",
-      rim: "#ffffff",
-    },
-    armorPrimary: {
-      lit: "#f7f8f6",
-      mid: "#d6dad7",
-      shadow: "#858c90",
-      rim: "#ffffff",
-    },
-    armorSecondary: {
-      lit: "#252b2e",
-      mid: "#161b1e",
-      shadow: "#090c0e",
-      rim: "#cdd3d0",
-    },
-    visorBand: {
-      lit: "#090c0e",
-      mid: "#040607",
-      shadow: "#000000",
-      rim: "#687075",
-    },
-    visorSlit: "#ffffff",
-    guideLine: "#ffffff",
-    ringColor: "#ffffff",
-    ringOpacity: 0.12,
-  };
-}
-
-const CEL_VERTEX = /* glsl */ `
+const PLASTIC_VERTEX = /* glsl */ `
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
 
@@ -131,12 +89,15 @@ const CEL_VERTEX = /* glsl */ `
   }
 `;
 
-const CEL_FRAGMENT = /* glsl */ `
+const PLASTIC_FRAGMENT = /* glsl */ `
   uniform vec3 uLitColor;
   uniform vec3 uMidColor;
   uniform vec3 uShadowColor;
   uniform vec3 uRimColor;
+  uniform vec3 uSpecColor;
   uniform vec3 uLightDir;
+  uniform float uShininess;
+  uniform float uSpecStrength;
   uniform float uRimPower;
   uniform float uRimThreshold;
   uniform float uRimStrength;
@@ -148,34 +109,50 @@ const CEL_FRAGMENT = /* glsl */ `
   void main() {
     vec3 N = normalize(vWorldNormal);
     vec3 L = normalize(uLightDir);
+    vec3 L2 = normalize(vec3(-0.62, 0.42, -0.45));
     vec3 V = normalize(cameraPosition - vWorldPos);
 
+    // Primary studio key + subtle fill so beveled LEGO edges pop cleanly in 360 orbit
     float ndl = dot(N, L);
-    // Silky matte sculptural shading with crisp editorial contour separation
-    float bandMid = smoothstep(-0.18, 0.08, ndl);
-    float bandLit = smoothstep(0.32, 0.56, ndl);
+    float fill = max(dot(N, L2), 0.0) * 0.22;
+    float bounce = max(-N.y, 0.0) * 0.12;
+
+    float bandMid = smoothstep(-0.22, 0.14, ndl + fill);
+    float bandLit = smoothstep(0.28, 0.68, ndl);
 
     vec3 col = mix(uShadowColor, uMidColor, bandMid);
     col = mix(col, uLitColor, bandLit);
+    col = mix(col, uMidColor, bounce * 0.35);
 
+    // Signature injection-molded ABS glossy softbox specular highlight
+    vec3 H = normalize(L + V);
+    float specRaw = pow(max(dot(N, H), 0.0), uShininess);
+    float spec = smoothstep(0.18, 0.65, specRaw) * 0.65 + specRaw * 0.35;
+    col += uSpecColor * spec * uSpecStrength;
+
+    // Crisp rim reflection along glossy beveled edges
     float fresnel = pow(1.0 - max(dot(N, V), 0.0), uRimPower);
-    float rimStep = smoothstep(uRimThreshold - 0.12, uRimThreshold + 0.08, fresnel);
+    float rimStep = smoothstep(uRimThreshold - 0.14, uRimThreshold + 0.08, fresnel);
     col = mix(col, uRimColor, rimStep * uRimStrength);
 
     gl_FragColor = vec4(col, uOpacity);
   }
 `;
 
-export function createCelMaterial({
+export function createPlasticMaterial({
   colors,
-  lightDir = new THREE.Vector3(0.48, 0.78, 0.52).normalize(),
+  lightDir = new THREE.Vector3(0.45, 0.82, 0.56).normalize(),
+  shininess = 78,
+  specStrength = 0.26,
   rimPower = 3.2,
-  rimThreshold = 0.64,
-  rimStrength = 0.36,
+  rimThreshold = 0.62,
+  rimStrength = 0.34,
   opacity = 1,
 }: {
-  colors: CelShadeColors;
+  colors: PlasticShadeColors;
   lightDir?: THREE.Vector3;
+  shininess?: number;
+  specStrength?: number;
   rimPower?: number;
   rimThreshold?: number;
   rimStrength?: number;
@@ -189,27 +166,23 @@ export function createCelMaterial({
       uMidColor: { value: new THREE.Color(colors.mid) },
       uShadowColor: { value: new THREE.Color(colors.shadow) },
       uRimColor: { value: new THREE.Color(colors.rim) },
+      uSpecColor: { value: new THREE.Color(colors.spec) },
       uLightDir: { value: lightDir.clone().normalize() },
+      uShininess: { value: shininess },
+      uSpecStrength: { value: specStrength },
       uRimPower: { value: rimPower },
       uRimThreshold: { value: rimThreshold },
       uRimStrength: { value: rimStrength },
       uOpacity: { value: opacity },
     },
-    vertexShader: CEL_VERTEX,
-    fragmentShader: CEL_FRAGMENT,
+    vertexShader: PLASTIC_VERTEX,
+    fragmentShader: PLASTIC_FRAGMENT,
   });
 }
 
-export function updateCelColors(mat: THREE.ShaderMaterial, colors: CelShadeColors) {
-  mat.uniforms.uLitColor.value.set(colors.lit);
-  mat.uniforms.uMidColor.value.set(colors.mid);
-  mat.uniforms.uShadowColor.value.set(colors.shadow);
-  mat.uniforms.uRimColor.value.set(colors.rim);
-}
-
 /**
- * Loads /about/author.png, crops cleanly onto the illustrated character face oval,
- * feathers the outer edge to alpha = 0 so it blends seamlessly onto the 3D head.
+ * Loads /about/author.png and formats it cleanly as a crisp pad-printed LEGO minifigure
+ * face decal mapped onto the front cylindrical surface of the head.
  */
 export function loadAuthorFaceTexture(
   onReady: (texture: THREE.CanvasTexture) => void
@@ -226,7 +199,6 @@ export function loadAuthorFaceTexture(
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Crop face area of /about/author.png (400x400: oval face sits roughly at 104..298 x 130..344)
     const sx = img.width * 0.255;
     const sy = img.height * 0.32;
     const sw = img.width * 0.49;
@@ -240,7 +212,6 @@ export function loadAuthorFaceTexture(
     ctx.drawImage(img, sx, sy, sw, sh, size * 0.05, size * 0.04, size * 0.9, size * 0.92);
     ctx.restore();
 
-    // Soft radial feather so oval perimeter merges smoothly into matte white head shell
     ctx.globalCompositeOperation = "destination-in";
     const mask = ctx.createRadialGradient(
       size * 0.5,
@@ -315,17 +286,16 @@ const SPOT_CONE_FRAGMENT = /* glsl */ `
   }
 `;
 
-export function createSpotlightConeMaterial(theme: SakugaTheme): THREE.ShaderMaterial {
-  const isLight = theme === "light";
+export function createSpotlightConeMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     toneMapped: false,
     uniforms: {
-      uColor: { value: new THREE.Color(isLight ? "#0c1012" : "#ffffff") },
+      uColor: { value: new THREE.Color("#ffffff") },
       uOpacity: { value: 1 },
-      uBaseAlpha: { value: isLight ? 0.1 : 0.24 },
+      uBaseAlpha: { value: 0.24 },
     },
     vertexShader: SPOT_CONE_VERTEX,
     fragmentShader: SPOT_CONE_FRAGMENT,
@@ -356,33 +326,19 @@ const SPOT_POOL_FRAGMENT = /* glsl */ `
   }
 `;
 
-export function createSpotlightPoolMaterial(theme: SakugaTheme): THREE.ShaderMaterial {
-  const isLight = theme === "light";
+export function createSpotlightPoolMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     toneMapped: false,
     uniforms: {
-      uColor: { value: new THREE.Color(isLight ? "#0c1012" : "#ffffff") },
+      uColor: { value: new THREE.Color("#ffffff") },
       uOpacity: { value: 1 },
-      uFillAlpha: { value: isLight ? 0.14 : 0.72 },
+      uFillAlpha: { value: 0.62 },
     },
     vertexShader: SPOT_POOL_VERTEX,
     fragmentShader: SPOT_POOL_FRAGMENT,
   });
-}
-
-export function updateSpotlightAppearance(
-  cone: THREE.ShaderMaterial,
-  pool: THREE.ShaderMaterial,
-  theme: SakugaTheme
-) {
-  const isLight = theme === "light";
-  const col = isLight ? "#0c1012" : "#ffffff";
-  cone.uniforms.uColor.value.set(col);
-  cone.uniforms.uBaseAlpha.value = isLight ? 0.1 : 0.24;
-  pool.uniforms.uColor.value.set(col);
-  pool.uniforms.uFillAlpha.value = isLight ? 0.14 : 0.72;
 }
 
 export function setSpotlightOpacity(
@@ -392,4 +348,55 @@ export function setSpotlightOpacity(
 ) {
   cone.uniforms.uOpacity.value = opacity;
   pool.uniforms.uOpacity.value = opacity;
+}
+
+const PLUME_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    vUv = uv;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vNormal = normalize(mat3(modelMatrix) * normal);
+    vViewDir = normalize(cameraPosition - wp.xyz);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const PLUME_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vViewDir;
+
+  void main() {
+    // ConeGeometry: vUv.y = 0 at nozzle exit (bright), 1 at tail tip (fades smoothly to 0)
+    float along = 1.0 - smoothstep(0.1, 1.0, vUv.y);
+    float edge = pow(clamp(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0, 1.0), 0.75);
+    float alpha = along * (0.35 + 0.65 * edge) * uOpacity;
+    gl_FragColor = vec4(uColor, alpha);
+  }
+`;
+
+/** Soft tapered monochrome thruster plume shader (bright at nozzle, silky fade at tail). */
+export function createThrusterPlumeMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    uniforms: {
+      uColor: { value: new THREE.Color("#ffffff") },
+      uOpacity: { value: 0 },
+    },
+    vertexShader: PLUME_VERTEX,
+    fragmentShader: PLUME_FRAGMENT,
+  });
+}
+
+export function setPlumeOpacity(mat: THREE.ShaderMaterial, opacity: number) {
+  mat.uniforms.uOpacity.value = opacity;
 }

@@ -25,14 +25,15 @@ function emptyAnchor(): ArmorAnchorState {
 export const sakugaClock = {
   targetProgress: 0,
   progress: 0,
-  velocity: 0,
   impactFlash: 0,
   activeStage: -1,
   spotlight: 1,
   flight: 0,
+  /** Projected viewport center of the flying minifigure (0..1) so radial speed lines stay dead-locked to it. */
+  flightCenterX: 0.5,
+  flightCenterY: 0.28,
   pointerX: 0,
   pointerY: 0,
-  theme: "dark" as "dark" | "light",
   reduced: false,
   inView: true,
   wake: null as (() => void) | null,
